@@ -15,7 +15,7 @@ import {
 
 const prologue = STORY_CHAPTERS.find((chapter) => chapter.id === "prologue");
 
-test("序章腳本：開場黑畫面字幕、10 組對話、序章結束字幕", () => {
+test("序章腳本：開場黑畫面字幕、8 組對話、序章結束字幕", () => {
   assert.ok(prologue);
   assert.equal(prologue.chapterNumber, 0);
   assert.deepEqual(prologue.subtitleEvents.map((event) => [event.id, event.triggerType]), [
@@ -26,7 +26,7 @@ test("序章腳本：開場黑畫面字幕、10 組對話、序章結束字幕",
   // section-1 併入原本的 section-2；原 section-3 從 line-008 起成為 section-4；
   // 原 section-4 的 line-001～006 獨立成 section-4-2（台詞 ID 不變）
   assert.deepEqual(prologue.dialogueSections.map((section) => section.id),
-    ["1", "3", "4", "4-2", "5", "6", "7", "8", "9", "10"].map((index) => `prologue-section-${index}`));
+    ["1", "3", "4", "4-2", "5", "7", "9", "10"].map((index) => `prologue-section-${index}`));
   const lineIds = (id) => STORY_DIALOGUES[id].lines.map((line) => line.lineId);
   assert.deepEqual([lineIds("prologue-section-1")[0], lineIds("prologue-section-1").at(-1)], ["prologue-section-1-line-001", "prologue-section-2-line-006"]);
   assert.deepEqual([lineIds("prologue-section-3")[0], lineIds("prologue-section-3").at(-1)], ["prologue-section-3-line-001", "prologue-section-3-line-007"]);
@@ -65,7 +65,7 @@ test("ChapterScriptEditor 的原始資料與遊戲資料同步", () => {
 });
 
 test("播放順序：開場字幕 → 8 張插圖 → 序章結束 → 第二章", () => {
-  assert.deepEqual(PROLOGUE_ILLUSTRATIONS.map((item) => item.sectionIds.length), [1, 1, 1, 1, 2, 2, 1, 1]);
+  assert.deepEqual(PROLOGUE_ILLUSTRATIONS.map((item) => item.sectionIds.length), [1, 1, 1, 1, 1, 1, 1, 1]);
   assert.deepEqual(PROLOGUE_ILLUSTRATIONS.slice(0, 4).map((item) => item.imagePath.split("/").at(-1)),
     ["序章_地球赤道極光_v1.png", "序章_高維航道_3D插圖_v2.png", "序章_高維航道_3D插圖_v3.png", "序章_高維隧道探勘_3D插圖_v2.png"]);
   const { steps, end } = resolvePrologueSequence(STORY_CHAPTERS);

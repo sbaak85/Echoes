@@ -601,12 +601,33 @@ public sealed class MainForm : Form
     {
         var index = SelectedIndex(grid, sections.Count);
         if (index < 0) return;
-        var section = sections[index];
-        using var editor = CreateDialogueEditor(section);
-        if (editor.ShowDialog(this) != DialogResult.OK) return;
-        section.Dialogue = editor.SuccessDialogue;
-        RefreshDialogueGrid(sections, grid, index);
-        MarkChanged();
+        Rectangle? bounds = null;
+        // 「上一組／下一組」：儲存這組後，在同一個位置直接開啟相鄰的對話組
+        while (true)
+        {
+            var section = sections[index];
+            using var editor = CreateDialogueEditor(section);
+            editor.EnableSectionNavigation(
+                index > 0 ? sections[index - 1].Name : null,
+                index < sections.Count - 1 ? sections[index + 1].Name : null);
+            if (bounds is Rectangle previous)
+            {
+                editor.StartPosition = FormStartPosition.Manual;
+                editor.Bounds = previous;
+            }
+            if (editor.ShowDialog(this) != DialogResult.OK) return;
+            section.Dialogue = editor.SuccessDialogue;
+            MarkChanged();
+            var next = index + editor.SectionNavigationOffset;
+            if (editor.SectionNavigationOffset == 0 || next < 0 || next >= sections.Count)
+            {
+                RefreshDialogueGrid(sections, grid, index);
+                return;
+            }
+            bounds = editor.WindowState == FormWindowState.Normal ? editor.Bounds : null;
+            index = next;
+            RefreshDialogueGrid(sections, grid, index);
+        }
     }
 
     private DialogueEditorForm CreateDialogueEditor(DialogueSectionDefinition section) => new(

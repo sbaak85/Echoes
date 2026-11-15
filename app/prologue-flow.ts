@@ -36,8 +36,8 @@ export const PROLOGUE_ILLUSTRATIONS: readonly { imagePath: string; sectionIds: r
   { imagePath: "ui/interaction-illustrations/序章_高維航道_3D插圖_v2.png", sectionIds: ["prologue-section-3"] },
   { imagePath: "ui/interaction-illustrations/序章_高維航道_3D插圖_v3.png", sectionIds: ["prologue-section-4"] },
   { imagePath: "ui/interaction-illustrations/序章_高維隧道探勘_3D插圖_v2.png", sectionIds: ["prologue-section-4-2"] },
-  { imagePath: "ui/interaction-illustrations/序章_伊薩卡號_整備啟航_v2.png", sectionIds: ["prologue-section-5", "prologue-section-6"] },
-  { imagePath: "ui/interaction-illustrations/序章_曲速航程_重新設計_v3.png", sectionIds: ["prologue-section-7", "prologue-section-8"] },
+  { imagePath: "ui/interaction-illustrations/序章_伊薩卡號_整備啟航_v2.png", sectionIds: ["prologue-section-5"] },
+  { imagePath: "ui/interaction-illustrations/序章_曲速航程_重新設計_v3.png", sectionIds: ["prologue-section-7"] },
   { imagePath: "ui/interaction-illustrations/序章_殖民地_重新設計_v2.png", sectionIds: ["prologue-section-9"] },
   // 伊薩卡號面向鏡頭駛離地球軌道，身後是地球與軌道設施
   { imagePath: "ui/interaction-illustrations/序章_伊薩卡號_駛離地球軌道_v1.png", sectionIds: ["prologue-section-10"] },

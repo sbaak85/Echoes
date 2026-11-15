@@ -54,11 +54,17 @@ public sealed class DialogueEditorForm : Form
     };
     private readonly List<string> _speakers;
     private readonly Dictionary<DataGridView, HashSet<int>> _selectedRows = new();
+    private bool _syncingSelection;
     private readonly Dictionary<DataGridView, string> _lineIdPrefixes = new();
     private readonly string _lineIdPrefix;
     private bool _handlingSpeakerChoice;
 
     public DialogueScript SuccessDialogue { get; private set; }
+    /// <summary>按「上一組／下一組」關閉時為 -1／+1（內容已照「儲存腳本」寫回）；其他情況為 0。</summary>
+    public int SectionNavigationOffset { get; private set; }
+    private readonly Button _previousSectionButton = CreateButton("▲ 上一組", (_, _) => { });
+    private readonly Button _nextSectionButton = CreateButton("▼ 下一組", (_, _) => { });
+    private readonly ToolTip _sectionNavigationTip = new();
     public DialogueScript FailureDialogue { get; private set; }
     public DialogueScript? SurvivalFailureDialogue { get; private set; }
     public DialogueScript? CompletionDialogue { get; private set; }
@@ -234,6 +240,14 @@ public sealed class DialogueEditorForm : Form
         cancel.Margin = new Padding(26, 0, 4, 0);
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(save);
+        // 切換到同一區塊的上一組／下一組對話（由呼叫端以 EnableSectionNavigation 開啟）
+        _previousSectionButton.Margin = new Padding(26, 0, 4, 0);
+        _previousSectionButton.Visible = false;
+        _nextSectionButton.Visible = false;
+        _previousSectionButton.Click += (_, _) => NavigateSection(-1);
+        _nextSectionButton.Click += (_, _) => NavigateSection(1);
+        buttons.Controls.Add(_previousSectionButton);
+        buttons.Controls.Add(_nextSectionButton);
         buttons.Controls.Add(_copyFeedback);
         _copyFeedbackTimer.Tick += (_, _) =>
         {
@@ -245,7 +259,11 @@ public sealed class DialogueEditorForm : Form
         Controls.Add(buttons);
         AcceptButton = save;
         CancelButton = cancel;
-        Shown += (_, _) => FitHeightToContent(growOnly: false);
+        Shown += (_, _) =>
+        {
+            FitWidthToContent();
+            FitHeightToContent(growOnly: false);
+        };
         FormClosed += (_, _) =>
         {
             if (WindowState == FormWindowState.Normal) s_rememberedWidth = Width;
@@ -404,6 +422,9 @@ public sealed class DialogueEditorForm : Form
         };
         grid.CellValueChanged += GridOnCellValueChanged;
         grid.CellMouseDown += GridOnCellMouseDown;
+        grid.SelectionChanged += GridOnSelectionChanged;
+        grid.MouseUp += (_, _) => SyncGridSelection(grid);
+        grid.CellMouseUp += GridOnCellMouseUp;
         grid.CellBeginEdit += GridOnCellBeginEdit;
         grid.CellParsing += GridOnCellParsing;
         grid.CellValidating += GridOnCellValidating;
@@ -808,6 +829,40 @@ public sealed class DialogueEditorForm : Form
     }
 
     /// <summary>依目前頁籤的句數與列高調整視窗高度：最少為螢幕可用高度的 50%，最多 90%。</summary>
+    /// <summary>
+    /// 開啟時把視窗加寬到每句文案都能一行放下（只在台詞本身有換行時才換行），最多到螢幕工作區寬度；
+    /// 目前已經夠寬（例如記住的寬度較寬）時不縮小。
+    /// </summary>
+    private void FitWidthToContent()
+    {
+        var grid = ActiveGrid;
+        if (!IsHandleCreated || !grid.IsHandleCreated || WindowState != FormWindowState.Normal ||
+            grid.Rows.Count == 0)
+        {
+            return;
+        }
+        var column = grid.Columns[TextColumnIndex];
+        var font = column.DefaultCellStyle.Font ?? grid.DefaultCellStyle.Font ?? grid.Font;
+        var padding = column.DefaultCellStyle.Padding.Horizontal + grid.DefaultCellStyle.Padding.Horizontal;
+        var widest = grid.Rows.Cast<DataGridViewRow>()
+            .SelectMany(row => (Convert.ToString(row.Cells[TextColumnIndex].Value) ?? "")
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Split('\n'))
+            .Select(line => TextRenderer.MeasureText(line, font, Size.Empty, TextFormatFlags.NoPadding).Width)
+            .DefaultIfEmpty(0)
+            .Max();
+        // 儲存格內文字左右留白、格線與量測誤差
+        var needed = widest + padding + 24;
+        var delta = needed - column.Width;
+        if (delta <= 0) return;
+        var area = Screen.FromControl(this).WorkingArea;
+        var target = Math.Min(Width + delta, area.Width);
+        if (target <= Width) return;
+        var center = Left + Width / 2;
+        Width = target;
+        Left = Math.Clamp(center - Width / 2, area.Left, area.Right - Width);
+    }
+
     private void FitHeightToContent(bool growOnly)
     {
         var grid = ActiveGrid;
@@ -1347,6 +1402,29 @@ public sealed class DialogueEditorForm : Form
         }
     }
 
+    /// <summary>顯示「上一組／下一組」按鈕；傳入 null 表示該方向沒有對話組（按鈕停用）。</summary>
+    public void EnableSectionNavigation(string? previousSectionName, string? nextSectionName)
+    {
+        _previousSectionButton.Visible = true;
+        _nextSectionButton.Visible = true;
+        _previousSectionButton.Enabled = previousSectionName is not null;
+        _nextSectionButton.Enabled = nextSectionName is not null;
+        _sectionNavigationTip.SetToolTip(_previousSectionButton,
+            previousSectionName is null ? "已經是第一組" : $"儲存這組並切換到：{previousSectionName}（Ctrl+PageUp）");
+        _sectionNavigationTip.SetToolTip(_nextSectionButton,
+            nextSectionName is null ? "已經是最後一組" : $"儲存這組並切換到：{nextSectionName}（Ctrl+PageDown）");
+    }
+
+    /// <summary>先照「儲存腳本」檢查並寫回這組，成功才關閉視窗、讓呼叫端開啟相鄰的對話組。</summary>
+    private void NavigateSection(int offset)
+    {
+        var button = offset < 0 ? _previousSectionButton : _nextSectionButton;
+        if (!button.Visible || !button.Enabled) return;
+        SectionNavigationOffset = offset;
+        SaveDialogues();
+        if (DialogResult != DialogResult.OK) SectionNavigationOffset = 0;
+    }
+
     private void SaveDialogues()
     {
         var successLines = ReadLines(_successGrid);
@@ -1556,6 +1634,88 @@ public sealed class DialogueEditorForm : Form
         }));
     }
 
+    /// <summary>
+    /// 沒按 Shift 的滑鼠點擊只能選到被點的那一列。按下滑鼠的瞬間若列高改變（前一句結束編輯後縮回），
+    /// 游標底下會換成別列，表格會當成拖曳而一次選取很多列；這裡把選取拉回點擊時記下的列。
+    /// </summary>
+    private void GridOnSelectionChanged(object? sender, EventArgs eventArgs)
+    {
+        if (
+            sender is DataGridView grid &&
+            (MouseButtons & MouseButtons.Left) == MouseButtons.Left &&
+            (ModifierKeys & Keys.Shift) != Keys.Shift
+        )
+        {
+            SyncGridSelection(grid);
+        }
+    }
+
+    /// <summary>
+    /// 點一下文案格子就把游標插在點到的位置（內建行為會全選整段文字，想插入文字時得再點一次，
+    /// 第二下又容易被當成雙擊而選取一大段）。用鍵盤移到格子時仍維持全選。
+    /// </summary>
+    private static void GridOnCellMouseUp(object? sender, DataGridViewCellMouseEventArgs eventArgs)
+    {
+        if (
+            sender is not DataGridView grid ||
+            eventArgs.Button != MouseButtons.Left ||
+            eventArgs.RowIndex < 0 ||
+            eventArgs.ColumnIndex != TextColumnIndex ||
+            (ModifierKeys & Keys.Shift) == Keys.Shift ||
+            !grid.IsCurrentCellInEditMode ||
+            grid.CurrentCell?.RowIndex != eventArgs.RowIndex ||
+            grid.EditingControl is not DataGridViewTextBoxEditingControl editor ||
+            editor.SelectionLength != editor.TextLength
+        )
+        {
+            return;
+        }
+        PlaceCaretAtCursor(editor);
+        // 列高在編輯開始後才調整（FitEditingRowToText），調整後依新的排版再放一次
+        editor.BeginInvoke(new Action(() => PlaceCaretAtCursor(editor)));
+    }
+
+    private static void PlaceCaretAtCursor(TextBox editor)
+    {
+        if (editor.IsDisposed || !editor.Visible) return;
+        var point = editor.PointToClient(Cursor.Position);
+        if (!editor.ClientRectangle.Contains(point)) return;
+        var index = editor.GetCharIndexFromPosition(point);
+        // 點在最後一個字的右半邊時，游標放到結尾
+        var charPos = editor.GetPositionFromCharIndex(index);
+        if (index == editor.TextLength - 1 && point.X > charPos.X + editor.Font.Height / 2) index = editor.TextLength;
+        editor.Select(Math.Clamp(index, 0, editor.TextLength), 0);
+        editor.ScrollToCaret();
+    }
+
+    private void SyncGridSelection(DataGridView grid)
+    {
+        if (
+            _syncingSelection ||
+            (ModifierKeys & Keys.Shift) == Keys.Shift ||
+            !_selectedRows.TryGetValue(grid, out var remembered) ||
+            remembered.Count == 0 ||
+            remembered.Any(index => index >= grid.Rows.Count)
+        )
+        {
+            return;
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                var shouldSelect = remembered.Contains(row.Index);
+                if (row.Selected != shouldSelect) row.Selected = shouldSelect;
+            }
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+    }
+
     private static void GridOnCellBeginEdit(
         object? sender,
         DataGridViewCellCancelEventArgs eventArgs)
@@ -1666,6 +1826,7 @@ public sealed class DialogueEditorForm : Form
         object? sender,
         DataGridViewEditingControlShowingEventArgs eventArgs)
     {
+        if (sender is DataGridView styledGrid) EnsureEditingColors(styledGrid, eventArgs);
         if (
             sender is DataGridView textGrid &&
             textGrid.CurrentCell?.ColumnIndex == TextColumnIndex &&
@@ -1676,7 +1837,7 @@ public sealed class DialogueEditorForm : Form
             textEditor.TextChanged += TextEditorOnTextChanged;
             // 開始編輯時先依目前內容撐開一次（含原本已有的多行台詞）
             // 編輯框尚未建立視窗（例如表單還沒顯示的自我測試）時不能 BeginInvoke，直接計算
-            if (textEditor.IsHandleCreated) textEditor.BeginInvoke(new Action(() => FitEditingRowToText(textEditor)));
+            if (textGrid.IsHandleCreated) textGrid.BeginInvoke(new Action(() => FitEditingRowToText(textEditor)));
             else FitEditingRowToText(textEditor);
             return;
         }
@@ -1702,6 +1863,32 @@ public sealed class DialogueEditorForm : Form
         editor.AutoCompleteSource = AutoCompleteSource.None;
         editor.KeyDown -= SpeakerEditorOnKeyDown;
         editor.KeyDown += SpeakerEditorOnKeyDown;
+    }
+
+    /// <summary>
+    /// 上移／下移會重新插入一列；之後第一次進入該列的格子時，表格給編輯框的樣式沒有底色
+    /// （Color.Empty），編輯框會變成黑底黑字、整格看起來一片黑。這裡補回表格原本的配色。
+    /// </summary>
+    private static void EnsureEditingColors(
+        DataGridView grid,
+        DataGridViewEditingControlShowingEventArgs eventArgs)
+    {
+        var style = eventArgs.CellStyle;
+        var rowStyle = grid.CurrentRow?.DefaultCellStyle;
+        var backColor = style.BackColor.A == 255
+            ? style.BackColor
+            : rowStyle is { BackColor.A: 255 } ? rowStyle.BackColor : grid.DefaultCellStyle.BackColor;
+        var foreColor = style.BackColor.A == 255 && !style.ForeColor.IsEmpty
+            ? style.ForeColor
+            : grid.DefaultCellStyle.ForeColor;
+        style.BackColor = backColor;
+        style.ForeColor = foreColor;
+        if (eventArgs.Control is DataGridViewTextBoxEditingControl editor)
+        {
+            editor.BackColor = backColor;
+            editor.ForeColor = foreColor;
+            grid.EditingPanel.BackColor = backColor;
+        }
     }
 
     private static void TextEditorOnTextChanged(object? sender, EventArgs eventArgs)
@@ -1731,7 +1918,9 @@ public sealed class DialogueEditorForm : Form
         var text = editor.Text;
         // 結尾是換行時，最後一個空行也要算進高度
         if (text.Length == 0 || text.EndsWith('\n')) text += " ";
-        var width = Math.Max(20, editor.ClientSize.Width - 6);
+        // 用文案欄的欄寬計算，不用編輯框目前的寬度：編輯框剛出現、還沒擺進格子時寬度是舊值
+        // （預設 100px 或上一格的寬度），會把一行字算成好幾行，使整列突然變得很高。
+        var width = Math.Max(20, grid.Columns[TextColumnIndex].Width - 12);
         var measured = TextRenderer.MeasureText(
             text,
             editor.Font,
@@ -2056,6 +2245,16 @@ public sealed class DialogueEditorForm : Form
         if (keyData == (Keys.Control | Keys.S))
         {
             SaveDialogues();
+            return true;
+        }
+        if (keyData == (Keys.Control | Keys.PageUp) && _previousSectionButton.Visible)
+        {
+            NavigateSection(-1);
+            return true;
+        }
+        if (keyData == (Keys.Control | Keys.PageDown) && _nextSectionButton.Visible)
+        {
+            NavigateSection(1);
             return true;
         }
         return base.ProcessCmdKey(ref message, keyData);
