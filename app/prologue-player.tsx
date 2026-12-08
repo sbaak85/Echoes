@@ -23,6 +23,7 @@ import {
 import { loadPrologueIllustration, preloadPrologueIllustrations, PROLOGUE_ILLUSTRATION_LOAD_TIMEOUT_MS } from "./prologue-preload";
 import { resolveRuntimePublicAssetUrl } from "./public-asset-url";
 import { detectStageFullscreen, subscribeStageFullscreenChanges } from "./stage-fullscreen";
+import { getStageUiScale } from "./mobile-ui-scale";
 import { STORY_CHAPTERS } from "./story-content";
 import type { StorySubtitleEventDefinition } from "./story-subtitle-flow";
 import "./prologue-player.css";
@@ -257,13 +258,13 @@ export function ProloguePlayer({ onComplete, initialGamepadMode = false }: { onC
     return subscribeStageFullscreenChanges(update);
   }, []);
 
-  // UI 縮放：與遊戲相同，舞台小於 1024×576 時依比例縮小（下限 0.6）
+  // UI 縮放：與遊戲主畫面共用同一套比例（手機 0.6、平板 0.672；桌機舞台小於 1024×576 時依比例縮小，下限 0.6），
+  // 序章與遊戲的對話框、訊息回顧才會一樣大
   useLayoutEffect(() => {
     const shell = shellRef.current;
     if (!shell) return;
     const update = () => {
-      const scale = Math.min(1, Math.max(0.6, Math.min(shell.clientWidth / 1024, shell.clientHeight / 576)));
-      shell.style.setProperty("--ui-scale", String(scale));
+      shell.style.setProperty("--ui-scale", String(getStageUiScale(shell.clientWidth, shell.clientHeight)));
     };
     update();
     const observer = new ResizeObserver(update);

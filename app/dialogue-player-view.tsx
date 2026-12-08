@@ -89,7 +89,7 @@ export function DialoguePlayerView({ view, history, historyScrollable, textSize,
         {view.speaker && <strong className="dialogue-speaker">{view.speaker}</strong>}<span className="dialogue-text">{view.text}</span><span className="dialogue-next" aria-hidden="true" />
       </button>
     </>}
-    {history && <section className="dialogue-history-overlay" role="dialog" aria-modal="true" aria-labelledby="dialogue-history-title" data-dialogue-id={history.dialogueId} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+    {history && <section className={`dialogue-history-overlay dialogue-size-${textSize}`} role="dialog" aria-modal="true" aria-labelledby="dialogue-history-title" data-dialogue-id={history.dialogueId} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
       <div className="dialogue-history-panel">
         <span className="dialogue-frame-surface" aria-hidden="true" /><span className="dialogue-frame-bloom" aria-hidden="true" />
         <header className="dialogue-history-header"><strong id="dialogue-history-title">訊息回顧</strong></header>

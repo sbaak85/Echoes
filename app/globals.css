@@ -676,16 +676,25 @@ button {
   white-space: pre-wrap;
 }
 
-.dialogue-size-small .dialogue-text {
-  font-size: clamp(17px, 1.75vw, 22px);
+/* 對話字級（選項的小／中／大）：對話框與訊息回顧共用同一個值 */
+.dialogue-size-small { --dialogue-text-size: clamp(17px, 1.75vw, 22px); }
+.dialogue-size-medium { --dialogue-text-size: clamp(20px, 2vw, 26px); }
+.dialogue-size-large { --dialogue-text-size: clamp(24px, 2.4vw, 31px); }
+
+.dialogue-box .dialogue-text {
+  font-size: var(--dialogue-text-size, clamp(17px, 1.75vw, 22px));
 }
 
-.dialogue-size-medium .dialogue-text {
-  font-size: clamp(20px, 2vw, 26px);
+/*
+ * 訊息回顧的台詞與對話框同步：同一個字級設定，再乘上舞台 UI 比例
+ * （對話框整個被 scale(--ui-scale) 縮放，訊息回顧沒有，所以字級直接乘上比例）
+ */
+.dialogue-history-overlay .dialogue-history-entry p {
+  font-size: calc(var(--dialogue-text-size, clamp(17px, 1.75vw, 22px)) * var(--ui-scale, 1));
 }
 
-.dialogue-size-large .dialogue-text {
-  font-size: clamp(24px, 2.4vw, 31px);
+.dialogue-history-overlay .dialogue-history-entry strong {
+  font-size: calc(clamp(15px, 1.5vw, 19px) * var(--ui-scale, 1));
 }
 
 .dialogue-next {
@@ -13633,6 +13642,9 @@ html[data-cursor-owner="mouse"] .star-cards-exit-scrim[data-navigation-mode="poi
   transform: translateX(-50%) scale(var(--ui-scale, 1));
   transform-origin: bottom center;
 }
+/* 訊息回顧面板與對話框同寬：對話框縮放後的實際寬度 = min(980px × 比例, 舞台寬 − 36px)；
+   訊息回顧遮罩左右已各留 18px，所以 100% 即舞台寬 − 36px */
+.game-shell .dialogue-history-panel { width: min(calc(980px * var(--ui-scale, 1)), 100%); }
 .game-shell .world-operation-hint { scale: var(--ui-scale, 1); }
 /* 搖桿以 translate(-50%, -50%) 讓中心對準觸碰點：縮放併入同一個 transform，scale 屬性會讓置中偏向右下 */
 .game-shell .touch-joystick-view { transform: translate(-50%, -50%) scale(var(--ui-scale, 1)); }

@@ -45,6 +45,7 @@ import { completePhototropicQuestObjective } from "./phototropic-quest-flow";
 import { getStarshipMenuFeatureLocks } from "./starship-menu-availability";
 import { isQuestObjectiveVisible, isQuestObjectiveCheckmarkVisible } from "./quest-hud-timing";
 import { canShareMobileHudSpace, changeMobileHudMode, cycleMobileHudMode, type MobileHudPanelMode } from "./mobile-hud-layout";
+import { getMobileUiScale, getPhoneDensityFactor, isTabletDevice } from "./mobile-ui-scale";
 import { detectStageFullscreen, subscribeStageFullscreenChanges } from "./stage-fullscreen";
 
 import { cursorOwnership, GamepadHandoffGate } from "./cursor-ownership.ts";
@@ -2321,14 +2322,6 @@ const BGM_HYDRATION_WAIT_MS = 3000;
 
 const MOBILE_HUD_MEDIA_QUERY =
   "(max-width: 680px), (hover: none) and (pointer: coarse)";
-/** 手機版（直向與橫向）整體 UI 縮放比例；文字隨元件一起縮放 */
-const MOBILE_UI_SCALE = 0.6;
-/** 平板（觸控、寬 700 以上且高 560 以上）畫面較寬裕：UI 比例再放大 12%（直向與橫向） */
-const TABLET_MEDIA_QUERY =
-  "(hover: none) and (pointer: coarse) and (min-width: 700px) and (min-height: 560px)";
-/** 平板螢幕短邊至少 600 CSS px（手機約 360～440）：避免手機在電腦版網站模式或特殊縮放下被誤判成平板 */
-const TABLET_MIN_SCREEN_SHORT_SIDE = 600;
-const TABLET_UI_SCALE_FACTOR = 1.12;
 /** 平板直向時生存／任務 UI 的放寬寬度（未縮放）；只有頂排放得下時鐘時才套用（見 --mobile-hud-mini-width） */
 const TABLET_HUD_WIDE_WIDTH = 290;
 /** 手機直向生存／任務 UI 的標準寬度（未縮放，與 globals.css 的 --mobile-hud-mini-width 相同） */
@@ -2349,38 +2342,6 @@ function matchesMediaQuery(query: string) {
   }
   return list.matches;
 }
-function isTabletDevice() {
-  if (typeof window === "undefined") return false;
-  const shortSide = Math.min(window.screen.width, window.screen.height);
-  return shortSide >= TABLET_MIN_SCREEN_SHORT_SIDE && matchesMediaQuery(TABLET_MEDIA_QUERY);
-}
-/** 手機排版的參考螢幕短邊（CSS px）：以 412 寬（Android 預設顯示大小）的版面為基準 */
-const PHONE_REFERENCE_SHORT_SIDE = 412;
-/** 窄於參考寬度的手機不再放大最低多少（極端值保護） */
-const PHONE_DENSITY_MIN_FACTOR = 0.8;
-/**
- * 手機螢幕比參考寬度窄時（例如系統顯示大小調大、Chrome 100% 只剩約 365px），
- * UI 比例與地圖縮放一起乘上「螢幕短邊 ÷ 412」，讓版面看起來和 412 寬的手機相同，只是整體等比縮小。
- * 平板、桌機與 412 以上的手機維持 1。螢幕尺寸以 CSS px 計，與方向無關。
- */
-function getPhoneDensityFactor() {
-  if (typeof window === "undefined" || !isMobileHudLayout() || isTabletDevice()) return 1;
-  const shortSide = Math.min(window.screen.width, window.screen.height);
-  if (!(shortSide > 0)) return 1;
-  return clamp(shortSide / PHONE_REFERENCE_SHORT_SIDE, PHONE_DENSITY_MIN_FACTOR, 1);
-}
-/** 預覽用：網址加上 ?mobileUiScale=0.7 可暫時覆蓋手機 UI 比例（0.3～1）；網址只在載入時解析一次 */
-let previewMobileUiScale: number | null | undefined;
-function getMobileUiScale() {
-  if (typeof window === "undefined") return MOBILE_UI_SCALE;
-  if (previewMobileUiScale === undefined) {
-    const preview = Number(new URLSearchParams(window.location.search).get("mobileUiScale"));
-    previewMobileUiScale = Number.isFinite(preview) && preview >= 0.3 && preview <= 1 ? preview : null;
-  }
-  if (previewMobileUiScale !== null) return previewMobileUiScale;
-  return isTabletDevice() ? MOBILE_UI_SCALE * TABLET_UI_SCALE_FACTOR : MOBILE_UI_SCALE * getPhoneDensityFactor();
-}
-
 /** 手型互動提示點的半徑（UI 100% 時的畫面像素，實際再乘上手機 UI 比例） */
 const MOBILE_HAND_HINT_RADIUS = 33;
 // 手：Font Awesome Free「hand-holding」（CC BY 4.0，旋轉 180°）；箱子：Lucide「package」（ISC）。

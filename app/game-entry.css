@@ -1,5 +1,7 @@
-.chapter-entry { min-height:100dvh; display:grid; place-items:center; padding:24px; color:#e5eff3; background:radial-gradient(ellipse at 50% 30%,#1a303c 0%,#0a141d 50%,#060b10 100%); font-family:system-ui,sans-serif; }
-.chapter-entry section { width:min(460px,100%); text-align:center; }
+/* 整個選單畫面自己捲動（html/body 為 overflow:hidden）：橫式手機等矮畫面超出時可上下拖曳滑動 */
+.chapter-entry { height:100dvh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; display:grid; padding:24px; color:#e5eff3; background:radial-gradient(ellipse at 50% 30%,#1a303c 0%,#0a141d 50%,#060b10 100%); font-family:system-ui,sans-serif; }
+/* margin:auto 置中：內容比畫面高時從頂端開始排，不會被裁掉上半部 */
+.chapter-entry section { width:min(460px,100%); margin:auto; text-align:center; }
 .chapter-entry-kicker { color:#d4ba84; letter-spacing:.5em; font-size:14px; }
 .chapter-entry h1 { font-size:clamp(24px,4vw,34px); font-weight:500; margin:18px 0 36px; }
 /* 章節選項上下排列：與手把十字鍵／左搖桿的上下選擇方向一致 */
@@ -16,3 +18,16 @@
 @media(max-width:480px) { .chapter-entry-options { gap:12px; } .chapter-entry button { padding:20px 10px; } .chapter-entry button strong { font-size:24px; } }
 /* 手機橫向等矮畫面：縮小間距，讓上下兩個選項與說明文字一次放得下 */
 @media(max-height:480px) { .chapter-entry h1 { margin:10px 0 18px; } .chapter-entry-options { gap:10px; } .chapter-entry button { gap:6px; padding:12px 10px; } .chapter-entry button strong { font-size:22px; } .chapter-entry-note { margin-top:14px; } }
+/* 行動裝置版右下角的全螢幕鈕：外框與圖示同遊戲主畫面行動版的全螢幕鈕（八角框＋四個角框，全螢幕中圖示不變）；桌機版不顯示 */
+.chapter-entry .chapter-entry-fullscreen { position:fixed; z-index:2; right:calc(16px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); display:none; place-items:center; gap:0; width:48px; height:42px; padding:12px; isolation:isolate; color:#c9d6a2; text-shadow:0 0 7px #8194548c; filter:drop-shadow(0 0 3px #81945438); background:transparent; border:0; border-radius:0; box-shadow:none; }
+.chapter-entry .chapter-entry-fullscreen::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px); background:linear-gradient(135deg,transparent,rgba(13,20,12,.94) 32%,rgba(13,20,12,.94) 67%,transparent),radial-gradient(ellipse at 0 0,#8194543d,transparent 45%),radial-gradient(ellipse at 100% 100%,#81945433,transparent 45%),rgba(13,20,12,.7); backdrop-filter:blur(14px); box-shadow:inset 0 0 18px #c9d6a221; }
+.chapter-entry .chapter-entry-fullscreen::after { content:""; position:absolute; inset:0; pointer-events:none; clip-path:polygon(evenodd,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px,8px 0,8.414px 1px,1px 8.414px,1px calc(100% - 8.414px),8.414px calc(100% - 1px),calc(100% - 8.414px) calc(100% - 1px),calc(100% - 1px) calc(100% - 8.414px),calc(100% - 1px) 8.414px,calc(100% - 8.414px) 1px,8.414px 1px,8px 0); background:linear-gradient(135deg,#fff,#e5edcf 5%,#c9d6a2 15%,#35412b 35%,#35412b 65%,#819454 85%,#eff6df 96%,#fff); }
+.chapter-entry .chapter-entry-fullscreen > span { position:relative; display:block; width:18px; height:18px; }
+.chapter-entry .chapter-entry-fullscreen i { position:absolute; width:7px; height:7px; border-color:currentColor; border-style:solid; }
+.chapter-entry .chapter-entry-fullscreen i:nth-child(1) { top:0; left:0; border-width:2px 0 0 2px; }
+.chapter-entry .chapter-entry-fullscreen i:nth-child(2) { top:0; right:0; border-width:2px 2px 0 0; }
+.chapter-entry .chapter-entry-fullscreen i:nth-child(3) { right:0; bottom:0; border-width:0 2px 2px 0; }
+.chapter-entry .chapter-entry-fullscreen i:nth-child(4) { bottom:0; left:0; border-width:0 0 2px 2px; }
+.chapter-entry[data-owner=mouse] .chapter-entry-fullscreen:hover,.chapter-entry .chapter-entry-fullscreen:active { color:#fff; text-shadow:0 0 9px #c9d6a2d9; filter:drop-shadow(0 0 5px #8194548c); background:transparent; }
+/* 直式手機：寬度 680px 以下；橫式手機：高度 500px 以下的橫向畫面；觸控為主的裝置一律顯示 */
+@media (max-width:680px), (orientation:landscape) and (max-height:500px), (hover:none) and (pointer:coarse) { .chapter-entry .chapter-entry-fullscreen { display:grid; } }

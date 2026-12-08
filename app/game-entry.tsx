@@ -11,8 +11,41 @@ import {
 import { cursorOwnership } from "./cursor-ownership";
 import { PROLOGUE_NEXT_CHAPTER } from "./prologue-flow";
 import { preloadPrologueIllustrations, stopPrologueIllustrationPreload } from "./prologue-preload";
+import { isDocumentFullscreen, subscribeStageFullscreenChanges } from "./stage-fullscreen";
 
 const endChapterHandoff = () => hideChapterHandoffCover();
+
+type FullscreenDocument = Document & {
+  webkitFullscreenEnabled?: boolean;
+  webkitExitFullscreen?: () => void | Promise<void>;
+};
+type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => void | Promise<void> };
+
+/** 瀏覽器是否支援全螢幕 API（iPhone Safari 不支援，按鈕就不顯示） */
+const canRequestFullscreen = () => {
+  const doc = document as FullscreenDocument;
+  return Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled);
+};
+
+/**
+ * 章節選單的全螢幕切換：對整個頁面（html）開全螢幕，
+ * 進入序章或遊戲後仍維持全螢幕（遊戲內的全螢幕鈕也認得這個狀態，可再按一次退出）。
+ */
+async function toggleEntryFullscreen() {
+  const doc = document as FullscreenDocument;
+  try {
+    if (isDocumentFullscreen()) {
+      if (doc.exitFullscreen) await doc.exitFullscreen();
+      else await doc.webkitExitFullscreen?.();
+      return;
+    }
+    const root = document.documentElement as FullscreenElement;
+    if (root.requestFullscreen) await root.requestFullscreen({ navigationUI: "hide" });
+    else await root.webkitRequestFullscreen?.();
+  } catch {
+    // 使用者或瀏覽器拒絕：維持原狀即可
+  }
+}
 
 /** 章節選單（由上而下）：序章、第二章、第三章 */
 const ENTRY_OPTIONS = [
@@ -32,6 +65,15 @@ export function GameEntry() {
     cursorOwnership.take("directional"); setOwner("directional"); setGamepadMode(gamepad);
   }, []);
   const [loading, setLoading] = useState(false);
+  // 行動裝置版右下角的全螢幕鈕（只在支援全螢幕 API 時顯示；手機版版面由 CSS 決定是否出現）
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    setFullscreenSupported(canRequestFullscreen());
+    const update = () => setFullscreen(isDocumentFullscreen());
+    update();
+    return subscribeStageFullscreenChanges(update);
+  }, []);
   const [error, setError] = useState("");
   const busy = useRef(false);
   const selectedRef = useRef(0);
@@ -59,6 +101,9 @@ export function GameEntry() {
   const select = useCallback((index: number) => {
     selectedRef.current = (index + ENTRY_OPTIONS.length) % ENTRY_OPTIONS.length;
     setSelected(selectedRef.current);
+    // 橫式手機等矮螢幕：選單超出畫面時，方向鍵／手把選到的選項自動捲進可視範圍
+    document.querySelectorAll<HTMLElement>(".chapter-entry-options button")[selectedRef.current]
+      ?.scrollIntoView({ block: "nearest" });
   }, []);
   // 序章：不載入地圖，直接播放序章劇情畫面；播完（序章結束字幕之後）照「選擇第二章」的流程進入第二章
   const startPrologue = useCallback(async () => {
@@ -185,5 +230,11 @@ export function GameEntry() {
       <p className="chapter-entry-note" role="status">{loading ? "正在載入場景…" : "選擇章節開始新遊戲。可使用滑鼠、觸控、方向鍵或手把操作。"}</p>
       {error && <p role="alert">{error}</p>}
     </section>
+    {/* 行動裝置版右下角：全螢幕切換。全螢幕需要真的點擊才能開啟，所以不加入方向鍵／手把的選項循環 */}
+    {fullscreenSupported && <button type="button" className="chapter-entry-fullscreen"
+      aria-label={fullscreen ? "退出全螢幕" : "進入全螢幕"} aria-pressed={fullscreen} tabIndex={-1}
+      onClick={() => void toggleEntryFullscreen()}>
+      <span aria-hidden="true"><i /><i /><i /><i /></span>
+    </button>}
   </main>;
 }

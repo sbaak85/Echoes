@@ -23,7 +23,9 @@ function setup(t) {
 
 test("accepted preview parameters and exact authored dialogue line are retained", () => {
   assert.deepEqual(WHITE_RIFT_SETTINGS,{spotCount:12,density:1.5,spotSize:.8});
-  assert.equal(STORY_DIALOGUES[CHAPTER02_WHITE_RIFT_DIALOGUE].lines[1].lineId, CHAPTER02_WHITE_RIFT_REVEAL_LINE);
+  // line-002 之前的句子（line-001 白光旁白、line-007 「???」）都在全白畫面中播放；播到 line-002 才開始淡出
+  const whiteRiftLineIds = STORY_DIALOGUES[CHAPTER02_WHITE_RIFT_DIALOGUE].lines.map(line => line.lineId);
+  assert.deepEqual(whiteRiftLineIds.slice(0, whiteRiftLineIds.indexOf(CHAPTER02_WHITE_RIFT_REVEAL_LINE)), ["chapter02-section-13-line-001", "chapter02-section-13-line-007"]);
 });
 
 test("2s smear build, white starts 1.5s in (full at 2.7s), suspend at full white, 2s hold, then section-13; only line-002 starts the reveal: 2s white fade-out, smear retracts over 2s from 1.5s in", async t => {
