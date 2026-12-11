@@ -21,6 +21,9 @@ test('all eight directions contain 26 runtime RGBA PNGs at 570x720 without depen
     const { x, y, width, height } = asset.crop;
     assert.ok(x >= 0 && y >= 0 && width > 0 && height > 0 && x + width <= 570 && y + height <= 720);
     for (const frame of asset.frames) {
+      // 每格裁切框（抵銷身體前後晃動）也必須在圖片範圍內
+      const frameX = frame.cropX ?? x;
+      assert.ok(Number.isFinite(frameX) && frameX >= 0 && frameX + width <= 570);
       assert.match(frame.source, /Walking_2_Transparent_570x720\//);
       paths.add(frame.source);
       for (const [path, w, h] of [[frame.source,570,720]]) {
@@ -41,11 +44,12 @@ test('preprocessed images bind to fixed directional crops and offline shadow anc
     const images = asset.frames.map(() => ({ naturalWidth:570, naturalHeight:720 }));
     const sprites = makeTransparentWalkSprites(direction, images);
     for (const [i, sprite] of sprites.entries()) {
-      assert.equal(sprite.image, images[i]); assert.equal(sprite.crop, asset.crop);
+      const cropX = asset.frames[i].cropX ?? asset.crop.x;
+      assert.equal(sprite.image, images[i]); assert.deepEqual(sprite.crop, { ...asset.crop, x: cropX });
       assert.equal(sprite.width, asset.crop.width); assert.equal(sprite.height, asset.crop.height);
       assert.equal(sprite.bootAnchors, asset.frames[i].bootAnchors);
       const calls=[];drawTransparentWalkSprite({drawImage(...args){calls.push(args)}},sprite,10,20,100,152);
-      assert.deepEqual(calls,[[images[i],asset.crop.x,asset.crop.y,asset.crop.width,asset.crop.height,10,20,100,152]]);
+      assert.deepEqual(calls,[[images[i],cropX,asset.crop.y,asset.crop.width,asset.crop.height,10,20,100,152]]);
     }
     assert.throws(()=>makeTransparentWalkSprites(direction, images.slice(1)),/Incomplete/);
     assert.throws(()=>makeTransparentWalkSprites(direction, images.map(()=>({naturalWidth:1280,naturalHeight:1616}))),/Unexpected/);

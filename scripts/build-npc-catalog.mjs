@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { trackBootShadowAnchors } from '../app/boot-shadow-tracking.ts';
+import { readRgba } from './lib/png-rgba.mjs';
 
 // 建置 NPC 角色目錄（MapEditor 與遊戲共用）：
 //   - 自動掃描 public/characters/idle/ 底下的角色資料夾（主角的 Transparent_570x720 除外）；
@@ -18,37 +18,6 @@ const PLAYER_FOLDER = 'Transparent_570x720';
 const DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const ID_PATTERN = /^[a-z][a-z0-9_-]*$/;
 
-function readRgba(png, label) {
-  if (!png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) throw new Error(`Invalid PNG signature: ${label}`);
-  const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
-  if (width !== 570 || height !== 720 || png[24] !== 8 || png[25] !== 6 || png[28] !== 0) {
-    throw new Error(`Character art must be 570x720 non-interlaced 8-bit RGBA PNGs: ${label}`);
-  }
-  const parts = [];
-  for (let offset = 8; offset < png.length;) {
-    const length = png.readUInt32BE(offset), type = png.toString('ascii', offset + 4, offset + 8);
-    if (type === 'IDAT') parts.push(png.subarray(offset + 8, offset + 8 + length));
-    offset += 12 + length;
-    if (type === 'IEND') break;
-  }
-  const raw = inflateSync(Buffer.concat(parts)), stride = width * 4;
-  if (raw.length !== height * (stride + 1)) throw new Error(`Invalid PNG scanline length: ${label}`);
-  const data = Buffer.alloc(width * height * 4);
-  for (let y = 0; y < height; y++) {
-    const source = y * (stride + 1), filter = raw[source];
-    if (filter > 4) throw new Error(`Invalid PNG scanline filter: ${label}`);
-    for (let x = 0; x < stride; x++) {
-      const i = y * stride + x, a = x >= 4 ? data[i - 4] : 0;
-      const b = y ? data[i - stride] : 0, c = y && x >= 4 ? data[i - stride - 4] : 0;
-      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-      const predictor = filter === 0 ? 0 : filter === 1 ? a : filter === 2 ? b :
-        filter === 3 ? Math.floor((a + b) / 2) : pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      data[i] = (raw[source + 1 + x] + predictor) & 255;
-    }
-  }
-  return { data, width, height };
-}
-
 // 可見身體範圍＝不透明度 ≥ 128 的外框
 function bodyBounds({ data, width, height }, label) {
   let left = width, top = height, right = -1, bottom = -1, transparent = 0;
@@ -63,12 +32,22 @@ function bodyBounds({ data, width, height }, label) {
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
-function geometry(file) {
+// 水平錨點（8 方向轉身的軸心）：
+//   - "feet"（預設）：最底部 8 列不透明像素的平均位置，適合兩腳著地的人型角色；
+//   - "upper"：可見身高上方 45%（頭冠／上半身）的平均位置，適合漂浮或觸手長短不一的角色。
+//     底部只剩最長那根觸手尖時，"feet" 會跟著觸手跑，轉身時身體會左右跳；
+//     身體中段也會被斜後方向（NE／NW）往後拖的觸手根部拉偏，使頭冠往前探出。
+//     轉身時視線跟著頭冠，以頭冠對齊與「相鄰方向頭冠重疊最多」的求解結果一致（差 1 px 內）。
+const ANCHOR_MODES = ['feet', 'upper'];
+function geometry(file, anchorMode = 'feet') {
   const png = readFileSync(new URL(`public/${file}`, root));
   const image = readRgba(png, file), { data, width, height } = image;
   const body = bodyBounds(image, file), bottom = body.y + body.height - 1;
+  const [from, to] = anchorMode === 'upper'
+    ? [body.y, Math.round(body.y + body.height * 0.45) - 1]
+    : [Math.max(0, bottom - 7), bottom];
   let footX = 0, count = 0;
-  for (let y = Math.max(0, bottom - 7); y <= bottom; y++) for (let x = 0; x < width; x++) {
+  for (let y = from; y <= to; y++) for (let x = 0; x < width; x++) {
     if (data[(y * width + x) * 4 + 3] >= 128) { footX += x; count++; }
   }
   // 雙腳接地點：與主角同一套演算法，座標以可見身體範圍為基準（0–1）
@@ -97,6 +76,56 @@ function directionFiles(folder) {
   const missing = DIRECTIONS.filter(direction => !files[direction]);
   if (missing.length) throw new Error(`「${folder}」缺少方向：${missing.join('、')}（檔名格式如 05_S_Front.png）`);
   return files;
+}
+
+function walkingFrames(folder, idleFiles) {
+  if (!/^[\w-]+$/.test(folder)) throw new Error(`Invalid NPC walk folder: ${folder}`);
+  return Object.fromEntries(DIRECTIONS.map(direction => {
+    const base = `characters/walk/${folder}/${idleFiles[direction].slice(0, -4)}`;
+    const pattern = new RegExp(`^.+_${direction}_(\\d{2})\\.png$`);
+    const names = readdirSync(new URL(`public/${base}/`, root))
+      .map(name => ({ name, number: Number(name.match(pattern)?.[1]) }))
+      .filter(frame => Number.isInteger(frame.number))
+      .sort((a, b) => a.number - b.number);
+    if (names.length !== 26 || names.some((frame, index) => frame.number !== index + 1)) {
+      throw new Error(`Incomplete NPC walk sequence: ${base}`);
+    }
+    const frames = names.map(({ name }) => {
+      const file = `${base}/${name}`;
+      const png = readFileSync(new URL(`public/${file}`, root));
+      readRgba(png, file);
+      return file;
+    });
+    return [direction, frames];
+  }));
+}
+
+function characterActions(folder, definitions, sprites) {
+  const ids = new Set();
+  return definitions.map(({ id, name, fps, frameCount, startFacing, endFacing }) => {
+    if (!ID_PATTERN.test(id) || ids.has(id) || typeof name !== 'string' || !name.trim() ||
+        !Number.isFinite(fps) || fps <= 0 || !Number.isInteger(frameCount) || frameCount < 2 ||
+        !Object.hasOwn(sprites, startFacing) || !Object.hasOwn(sprites, endFacing)) {
+      throw new Error(`Invalid NPC action: ${folder}/${id}`);
+    }
+    ids.add(id);
+    const base = `characters/actions/${folder}/${id}`;
+    const files = readdirSync(new URL(`public/${base}/`, root))
+      .map(name => ({ name, number: Number(name.match(/^[\w-]+_(\d+)\.png$/)?.[1]) }))
+      .filter(frame => Number.isInteger(frame.number)).sort((a, b) => a.number - b.number);
+    if (files.length !== frameCount || files.some((frame, index) => frame.number !== index + 1)) {
+      throw new Error(`Incomplete NPC action sequence: ${base}`);
+    }
+    const frames = files.map(({ name }) => {
+      const file = `${base}/${name}`;
+      const image = readRgba(readFileSync(new URL(`public/${file}`, root)), file);
+      if ([sprites[startFacing], sprites[endFacing]].some(sprite => image.width !== sprite.width || image.height !== sprite.height)) {
+        throw new Error(`NPC action frame size disagrees with idle sprites: ${file}`);
+      }
+      return file;
+    });
+    return { id, name, fps, startFacing, endFacing, frames };
+  });
 }
 
 // 主角的身高基準：遊戲把主角裁切框高度縮放成 size，可見身體只佔裁切框的一部分
@@ -128,9 +157,18 @@ const characters = folders.map(folder => {
   if (!ID_PATTERN.test(id)) {
     throw new Error(`角色資料夾「${folder}」需要英文 ID：請在 public/characters/npc-roster.json 加上 { "folder": "${folder}", "id": "英文小寫ID", "name": "${folder}" }`);
   }
+  const anchorMode = entry?.anchor ?? 'feet';
+  if (!ANCHOR_MODES.includes(anchorMode)) throw new Error(`「${folder}」的 anchor 只能是 ${ANCHOR_MODES.join('／')}`);
   const files = directionFiles(folder);
-  return { id, name, folder, sprites: Object.fromEntries(DIRECTIONS.map(direction =>
-    [direction, geometry(`${IDLE_DIR}/${folder}/${files[direction]}`)])) };
+  const walk = entry?.walkFolder ? walkingFrames(entry.walkFolder, files) : undefined;
+  const sprites = Object.fromEntries(DIRECTIONS.map(direction => {
+    const sprite = geometry(`${IDLE_DIR}/${folder}/${files[direction]}`, anchorMode);
+    if (walk) sprite.bootAnchors = null;
+    return [direction, sprite];
+  }));
+  const actions = entry?.actions ? characterActions(folder, entry.actions, sprites) : [];
+  return { id, name, folder, sprites, ...(walk ? { walk: { fps: 26, frames: walk } } : {}),
+    ...(actions.length ? { actions } : {}) };
 });
 const duplicate = characters.find((character, index) => characters.findIndex(other => other.id === character.id) !== index);
 if (duplicate) throw new Error(`角色 ID 重複：${duplicate.id}`);

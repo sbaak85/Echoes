@@ -12,9 +12,16 @@ internal sealed class NpcEditorForm : Form
     private readonly Panel _preview = new() { Dock = DockStyle.Fill, BackColor = Color.FromArgb(47, 52, 61) };
     private readonly NumericUpDown _percent = new() { Minimum = 10, Maximum = 500, DecimalPlaces = 1, Increment = 5, Width = 110 };
     private readonly Label _previewCaption = new() { AutoSize = true, ForeColor = Color.WhiteSmoke };
+    private readonly ComboBox _appearanceAction = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
+    private bool _loadingActions;
+    private sealed record ActionChoice(string? Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
     public SceneNpc Result => _draft.Copy();
     internal int CharacterChoiceCount => _characters.Count;
     internal int DirectionChoiceCount => _directions.Count;
+    internal int AppearanceActionChoiceCount => _appearanceAction.Items.Count - 1;
 
     public NpcEditorForm(NpcCatalog catalog, SceneNpc npc)
     {
@@ -23,7 +30,7 @@ internal sealed class NpcEditorForm : Form
         if (catalog.Find(_draft.CharacterId) is null) _draft.CharacterId = catalog.Characters[0].Id;
         Text = "NPC 角色與方向";
         Font = new Font("Microsoft JhengHei UI", 9);
-        ClientSize = new Size(780, 610);
+        ClientSize = new Size(780, 650);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
@@ -75,6 +82,15 @@ internal sealed class NpcEditorForm : Form
         _percent.Value = (decimal)Math.Clamp(_draft.Scale * 100, 10, 500);
         _percent.ValueChanged += (_, _) => { _draft.Scale = (float)_percent.Value / 100; UpdateChoices(); };
         sizeRow.Controls.Add(_percent); settings.Controls.Add(sizeRow);
+        var actionRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 5) };
+        actionRow.Controls.Add(new Label { Text = "出場動作", AutoSize = true, Padding = new Padding(0, 5, 8, 0) });
+        _appearanceAction.SelectedIndexChanged += (_, _) =>
+        {
+            if (!_loadingActions && _appearanceAction.SelectedItem is ActionChoice choice)
+                _draft.AppearanceAction = choice.Id;
+        };
+        actionRow.Controls.Add(_appearanceAction);
+        settings.Controls.Add(actionRow);
         settings.Controls.Add(_previewCaption);
         settings.Controls.Add(new Label { Text = "腳底位置保持不變。\n新增後可直接拖曳，或拖動右上角縮放。", AutoSize = true, Margin = new Padding(0, 8, 0, 0), ForeColor = Color.FromArgb(184, 194, 205) });
         body.Controls.Add(settings, 1, 0); layout.Controls.Add(body, 0, 2);
@@ -82,11 +98,40 @@ internal sealed class NpcEditorForm : Form
         var accept = new Button { Text = "套用", DialogResult = DialogResult.OK, Width = 100, Height = 30 };
         var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, Width = 100, Height = 30 };
         footer.Controls.Add(accept); footer.Controls.Add(cancel); layout.Controls.Add(footer, 0, 3);
-        AcceptButton = accept; CancelButton = cancel; Controls.Add(layout); UpdateChoices();
+        AcceptButton = accept; CancelButton = cancel; Controls.Add(layout); UpdateActionChoices(); UpdateChoices();
     }
 
-    internal void SelectCharacter(string id) { if (!_characters.ContainsKey(id)) return; _draft.CharacterId = id; UpdateChoices(); }
+    internal void SelectCharacter(string id)
+    {
+        if (!_characters.ContainsKey(id)) return;
+        _draft.CharacterId = id;
+        UpdateActionChoices();
+        UpdateChoices();
+    }
+
+    private void UpdateActionChoices()
+    {
+        _loadingActions = true;
+        try
+        {
+            var actions = _catalog.Find(_draft.CharacterId)?.Actions ?? new List<NpcAction>();
+            _appearanceAction.Items.Clear();
+            _appearanceAction.Items.Add(new ActionChoice(null, "無"));
+            foreach (var action in actions) _appearanceAction.Items.Add(new ActionChoice(action.Id, action.Name));
+            var index = actions.FindIndex(action => action.Id == _draft.AppearanceAction);
+            if (index < 0) _draft.AppearanceAction = null;
+            _appearanceAction.SelectedIndex = index + 1;
+            _appearanceAction.Enabled = actions.Count > 0;
+        }
+        finally { _loadingActions = false; }
+    }
     internal void SelectFacing(string facing) { if (!_directions.ContainsKey(facing)) return; _draft.Facing = facing; UpdateChoices(); }
+    internal void SelectAppearanceAction(string id)
+    {
+        for (var index = 0; index < _appearanceAction.Items.Count; index++)
+            if (_appearanceAction.Items[index] is ActionChoice choice && choice.Id == id)
+                _appearanceAction.SelectedIndex = index;
+    }
     internal void SetPercent(decimal value) => _percent.Value = value;
     private void UpdateChoices()
     {

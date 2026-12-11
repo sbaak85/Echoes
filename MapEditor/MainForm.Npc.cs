@@ -26,6 +26,28 @@ public sealed partial class MainForm
         ForeColor = Color.FromArgb(226, 230, 234),
         FlatStyle = FlatStyle.Flat,
     };
+    // 移動路線（劇情走位）
+    private readonly Label _npcWalkTitle = new() { Text = "移動路線", ForeColor = Color.FromArgb(255, 205, 96), Font = new Font("Microsoft JhengHei UI", 9.5f, FontStyle.Bold) };
+    private readonly Label _npcWalkSummaryLabel = new() { ForeColor = Color.FromArgb(184, 194, 205) };
+    private readonly Button _npcWalkEditButton = CreateButton("鋪設節點", 10, 312, 160, 30);
+    private readonly Button _npcWalkClearButton = CreateButton("清除路線", 176, 312, 159, 30);
+    private readonly Label _npcWalkPaceLabel = new() { Text = "步伐倍率", ForeColor = Color.FromArgb(184, 194, 205) };
+    private readonly NumericUpDown _npcWalkPaceInput = new()
+    {
+        Minimum = (decimal)SceneNpcWalkPath.MinPace, Maximum = (decimal)SceneNpcWalkPath.MaxPace,
+        DecimalPlaces = 2, Increment = 0.25m, Value = 1,
+    };
+    private readonly Label _npcWalkStrideLabel = new() { Text = "步距倍率", ForeColor = Color.FromArgb(184, 194, 205) };
+    private readonly NumericUpDown _npcWalkStrideInput = new()
+    {
+        Minimum = (decimal)SceneNpcWalkPath.MinStride, Maximum = (decimal)SceneNpcWalkPath.MaxStride,
+        DecimalPlaces = 2, Increment = 0.1m, Value = 1,
+    };
+    // 套用同時設定步伐倍率與步距倍率（跨兩列）
+    private readonly Button _npcWalkApplyPaceButton = CreateButton("套用", 175, 348, 60, 64);
+    private readonly Button _npcWalkStartButton = CreateButton("出發條件…", 10, 420, 259, 30);
+    private readonly Button _npcWalkClearStartButton = CreateButton("清除", 275, 420, 60, 30);
+    private readonly Label _npcWalkWarningLabel = new() { ForeColor = Color.FromArgb(255, 140, 120) };
     private bool _syncingNpcSidebar;
 
     private sealed record NpcBindChoice(string? Id, string Text)
@@ -67,16 +89,64 @@ public sealed partial class MainForm
             RefreshLayers();
             RefreshSelectionUi();
         };
+        // 移動路線：鋪設節點、步伐倍率、出發條件
+        _npcWalkTitle.SetBounds(10, 262, 120, 22);
+        _npcWalkSummaryLabel.SetBounds(10, 284, SidebarContentWidth, 24);
+        _npcWalkEditButton.Click += (_, _) =>
+        {
+            if (_canvas.NpcPathAddMode) _canvas.EndNpcPathAdd(); else _canvas.BeginNpcPathAdd();
+            _canvas.Focus();
+        };
+        _npcWalkClearButton.Click += (_, _) =>
+        {
+            if (_canvas.SelectedNpc?.WalkPath is null) return;
+            if (MessageBox.Show(this, "清除這個 NPC 的整條移動路線？（可用 Ctrl+Z 復原）", "移動路線",
+                    MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            _canvas.ClearSelectedNpcPath();
+        };
+        _npcWalkPaceLabel.SetBounds(10, 352, 80, 22);
+        _npcWalkPaceInput.SetBounds(92, 348, 77, 28);
+        _npcWalkStrideLabel.SetBounds(10, 386, 80, 22);
+        _npcWalkStrideInput.SetBounds(92, 382, 77, 28);
+        _npcWalkApplyPaceButton.Click += (_, _) =>
+        {
+            _canvas.SetSelectedNpcPathPace((float)_npcWalkPaceInput.Value, (float)_npcWalkStrideInput.Value);
+            _statusLabel.Text = $"步伐 ×{_npcWalkPaceInput.Value:0.##}（動畫與移動一起加快）、步距 ×{_npcWalkStrideInput.Value:0.##}" +
+                "（每步前進距離，動畫不變；大於 1 腳會略微滑步）。";
+        };
+        _npcWalkStartButton.Click += (_, _) => EditSelectedNpcWalkStart();
+        _npcWalkClearStartButton.Click += (_, _) => _canvas.SetSelectedNpcPathStart(null);
+        _npcWalkWarningLabel.SetBounds(10, 456, SidebarContentWidth, 40);
         _npcGroup.Controls.AddRange(new Control[]
         {
             _npcSummaryLabel, percentLabel, _npcScaleInput, _npcApplyScaleButton, _npcEditButton,
             _npcPresenceButton, _npcClearPresenceButton, _npcFacePlayerCheck, _npcBreathingCheck, _npcReferencesLabel,
             _npcBlockerLabel, _npcBlockerInput, _npcApplyBlockerButton,
+            _npcWalkTitle, _npcWalkSummaryLabel, _npcWalkEditButton, _npcWalkClearButton,
+            _npcWalkPaceLabel, _npcWalkPaceInput, _npcWalkStrideLabel, _npcWalkStrideInput, _npcWalkApplyPaceButton,
+            _npcWalkStartButton, _npcWalkClearStartButton, _npcWalkWarningLabel,
             _npcBindLabel, _npcBindCombo,
         });
         _npcGroup.Visible = false;
         sidebar.Controls.Add(_npcGroup);
         _canvas.NpcPresenceEditRequested += (_, _) => EditSelectedNpcPresence();
+        _canvas.NpcPathModeChanged += (_, _) => RefreshNpcSidebar();
+    }
+
+    private void EditSelectedNpcWalkStart()
+    {
+        if (_canvas.SelectedNpc is not { WalkPath: { } path } npc) return;
+        var requirement = path.Start?.Clone() ?? new InteractionUseRequirement { Kind = "questStage", StageMode = "UnlockFromStage" };
+        using var editor = new QuestStageRequirementEditorForm(
+            QuestCatalog.Load(_projectRoot), QuestCatalog.LoadObjectives(_projectRoot), requirement)
+        {
+            Text = $"NPC 出發條件 · {npc.Label}（條件成立時沿移動路線出發，只走一次）",
+        };
+        if (editor.ShowDialog(this) != DialogResult.OK) return;
+        _canvas.SetSelectedNpcPathStart(editor.Requirement);
+        _statusLabel.Text = $"{npc.Label} 出發條件：{EditorCanvas.DescribeNpcWalkStart(path)}";
+        RefreshLayers();
+        RefreshSelectionUi();
     }
 
     private void ApplyNpcOptions()
@@ -100,7 +170,23 @@ public sealed partial class MainForm
             if (npc is not null)
             {
                 _npcGroup.Text = "NPC";
-                _npcGroup.Height = 260;
+                _npcGroup.Height = 504;
+                var walk = npc.WalkPath;
+                _npcWalkSummaryLabel.Text = EditorCanvas.DescribeNpcWalk(npc);
+                _npcWalkEditButton.Text = _canvas.NpcPathAddMode ? "結束鋪設（右鍵／Esc）" : walk is null ? "鋪設節點" : "繼續鋪設節點";
+                _npcWalkClearButton.Enabled = walk is not null;
+                _npcWalkPaceInput.Enabled = _npcWalkStrideInput.Enabled = _npcWalkApplyPaceButton.Enabled = walk is not null;
+                _npcWalkPaceInput.Value = (decimal)Math.Clamp(walk?.Pace ?? 1, SceneNpcWalkPath.MinPace, SceneNpcWalkPath.MaxPace);
+                _npcWalkStrideInput.Value = (decimal)Math.Clamp(walk?.Stride ?? 1, SceneNpcWalkPath.MinStride, SceneNpcWalkPath.MaxStride);
+                _npcWalkStartButton.Enabled = walk is not null;
+                _npcWalkStartButton.Text = walk is null ? "出發條件…" : $"出發條件…（{EditorCanvas.DescribeNpcWalkStart(walk)}）";
+                _npcWalkClearStartButton.Enabled = walk?.Start is not null;
+                var warnings = new List<string>();
+                if (walk is not null && !_canvas.NpcHasWalkAnimation(npc))
+                    warnings.Add("這個角色沒有走路動畫，遊戲中不會沿路線移動。");
+                if (_canvas.DescribeNpcPathProblems(npc) is { } problem) warnings.Add(problem + "，遊戲會停在最近的可走位置。");
+                if (walk?.Speed is { } speed) warnings.Add($"舊格式固定速度 {speed:0.#}：套用步伐倍率後改用步幅換算。");
+                _npcWalkWarningLabel.Text = string.Join("\n", warnings);
                 _npcBlockerInput.Value = (decimal)Math.Clamp(_canvas.Document.EffectiveNpcBlockerRadius, 0, 500);
                 _npcSummaryLabel.Text = $"{npc.Label} · {_canvas.NpcCharacterName(npc)} · {npc.Facing}";
                 _npcScaleInput.Value = (decimal)Math.Clamp(npc.Scale * 100, 10, 500);

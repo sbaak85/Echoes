@@ -61,6 +61,7 @@ internal enum DragMode
     NpcMove,
     NpcResize,
     OccluderBaseline,
+    NpcPathPoint,
 }
 
 public sealed partial class EditorCanvas : Control
@@ -247,6 +248,7 @@ public sealed partial class EditorCanvas : Control
         _nodeContextMenu.BackColor = Color.FromArgb(35, 39, 47);
         _nodeContextMenu.ForeColor = Color.WhiteSmoke;
         InitializeNpcMenus();
+        InitializeNpcPathMenus();
         _moveSpawnContextItem.Click += (_, _) => SetPlayerSpawnAtContext();
         _addItemPointContextItem.Click += (_, _) => AddItemPointAtContext();
         _deleteItemPointContextItem.Click += (_, _) => DeleteItemPointAtContext();
@@ -609,6 +611,8 @@ public sealed partial class EditorCanvas : Control
         _selection = selection;
         _selectedVertex = -1;
         _selectedInteractionPoint = -1;
+        _npcPathSelectedPoint = -1;
+        if (_npcPathAddMode) EndNpcPathAdd();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
         Invalidate();
     }
@@ -1700,6 +1704,7 @@ public sealed partial class EditorCanvas : Control
             _nodeContextMenu.Dispose();
             _worldPointContextMenu.Dispose();
             DisposeNpcResources();
+            DisposeNpcPathResources();
             _sceneImage?.Dispose();
             ClearForegroundCache();
             _zoomSettleTimer.Stop();
@@ -2413,6 +2418,7 @@ public sealed partial class EditorCanvas : Control
 
         if (e.Button == MouseButtons.Right && _tool == EditorTool.Select)
         {
+            if (TryHandleNpcPathRightClick(e.Location, rawWorld)) return;
             if (TryShowNpcContextMenu(e.Location, rawWorld)) return;
             if (TryShowWorldPointContextMenu(e.Location, rawWorld)) return;
             ShowNodeContextMenu(e.Location, rawWorld);
@@ -2511,6 +2517,7 @@ public sealed partial class EditorCanvas : Control
                 break;
 
             case EditorTool.Select:
+                if (TryHandleNpcPathMouseDown(rawWorld, world)) break;
                 if (e.Clicks >= 2 && TrySelectNpc(rawWorld)) { EditSelectedNpc(); break; }
                 BeginSelectDrag(
                     rawWorld,
@@ -2553,7 +2560,7 @@ public sealed partial class EditorCanvas : Control
             return;
         }
 
-        if (_draftPoints.Count > 0) RequestRender();
+        if (_draftPoints.Count > 0 || NpcPathAddMode) RequestRender();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -2638,7 +2645,12 @@ public sealed partial class EditorCanvas : Control
             return;
         }
 
-        if (e.KeyCode == Keys.Escape)
+        if ((e.KeyCode is Keys.Escape or Keys.Enter) && _npcPathAddMode)
+        {
+            EndNpcPathAdd();
+            e.Handled = true;
+        }
+        else if (e.KeyCode == Keys.Escape)
         {
             CancelDraft();
             e.Handled = true;
@@ -2650,7 +2662,7 @@ public sealed partial class EditorCanvas : Control
         }
         else if (e.KeyCode == Keys.Delete)
         {
-            DeleteSelectedNodeOrShape();
+            if (!TryDeleteSelectedNpcPathPoint()) DeleteSelectedNodeOrShape();
             e.Handled = true;
         }
         else if (e.Control && e.KeyCode == Keys.Z)
@@ -2755,6 +2767,7 @@ public sealed partial class EditorCanvas : Control
     {
         if (!IsValidSelection(_selection) || !IsFinite(world)) return false;
         if (_dragMode is DragMode.NpcMove or DragMode.NpcResize) return UpdateNpcDrag(world);
+        if (_dragMode == DragMode.NpcPathPoint) return UpdateNpcPathDrag(world);
         if (_dragMode == DragMode.OccluderBaseline) return UpdateOccluderBaselineDrag(world);
 
         if (_dragMode == DragMode.InteractionPoint)
@@ -3997,7 +4010,7 @@ public sealed partial class EditorCanvas : Control
         Cursor = _tool switch
         {
             EditorTool.Pan => Cursors.Hand,
-            EditorTool.Select => Cursors.Default,
+            EditorTool.Select => NpcPathAddMode ? Cursors.Cross : Cursors.Default,
             _ => Cursors.Cross,
         };
     }

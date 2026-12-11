@@ -52,6 +52,23 @@ internal static class NpcSelfTest
                     Require(dialog.Result.CharacterId == character.Id && dialog.Result.Facing == facing, "Selector preview state is stale.");
                 }
                 dialog.SetPercent(137.5m);
+                dialog.SelectCharacter("echo");
+                Require(dialog.AppearanceActionChoiceCount == 2, "Echo's two appearance actions are missing.");
+                foreach (var action in catalog.Find("echo")!.Actions)
+                {
+                    Require(action.Frames.Count == 52 && action.Fps == 26 && action.StartFacing == "NW", "Echo action sequence is incomplete.");
+                    dialog.SelectAppearanceAction(action.Id);
+                    Require(dialog.Result.AppearanceAction == action.Id, "The appearance selection did not reach the NPC draft.");
+                }
+                dialog.SelectCharacter(catalog.Characters[0].Id);
+                Require(dialog.AppearanceActionChoiceCount == 0 && dialog.Result.AppearanceAction is null,
+                    "Switching to a character without actions retained Echo's action.");
+                dialog.SelectCharacter("echo");
+                dialog.SelectAppearanceAction("look-turn");
+                var actionScene = SceneDocument.CreateForImage("npc-action-test.png", 700, 700);
+                actionScene.NpcList.Add(dialog.Result);
+                Require(SceneJson.Deserialize(SceneJson.Serialize(actionScene)).NpcList[0].AppearanceAction == "look-turn",
+                    "The appearance action did not survive scene JSON round-trip.");
                 Require(Math.Abs(dialog.Result.Scale - 1.375f) < 0.0001f, "Precise percentage failed.");
                 Require(dialog.Result.X == 500 && dialog.Result.Y == 300 && dialog.Result.Id == "npc-keep", "Preview changes moved foot anchor or lost identity.");
                 Screenshot(dialog, Path.Combine(output, "npc-selector.png")); dialog.Close();
@@ -80,6 +97,7 @@ internal static class NpcSelfTest
             checks.Add("PASS: invalid shared catalog is handled without preventing the editor from opening.");
             canvas.RunNpcCanvasSelfTest(output, checks);
             canvas.RunNpcContextMenuSelfTest(output, checks);
+            canvas.RunNpcPathSelfTest(output, checks);
             canvas.RunOccluderSelfTest(output, checks);
             host.Close();
             using (var mainForm = new MainForm { ShowInTaskbar = false, SuppressUnsavedPrompt = true,

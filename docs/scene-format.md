@@ -66,6 +66,50 @@ Version 1 fields:
   - `x`/`y` are the world-space foot position; the NPC does not move with any
     interaction. `facing` is one of `N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`;
     `scale` is positive (the editor authors 10–500%).
+  - `appearanceAction` optionally selects a clip from the character catalog.
+    Set it in MapEditor under 「編輯 NPC…」→「出場動作」. Echo offers
+    `rummage` (探頭翻找) and `look-turn` (回望), each 52 frames at 26 fps.
+    The clip plays once on appearance, starting in its authored direction.
+    The NPC faces the ending direction after playback and then follows its
+    route if configured. A saved route that already departed takes precedence.
+  - For a character with walking sprites (currently `echo`), an optional
+    `walkPath` scripts a one-time story walk, for example
+    `{ "pace": 1, "start": { ...questStage requirement... }, "points": [{ "x": 430, "y": 510, "waitSeconds": 0.5, "facing": "NW" }, { "x": 500, "y": 580 }] }`.
+    - Author it in MapEditor: select the NPC, then 「鋪設節點」 (sidebar) or the
+      NPC right-click menu; click the map to append nodes, right-click/Enter/Esc
+      to finish. Drag nodes to move them; right-click a node for wait seconds,
+      stop facing, insert and delete; `Delete` removes the selected node.
+      Nodes outside the NavMesh or inside a collision are drawn red; a dashed
+      segment crosses a collision (the game routes around it).
+    - Nodes are waypoints, not the literal route: between consecutive nodes the
+      game runs the same NavMesh/collision A* as the player (other NPC blockers
+      excluded), using the NPC's blocker radius. Unreachable legs fall back to a
+      straight line.
+    - `pace` (0.25–4, default 1) scales the walk. At 1 the speed is derived from
+      the walk sprite's measured planted-foot stride × the NPC's on-screen scale
+      × the walk fps, so feet do not slide (Echo at 100% ≈ 24 scene px/s). Higher
+      pace speeds up movement and the walk cycle together. `stride` (0.5–3,
+      default 1) multiplies only the distance covered per step: movement
+      speed scales by it while the walk cycle keeps the pace rate, so values
+      above 1 make the feet slide slightly. Both multiply the character-level
+      walk tuning in `app/npc-walk-config.ts` (`animationRate` = walk-cycle
+      playback multiplier, `moveRate` = movement multiplier; equal values keep
+      the feet planted). That tuning is adjusted live in-game under
+      選項 → 進階 → 迴聲走路動態 (which also offers 重播走位 to clear this
+      scene's walk flags) and saved with 「寫入專案」. Legacy `speed`
+      (scene px/s, fixed) is still read and overrides pace; MapEditor drops it
+      when a pace is applied.
+    - `start` is optional (same `questStage` shape as `presence`). Without it the
+      walk starts as soon as the NPC is present; with it, when the activation
+      Stage/OBJ is reached. The walk is paused while the scene is transitioning,
+      a dialogue/UI is open, or the player stands in the way; the NPC turns in
+      place before setting off if its idle facing is more than 45° away.
+    - Once started, the story flag `npc-walk:<sceneId>:<npcId>` is saved; on later
+      loads the NPC is placed at the end of its path, facing its final direction.
+    - `waitSeconds` (default 0) idles at the node. `facing` (optional) turns the
+      NPC to that direction at the node; otherwise it keeps the last walking
+      direction. MapEditor validates the field (clamps pace/wait, drops invalid
+      facing, rejects non-finite coordinates) and preserves it when saving.
   - `presence` is optional. Without it the NPC is always present. With it, the
     NPC appears when the requirement's activation Stage/OBJ is reached and leaves
     when its closing (`UnlockUntilCondition`) or removal condition is reached.
@@ -85,6 +129,10 @@ Version 1 fields:
     option. The renderer scales the sprite by `bodyHeight_world / sprite.bodyHeight`
     and places `anchorX/anchorY` on the foot point. Shadows reuse the player's
     ambient and per-boot contact shadows (`bootAnchors`, `bodyBounds`).
+    Echo has its own four contact points indexed by the displayed PNG in
+    `app/echo-contact-shadow-assets.json`. Coordinates use the full 570 × 720
+    image and must be updated with any replacement art. Each sample stores
+    `[x, groundY, lift, support]`, where negative support means airborne.
   - Character IDs, PNG paths, foot anchors, body bounds and boot anchors come from
     `public/characters/npc-catalog.json`, built by
     `node scripts/build-npc-catalog.mjs`. The script scans every folder under

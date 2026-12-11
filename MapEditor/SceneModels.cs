@@ -112,12 +112,51 @@ public sealed class SceneNpc : ScenePoint
     /// <summary>待機時輕微呼吸</summary>
     public bool Breathing { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AppearanceAction { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public InteractionUseRequirement? Presence { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SceneNpcWalkPath? WalkPath { get; set; }
     public SceneNpc Copy() => new()
     {
         Id = Id, Label = Label, CharacterId = CharacterId, Facing = Facing, X = X, Y = Y, Scale = Scale,
-        FacePlayer = FacePlayer, Breathing = Breathing, Presence = Presence?.Clone(),
+        FacePlayer = FacePlayer, Breathing = Breathing, AppearanceAction = AppearanceAction,
+        Presence = Presence?.Clone(), WalkPath = WalkPath?.Copy(),
     };
+}
+
+/// <summary>
+/// NPC 移動路線（劇情走位）。Points 是依序經過的節點，節點之間遊戲會用 NavMesh／碰撞自動尋路。
+/// Pace 是步伐倍率（1＝依走路圖步幅自然前進，腳不滑步）；Stride 是步距倍率（每步前進距離的倍數，動畫速度不變）；
+/// Speed 是舊格式的固定速度，有值時優先。
+/// Start 是出發條件（questStage 需求，與出場條件相同格式），null＝出場就出發。
+/// </summary>
+public sealed class SceneNpcWalkPath
+{
+    public const float MinPace = 0.25f, MaxPace = 4f;
+    public const float MinStride = 0.5f, MaxStride = 3f;
+    public float Pace { get; set; } = 1;
+    public float Stride { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? Speed { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public InteractionUseRequirement? Start { get; set; }
+    public List<SceneNpcWaypoint> Points { get; set; } = new();
+    public SceneNpcWalkPath Copy() => new()
+    {
+        Pace = Pace, Stride = Stride, Speed = Speed, Start = Start?.Clone(),
+        Points = Points.Select(point => point.Copy()).ToList(),
+    };
+}
+
+public sealed class SceneNpcWaypoint : ScenePoint
+{
+    /// <summary>走到這裡後停留的秒數</summary>
+    public float WaitSeconds { get; set; }
+    /// <summary>停下後轉向的方向；null＝維持走路的方向</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Facing { get; set; }
+    public SceneNpcWaypoint Copy() => new() { X = X, Y = Y, WaitSeconds = WaitSeconds, Facing = Facing };
 }
 
 /// <summary>
@@ -1333,6 +1372,28 @@ public static class SceneJson
                 (!presence.Kind.Equals("questStage", StringComparison.OrdinalIgnoreCase) ||
                  string.IsNullOrWhiteSpace(presence.QuestId) || string.IsNullOrWhiteSpace(presence.StageId)))
                 throw new InvalidDataException($"NPC {npc.Id} 的出場條件需要指定任務與階段。");
+            if (npc.WalkPath is { } walk)
+            {
+                walk.Points ??= new();
+                walk.Points.RemoveAll(point => point is null);
+                if (walk.Points.Count == 0) { npc.WalkPath = null; continue; }
+                if (walk.Points.Any(point => !float.IsFinite(point.X) || !float.IsFinite(point.Y)))
+                    throw new InvalidDataException($"NPC {npc.Id} 的移動路線節點座標無效。");
+                foreach (var point in walk.Points)
+                {
+                    point.WaitSeconds = float.IsFinite(point.WaitSeconds) ? Math.Max(0, point.WaitSeconds) : 0;
+                    if (point.Facing is not null && !SceneNpc.Directions.Contains(point.Facing)) point.Facing = null;
+                }
+                walk.Pace = float.IsFinite(walk.Pace) && walk.Pace > 0
+                    ? Math.Clamp(walk.Pace, SceneNpcWalkPath.MinPace, SceneNpcWalkPath.MaxPace) : 1;
+                walk.Stride = float.IsFinite(walk.Stride) && walk.Stride > 0
+                    ? Math.Clamp(walk.Stride, SceneNpcWalkPath.MinStride, SceneNpcWalkPath.MaxStride) : 1;
+                if (walk.Speed is { } speed && (!float.IsFinite(speed) || speed <= 0)) walk.Speed = null;
+                if (walk.Start is { } start &&
+                    (!start.Kind.Equals("questStage", StringComparison.OrdinalIgnoreCase) ||
+                     string.IsNullOrWhiteSpace(start.QuestId) || string.IsNullOrWhiteSpace(start.StageId)))
+                    throw new InvalidDataException($"NPC {npc.Id} 的出發條件需要指定任務與階段。");
+            }
         }
 
         var duplicateInteractionId = document.Interactables

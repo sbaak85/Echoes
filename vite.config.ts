@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
 import { playerVisualConfigWriterPlugin } from "./scripts/player-visual-config-vite-plugin";
+import { npcWalkConfigWriterPlugin } from "./scripts/npc-walk-config-vite-plugin";
 import { saveDataFileApiPlugin } from "./scripts/save-data-vite-plugin";
 import { effectEditorPlugin } from "./scripts/effect-editor-vite-plugin";
 
@@ -61,6 +62,8 @@ export default defineConfig(async () => {
           // public/audio 的音檔常在播放器／剪輯軟體裡開著；被鎖住時 watch 會 EBUSY 讓伺服器整個掛掉
           "**/public/audio/**",
           "**/.runtime/**",
+          // output/ 是暫存產物（不被遊戲 import）；其他工具正在寫入的 PNG 被鎖住時 watch 會 EBUSY 讓伺服器掛掉
+          "**/output/**",
           "**/SaveData/**",
           "**/dist/**",
           "**/pages-dist/**",
@@ -73,6 +76,7 @@ export default defineConfig(async () => {
     plugins: [
       saveDataFileApiPlugin(),
       playerVisualConfigWriterPlugin(),
+      npcWalkConfigWriterPlugin(),
       effectEditorPlugin(),
       vinext(),
       sites(),

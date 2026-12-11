@@ -26,15 +26,23 @@ import { Chapter02CountdownOverlay } from "./chapter02-countdown-overlay";
 import { getIdleSpriteSources, makeTransparentIdleSprite } from "./player-idle-sprites";
 import npcCatalogData from "../public/characters/npc-catalog.json";
 import {
-  collectSceneNpcs, facingToward, getBreathingScale, getNpcBlockerRadius, getSceneNpcRenderData, isPointOnNpcBody, isSceneNpcPresent,
-  isSceneNpcVisible, normalizeNpcCatalog, stepFacing,
-  type NpcDirection, type SceneNpc, type SceneNpcDefinition,
+  collectSceneNpcs, compileSceneNpcWalk, facingStepDistance, facingToward, getBreathingScale, getNpcBlockerRadius, getNpcBodyHeight,
+  getSceneNpcActionRenderData, getSceneNpcAppearanceAction, getSceneNpcRenderData, getSceneNpcWalkEnd,
+  isPointOnNpcBody, isSceneNpcPresent, remapSceneNpcWalkElapsed,
+  isSceneNpcVisible, normalizeNpcCatalog, sampleNpcAction, sampleSceneNpcWalk, stepFacing,
+  type NpcActionAsset, type NpcDirection, type NpcWalkAsset, type NpcWalkSegment, type SceneNpc, type SceneNpcDefinition,
 } from "./scene-npcs";
 import { drawCharacterGroundShadow } from "./character-ground-shadow";
+import { drawEchoContactShadow, getEchoShadowPose, getWalkGait } from "./echo-contact-shadow";
 import { normalizeSceneOccluders, occluderFoot, sortSceneDrawables, type SceneDrawable, type SceneOccluder } from "./scene-occluders";
 import { getWalkFrameSources, makeTransparentWalkSprites, drawTransparentCharacterSprite, type TransparentCharacterSprite, type TransparentWalkSprite } from "./player-walk-sprites";
 import { useResponsiveConfirmation } from "./responsive-confirmation";
 import { createTouchJoystickView } from "./touch-joystick-view";
+import {
+  GAMEPAD_CURSOR_SPEED, POINTER_HOLD_INDICATOR_DELAY_SECONDS, POINTER_RETARGET_INTERVAL_SECONDS, POINTER_RETARGET_MIN_WORLD_DISTANCE,
+  TOUCH_DRAG_THRESHOLD_PX, TOUCH_EFFECT_DURATION_MS, TOUCH_JOYSTICK_MAX_RADIUS, TOUCH_TAP_MAX_MS,
+  drawGameHeldPointerIndicator, drawGamePointerCursor, drawGameTapEffect,
+} from "./game-pointer-visuals";
 import { useInteractionIllustration, InteractionIllustrationOverlay, type InteractionIllustration } from "./interaction-illustration";
 import { runInteractionIllustrationFlow } from "./interaction-illustration-flow";
 import { usePhototropicPuzzle, PhototropicPuzzleOverlay } from "./phototropic-puzzle-ui";
@@ -376,6 +384,13 @@ import {
   type PlayerShadowTuningValue,
   type PlayerVisualProjectConfig,
 } from "./player-visual-config";
+import {
+  NPC_WALK_ANIMATION_RATE_RANGE,
+  NPC_WALK_MOVE_RATE_RANGE,
+  NPC_WALK_TUNING_STEP,
+  getNpcWalkTuning,
+  type NpcWalkTuning,
+} from "./npc-walk-config";
 import {
   type BootShadowAnchor,
 } from "./boot-shadow-tracking";
@@ -1667,6 +1682,16 @@ function getNpcImage(file: string) {
   }
   return image;
 }
+// Wait for the complete sequence before animating. A failed sequence falls back to idle.
+const NPC_SEQUENCE_LOADS = new Map<readonly string[], boolean>();
+function getNpcSequenceLoadState(files: readonly string[], width = 570, height = 720) {
+  if (NPC_SEQUENCE_LOADS.has(files)) return NPC_SEQUENCE_LOADS.get(files);
+  const images = files.map(getNpcImage);
+  if (images.some(image => image && !image.complete)) return undefined;
+  const ready = images.every(image => image?.naturalWidth === width && image.naturalHeight === height);
+  NPC_SEQUENCE_LOADS.set(files, ready);
+  return ready;
+}
 // 每個場景的 NPC（新格式 npcs＋互動區 npcId 綁定；舊格式互動區內嵌 npc 會自動轉換）
 const SCENE_NPC_CACHE = new Map<string, ReturnType<typeof collectSceneNpcs>>();
 function getSceneNpcs(scene: SceneFile) {
@@ -1749,15 +1774,10 @@ const NATIVE_GAMEPAD_BRIDGE_URL = "/api/native-gamepad";
 const NATIVE_GAMEPAD_POLL_INTERVAL_MS = 25;
 const NATIVE_GAMEPAD_RETRY_INTERVAL_MS = 2000;
 const PATHFINDING_GRID_SIZE = 18;
-const TOUCH_EFFECT_DURATION_MS = 350;
-const GAMEPAD_CURSOR_SPEED = 720;
 const FOOTSTEP_REFERENCE_SPEED = 210;
 const FOOTSTEP_REFERENCE_PLAYBACK_RATE = 1.45;
 const FOOTSTEP_MIN_MOVEMENT_SPEED = 6;
 const CARDINAL_DIRECTION_TOLERANCE = Math.tan((18 * Math.PI) / 180);
-const POINTER_RETARGET_INTERVAL_SECONDS = 0.12;
-const POINTER_RETARGET_MIN_WORLD_DISTANCE = 10;
-const POINTER_HOLD_INDICATOR_DELAY_SECONDS = 0.18;
 const GAMEPAD_MENU_REPEAT_DELAY_SECONDS = 0.32;
 const GAMEPAD_MENU_REPEAT_INTERVAL_SECONDS = 0.12;
 const DEFAULT_PLAYER_SPEED = PLAYER_VISUAL_PROJECT_CONFIG.speed;
@@ -1847,6 +1867,10 @@ const OPTIONS_MENU_ITEMS = [
   "shadow-height",
   "apply-shadow-tuning",
   "apply-player-defaults",
+  "echo-walk-animation",
+  "echo-walk-move",
+  "echo-walk-replay",
+  "apply-echo-walk",
   "restart-game",
 ] as const;
 
@@ -1897,6 +1921,10 @@ const OPTIONS_TAB_ITEMS: Record<OptionsTab, OptionsMenuItem[]> = {
     "shadow-height",
     "apply-shadow-tuning",
     "apply-player-defaults",
+    "echo-walk-animation",
+    "echo-walk-move",
+    "echo-walk-replay",
+    "apply-echo-walk",
   ],
 };
 
@@ -3593,6 +3621,21 @@ function findPath(start: Point, requestedTarget: Point, radius: number) {
   return null;
 }
 
+/**
+ * NPC 移動路線的尋路：與主角相同的 NavMesh＋碰撞，但不算 NPC 的阻擋圈
+ * （自己腳下的圈會擋住自己；其他 NPC 站的位置由劇情走位自行避開）。
+ */
+function findNpcRoute(start: Point, target: Point, radius: number) {
+  const previous = SCENE_COLLIDERS;
+  const others = [...DYNAMIC_SCENE_COLLIDER_SOURCES].filter(([source]) => source !== "npc").flatMap(([, colliders]) => colliders);
+  SCENE_COLLIDERS = others.length ? [...STATIC_SCENE_COLLIDERS, ...others] : STATIC_SCENE_COLLIDERS;
+  try {
+    return findPath(start, target, radius);
+  } finally {
+    SCENE_COLLIDERS = previous;
+  }
+}
+
 function getColliderContact(center: Point, collider: SceneCollider) {
   if (collider.kind === "circle") {
     const deltaX = center.x - collider.x;
@@ -4342,6 +4385,16 @@ export function MovementLab() {
   const [shadowTuningSaved, setShadowTuningSaved] = useState(true);
   const [shadowTuningSaving, setShadowTuningSaving] = useState(false);
   const [shadowTuningSaveFailed, setShadowTuningSaveFailed] = useState(false);
+  // 迴聲走路動態（選項 → 進階）：即時套用到場上的迴聲；寫入專案後成為 app/npc-walk-config.ts 的預設值
+  const [echoWalkTuning, setEchoWalkTuning] = useState<NpcWalkTuning>(() => getNpcWalkTuning("echo"));
+  const echoWalkTuningRef = useRef<NpcWalkTuning>(getNpcWalkTuning("echo"));
+  const [savedEchoWalkTuning, setSavedEchoWalkTuning] = useState<NpcWalkTuning>(() => getNpcWalkTuning("echo"));
+  const [echoWalkSaving, setEchoWalkSaving] = useState(false);
+  const [echoWalkSaveFailed, setEchoWalkSaveFailed] = useState(false);
+  /** 每次調整 +1：遊戲迴圈看到就重新編譯走到一半的路線 */
+  const npcWalkTuningRevisionRef = useRef(0);
+  /** 每次按「重播走位」+1：遊戲迴圈看到就清掉本場景的出發旗標，從起點重走 */
+  const npcWalkReplayRequestRef = useRef(0);
   const [playerDefaultsSaving, setPlayerDefaultsSaving] = useState(false);
   const [playerDefaultsSaveFailed, setPlayerDefaultsSaveFailed] =
     useState(false);
@@ -9508,6 +9561,42 @@ export function MovementLab() {
     }
   };
 
+  const setEchoWalkTuningValue = (field: keyof NpcWalkTuning, value: number) => {
+    const [minimum, maximum] = field === "animationRate" ? NPC_WALK_ANIMATION_RATE_RANGE : NPC_WALK_MOVE_RATE_RANGE;
+    const nextValue = Number(clamp(Math.round(value / NPC_WALK_TUNING_STEP) * NPC_WALK_TUNING_STEP, minimum, maximum).toFixed(2));
+    if (echoWalkTuningRef.current[field] === nextValue) return;
+    const next = { ...echoWalkTuningRef.current, [field]: nextValue };
+    echoWalkTuningRef.current = next;
+    npcWalkTuningRevisionRef.current += 1;
+    setEchoWalkTuning(next);
+    setEchoWalkSaveFailed(false);
+  };
+
+  const applyEchoWalkTuning = async () => {
+    if (echoWalkSaving) return;
+    const tuning = echoWalkTuningRef.current;
+    setEchoWalkSaving(true);
+    setEchoWalkSaveFailed(false);
+    try {
+      const response = await fetch("/api/npc-walk-config", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ characterId: "echo", tuning }),
+      });
+      if (!response.ok) throw new Error("npc-walk-config-write-failed");
+      setSavedEchoWalkTuning(tuning);
+    } catch {
+      setEchoWalkSaveFailed(true);
+    } finally {
+      setEchoWalkSaving(false);
+    }
+  };
+
+  const replayNpcWalks = () => {
+    npcWalkReplayRequestRef.current += 1;
+  };
+
   const setCollisionSlideToleranceValue = (value: number) => {
     const nextValue = clamp(Math.round(value / 5) * 5, 20, 100);
     collisionSlideToleranceRef.current = nextValue / 100;
@@ -9694,6 +9783,12 @@ export function MovementLab() {
       case "apply-shadow-tuning":
         applyPlayerShadowTuning();
         break;
+      case "echo-walk-replay":
+        replayNpcWalks();
+        break;
+      case "apply-echo-walk":
+        void applyEchoWalkTuning();
+        break;
       case "restart-game":
         openRestartConfirmation();
         break;
@@ -9757,6 +9852,12 @@ export function MovementLab() {
         setCollisionSlideToleranceValue(
           collisionSlideToleranceRef.current * 100 + direction * 5,
         );
+        break;
+      case "echo-walk-animation":
+        setEchoWalkTuningValue("animationRate", echoWalkTuningRef.current.animationRate + direction * NPC_WALK_TUNING_STEP);
+        break;
+      case "echo-walk-move":
+        setEchoWalkTuningValue("moveRate", echoWalkTuningRef.current.moveRate + direction * NPC_WALK_TUNING_STEP);
         break;
       case "shadow-ambient-x":
         setPlayerShadowTuningValue(
@@ -10259,8 +10360,6 @@ export function MovementLab() {
     let touchJoystickVisible = false;
     // 畫面下半部的觸控先暫存判定：100ms 內放開且移動未達 8dp 為單點（走一般點擊流程），
     // 超過 100ms 或移動達 8dp 才轉成虛擬搖桿。8dp 即 8 個 CSS 像素。
-    const TOUCH_TAP_MAX_MS = 100;
-    const TOUCH_DRAG_THRESHOLD_PX = 8;
     let pendingTouchJoystick: { pointerId: number; origin: Point; timer: number } | null = null;
     let heldPointerId: number | null = null;
     let heldPointerScreen: Point | null = null;
@@ -10493,6 +10592,20 @@ export function MovementLab() {
     const npcPresenceRequirements = new WeakMap<SceneNpcDefinition, ReturnType<typeof normalizeInteractionUseRequirements>>();
     // 執行中的 NPC 面向（對話時轉向主角，一次轉 45°）；key 為 `${sceneId}:${npcId}`
     const npcRuntimeFacing = new Map<string, { facing: NpcDirection; lastStepAt: number }>();
+    const npcActionStates = new Map<SceneNpcDefinition, {
+      action: NpcActionAsset;
+      elapsed: number;
+      pose: ReturnType<typeof sampleNpcAction>;
+    }>();
+    // NPC 移動路線（劇情走位）：只處理目前場景的 NPC。離開場景時清掉，回來時已出發的 NPC 直接站在終點
+    const npcWalkStates = new Map<SceneNpcDefinition, {
+      segments: NpcWalkSegment[];
+      elapsed: number;
+      pose: ReturnType<typeof sampleSceneNpcWalk>;
+      frame: string | null;
+    }>();
+    const npcWalkStartRequirements = new WeakMap<SceneNpcDefinition, ReturnType<typeof normalizeInteractionUseRequirements>>();
+    let npcWalkSceneId = SCENE_DATA.sceneId;
     const crewDepartureQuery = {
       hasObjectiveReachedState: npcStageQuery.hasObjectiveReachedState,
       hasQuestReachedStage: npcStageQuery.hasQuestReachedStage,
@@ -10541,6 +10654,158 @@ export function MovementLab() {
       );
       return placement ? { ...npc, x: placement.x, y: placement.y, facing: placement.facing as SceneNpcDefinition["facing"] } : npc;
     };
+    const getSceneNpcPlacement = (scene: SceneFile, npc: SceneNpcDefinition): SceneNpcDefinition => {
+      const placed = placeSceneNpc(scene, npc);
+      if (placed !== npc) return placed;
+      const pose = npcWalkStates.get(npc)?.pose;
+      if (pose) return { ...npc, x: pose.x, y: pose.y, facing: pose.facing };
+      const action = npcActionStates.get(npc);
+      return action ? { ...npc, facing: action.pose ? action.action.startFacing : action.action.endFacing } : npc;
+    };
+    /** 出發條件：沒設定＝出場就出發；有設定時與出場條件相同的判斷（啟用條件成立） */
+    const isNpcWalkStartReady = (npc: SceneNpcDefinition) => {
+      const start = npc.walkPath?.start;
+      if (!start) return true;
+      let requirements = npcWalkStartRequirements.get(npc);
+      if (!requirements) {
+        requirements = normalizeInteractionUseRequirements([start], resolveItemId);
+        npcWalkStartRequirements.set(npc, requirements);
+      }
+      return isSceneNpcPresent(requirements, npcStageQuery);
+    };
+    /** 存檔旗標：路線已出發（讀檔或回到場景時直接站在終點，不重播） */
+    const getNpcWalkFlag = (npc: SceneNpcDefinition) => `npc-walk:${SCENE_DATA.sceneId}:${npc.id}`;
+    const getNpcWalkRadius = () => Math.max(8, getNpcBlockerRadius(SCENE_DATA, sizeRef.current * 0.14));
+    // 節點之間自動尋路；速度依各方向走路圖的步幅換算，腳不滑步
+    const compileNpcWalk = (npc: SceneNpcDefinition, walk: NpcWalkAsset) => {
+      const radius = getNpcWalkRadius();
+      const action = npcActionStates.get(npc);
+      return compileSceneNpcWalk(action && !action.pose ? { ...npc, facing: action.action.endFacing } : npc, {
+        fps: walk.fps,
+        // 迴聲用選項裡即時調整的值；其他角色用專案預設
+        tuning: npc.characterId === "echo" ? echoWalkTuningRef.current : getNpcWalkTuning(npc.characterId),
+        route: (from, to) => findNpcRoute(from, to, radius),
+        gait: (facing) => getWalkGait(walk.frames[facing]),
+        pixelScale: (facing) => {
+          const sprite = NPC_CATALOG.characters[npc.characterId]?.sprites[facing];
+          return sprite ? getNpcBodyHeight(NPC_CATALOG, facing, npc.scale, sizeRef.current) / sprite.bodyHeight : NaN;
+        },
+      });
+    };
+    let npcWalkTuningRevision = npcWalkTuningRevisionRef.current;
+    let npcWalkReplayRequest = npcWalkReplayRequestRef.current;
+    const updateSceneNpcWalks = (deltaTime: number) => {
+      if (npcWalkSceneId !== SCENE_DATA.sceneId) {
+        npcWalkStates.clear();
+        npcActionStates.clear();
+        npcWalkSceneId = SCENE_DATA.sceneId;
+      }
+      // 選項「重播走位」：清掉本場景所有路線的出發旗標，NPC 回到起點重新出發
+      if (npcWalkReplayRequest !== npcWalkReplayRequestRef.current) {
+        npcWalkReplayRequest = npcWalkReplayRequestRef.current;
+        for (const npc of getSceneNpcs(SCENE_DATA).npcs.values()) {
+          if (!npc.walkPath) continue;
+          if (storyProgressRef.current.storyFlags[getNpcWalkFlag(npc)] === true) setStoryFlag(getNpcWalkFlag(npc), false);
+          npcWalkStates.delete(npc);
+          npcRuntimeFacing.delete(`${SCENE_DATA.sceneId}:${npc.id}`);
+        }
+      }
+      // 選項調整走路動態：走到一半的路線用新速度重新編譯，從同一個進度接著走
+      if (npcWalkTuningRevision !== npcWalkTuningRevisionRef.current) {
+        npcWalkTuningRevision = npcWalkTuningRevisionRef.current;
+        for (const [npc, state] of npcWalkStates) {
+          const walk = NPC_CATALOG.characters[npc.characterId]?.walk;
+          if (!walk) continue;
+          const segments = compileNpcWalk(npc, walk);
+          const elapsed = remapSceneNpcWalkElapsed(state.segments, segments, state.elapsed);
+          state.segments = segments;
+          state.elapsed = elapsed ?? 0;
+        }
+      }
+      // 只開著選項（調整走路動態時）路線照走，邊調邊看；對話、劇情鎖定或其他介面仍會暫停
+      const tuningInOptions = optionsOpenRef.current && !dialoguePlaybackRef.current && !storyInputLockedRef.current &&
+        !restartConfirmationOpenRef.current && !saveDataDialogRef.current;
+      const paused = document.hidden || !portableSaveHydratedRef.current || sceneTransitioningRef.current ||
+        blackScreenOpacityRef.current > 0 || (isWorldInteractionBlockedByUi() && !tuningInOptions);
+      for (const npc of getSceneNpcs(SCENE_DATA).npcs.values()) {
+        if (!npc.walkPath && !npc.appearanceAction) continue;
+        if (!isSceneNpcOnStage(npc) || placeSceneNpc(SCENE_DATA, npc) !== npc) {
+          npcActionStates.delete(npc);
+          continue;
+        }
+        const character = NPC_CATALOG.characters[npc.characterId];
+        const walk = character?.walk;
+        const flag = getNpcWalkFlag(npc);
+        const departed = storyProgressRef.current.storyFlags[flag] === true;
+        const action = npcActionStates.get(npc);
+        if (action?.pose) {
+          if (paused) continue;
+          action.elapsed += deltaTime;
+          action.pose = sampleNpcAction(action.action, action.elapsed);
+          if (action.pose) continue;
+          npcRuntimeFacing.set(`${SCENE_DATA.sceneId}:${npc.id}`, { facing: action.action.endFacing, lastStepAt: 0 });
+        } else if (!action && !departed) {
+          const configured = getSceneNpcAppearanceAction(npc, NPC_CATALOG);
+          if (configured) {
+            const sprite = character?.sprites[configured.startFacing];
+            const ready = getNpcSequenceLoadState(configured.frames, sprite?.width, sprite?.height);
+            if (ready === undefined || (ready && paused)) continue;
+            if (ready) {
+              npcActionStates.set(npc, { action: configured, elapsed: 0, pose: sampleNpcAction(configured, 0) });
+              continue;
+            }
+          }
+        }
+        if (!npc.walkPath || !walk) continue;
+        let state = npcWalkStates.get(npc);
+        // 旗標被清掉（新遊戲等）：回到起點重新等出發條件
+        if (state && !departed) { npcWalkStates.delete(npc); state = undefined; }
+        if (!state) {
+          if (!departed && (paused || !isNpcWalkStartReady(npc))) continue;
+          const segments = compileNpcWalk(npc, walk);
+          state = departed
+            ? { segments, elapsed: segments.at(-1)?.dwellEnd ?? 0, pose: getSceneNpcWalkEnd(segments), frame: null }
+            : { segments, elapsed: 0, pose: null, frame: null };
+          npcWalkStates.set(npc, state);
+          if (departed) continue;
+          // 路線會用到的走路方向一次預載，轉角時不會停下來等圖
+          for (const facing of new Set(segments.map(segment => segment.to.facing))) getNpcSequenceLoadState(walk.frames[facing]);
+          setStoryFlag(flag, true);
+        }
+        if (paused) { state.frame = null; continue; }
+        const total = state.segments.at(-1)?.dwellEnd ?? 0;
+        if (state.elapsed >= total) { state.frame = null; continue; }
+        const nextTime = Math.min(total, state.elapsed + deltaTime);
+        const pose = sampleSceneNpcWalk(state.segments, nextTime, walk);
+        if (!pose) continue;
+        const current = state.pose ?? { x: npc.x, y: npc.y, facing: npc.facing, frame: null };
+        if (pose.frame) {
+          // 起步或轉角差超過 45°：先原地一次轉 45°（繪製時的轉身），轉到只差一格才開始走
+          const shown = npcRuntimeFacing.get(`${SCENE_DATA.sceneId}:${npc.id}`)?.facing ?? current.facing;
+          if (facingStepDistance(shown, pose.facing) > 1) {
+            state.pose = { x: current.x, y: current.y, facing: pose.facing, frame: null };
+            state.frame = null;
+            continue;
+          }
+          // 主角擋在前進方向上：原地等主角讓開，不會穿過主角
+          const playerRadius = sizeRef.current * 0.14;
+          const gap = Math.hypot(player.x - pose.x, player.y - pose.y);
+          if (gap < getNpcWalkRadius() + playerRadius + 2 && gap < Math.hypot(player.x - current.x, player.y - current.y)) {
+            state.pose = { x: current.x, y: current.y, facing: current.facing, frame: null };
+            state.frame = null;
+            continue;
+          }
+        }
+        const ready = pose.frame ? getNpcSequenceLoadState(walk.frames[pose.facing]) : false;
+        if (ready === undefined) {
+          state.frame = null;
+          continue;
+        }
+        state.elapsed = nextTime;
+        state.pose = pose;
+        state.frame = ready ? pose.frame : null;
+      }
+    };
     const getBoundSceneNpc = (interactable: SceneInteractable) => {
       const { npcs, bindings } = getSceneNpcs(SCENE_DATA);
       const npcId = bindings.get(interactable.id);
@@ -10555,10 +10820,12 @@ export function MovementLab() {
     const isPointOnBoundNpcBody = (point: Point, interactable: SceneInteractable) => {
       const boundNpc = getBoundSceneNpc(interactable);
       if (!boundNpc || !isSceneNpcOnStage(boundNpc)) return false;
-      const npc = placeSceneNpc(SCENE_DATA, boundNpc);
+      const npc = getSceneNpcPlacement(SCENE_DATA, boundNpc);
       const facing = npcRuntimeFacing.get(`${SCENE_DATA.sceneId}:${npc.id}`)?.facing ?? npc.facing;
-      const render = getSceneNpcRenderData({ ...npc, facing },
-        NPC_CATALOG, sizeRef.current);
+      const action = npcActionStates.get(boundNpc);
+      const render = action?.pose
+        ? getSceneNpcActionRenderData(npc, action.action, action.pose.progress, NPC_CATALOG, sizeRef.current)
+        : getSceneNpcRenderData({ ...npc, facing }, NPC_CATALOG, sizeRef.current);
       return Boolean(render && isPointOnNpcBody(point, render.body));
     };
 
@@ -13986,7 +14253,7 @@ export function MovementLab() {
       const deltaX = screenPoint.x - touchJoystick.inputOrigin.x;
       const deltaY = screenPoint.y - touchJoystick.inputOrigin.y;
       const distance = Math.hypot(deltaX, deltaY);
-      const maximumRadius = 58;
+      const maximumRadius = TOUCH_JOYSTICK_MAX_RADIUS;
       const directionX = distance > 0 ? deltaX / distance : 0;
       const directionY = distance > 0 ? deltaY / distance : 0;
       const visualDistance = Math.min(distance, maximumRadius);
@@ -14454,7 +14721,11 @@ export function MovementLab() {
         const offset = { x: layout.x - originLayout.x, y: layout.y - originLayout.y };
         for (const sceneNpc of getSceneNpcs(scene).npcs.values()) {
           if (!isSceneNpcOnStage(sceneNpc, scene.sceneId)) continue;
-          const npc = placeSceneNpc(scene, sceneNpc);
+          const npc = getSceneNpcPlacement(scene, sceneNpc);
+          const walkState = scene === SCENE_DATA && npcWalkStates.get(sceneNpc);
+          const walkFrame = walkState && placeSceneNpc(scene, sceneNpc) === sceneNpc ? walkState.frame : null;
+          const action = scene === SCENE_DATA ? npcActionStates.get(sceneNpc) : undefined;
+          const actionPose = action?.pose;
           const sprites = NPC_CATALOG.characters[npc.characterId]?.sprites;
           if (!sprites) continue;
           const x = npc.x + offset.x, y = npc.y + offset.y;
@@ -14463,7 +14734,11 @@ export function MovementLab() {
           npcRuntimeFacing.set(key, state);
           const talking = npc.facePlayer && scene.sceneId === SCENE_DATA.sceneId && talkingTo === npc.id;
           const desired = talking ? facingToward({ x, y }, player, npc.facing) : npc.facing;
-          if (state.facing !== desired && now - state.lastStepAt >= NPC_TURN_STEP_MILLISECONDS) {
+          if (actionPose && action) {
+            state.facing = actionPose.progress === 1 ? action.action.endFacing : action.action.startFacing;
+          } else if (walkFrame) {
+            state.facing = npc.facing;
+          } else if (state.facing !== desired && now - state.lastStepAt >= NPC_TURN_STEP_MILLISECONDS) {
             const next = stepFacing(state.facing, desired);
             // 下一個方向的圖還沒載好就先停在目前方向，避免角色閃一下消失
             const nextSprite = sprites[next];
@@ -14472,10 +14747,15 @@ export function MovementLab() {
               state.lastStepAt = now;
             }
           }
-          const render = getSceneNpcRenderData({ ...npc, facing: state.facing }, NPC_CATALOG, sizeRef.current);
+          const render = actionPose && action
+            ? getSceneNpcActionRenderData(npc, action.action, actionPose.progress, NPC_CATALOG, sizeRef.current)
+            : getSceneNpcRenderData({ ...npc, facing: state.facing }, NPC_CATALOG, sizeRef.current);
           if (!render) continue;
-          const image = getNpcImage(render.sprite.file);
+          const spriteFile = actionPose?.file ?? walkFrame ?? render.sprite.file;
+          const image = getNpcImage(spriteFile);
           if (!image?.complete || image.naturalWidth !== render.sprite.width || image.naturalHeight !== render.sprite.height) continue;
+          const walkPose = walkState && walkFrame ? walkState.pose : null;
+          const contactShadow = getEchoShadowPose(spriteFile, walkPose && "frameBlend" in walkPose ? walkPose.frameBlend : 0);
           const pad = 8;
           actors.push({
             id: key, kind: "npc", footX: x, footY: y,
@@ -14484,7 +14764,7 @@ export function MovementLab() {
               top: render.body.top + offset.y - pad, bottom: y + render.bodyHeight * 0.05,
             },
             draw: () => {
-              drawCharacterGroundShadow(context, {
+              if (!contactShadow) drawCharacterGroundShadow(context, {
                 footX: x,
                 footY: y,
                 size: render.bodyHeight,
@@ -14498,12 +14778,15 @@ export function MovementLab() {
                 bootAnchors: render.sprite.bootAnchors,
               });
               context.save();
-              if (npc.breathing) {
+              if (npc.breathing && !walkFrame && !actionPose) {
                 // 以腳底為基準縮放，腳不會離地
                 const breathing = getBreathingScale(key, now);
                 context.translate(x, y);
                 context.scale(breathing.x, breathing.y);
                 context.translate(-x, -y);
+              }
+              if (contactShadow) {
+                drawEchoContactShadow(context, contactShadow, render.left + offset.x, render.top + offset.y, render.pixelScale);
               }
               context.drawImage(image, render.left + offset.x, render.top + offset.y, render.width, render.height);
               context.restore();
@@ -14689,7 +14972,7 @@ export function MovementLab() {
       const blockers = radius > 0
         ? [...getSceneNpcs(SCENE_DATA).npcs.values()]
           .filter((npc) => isSceneNpcOnStage(npc))
-          .map((npc) => placeSceneNpc(SCENE_DATA, npc))
+          .map((npc) => getSceneNpcPlacement(SCENE_DATA, npc))
           // 腳底是圈的下緣（圓心在腳底上方一個半徑）
           .map((npc) => ({ id: npc.id, x: npc.x, y: npc.y - radius, radius }))
         : [];
@@ -15603,59 +15886,8 @@ export function MovementLab() {
         playOneShotAudio("interactionDenied");
       }
 
-      // Approved diamond-series 04: four separating corners, matching the saved preview.
-      const progress = clamp(elapsed / TOUCH_EFFECT_DURATION_MS, 0, 1);
-      const fade = 1 - clamp((progress - 0.55) / 0.45, 0, 1);
-      const denied = !touchEffect.reachable;
-      context.save();
-      context.translate(touchEffect.point.x, touchEffect.point.y);
-      context.globalAlpha = Math.min(1, progress / 0.06) * fade;
-      context.strokeStyle = denied ? "#ff9d94" : "#a5e7fa";
-      context.fillStyle = denied ? "#ffe0dc" : "#e0faff";
-      context.shadowColor = denied ? "#ff776d" : "#86d8f2";
-      context.shadowBlur = 4;
-      context.lineWidth = 1.6;
-      context.lineCap = "round";
-      context.lineJoin = "miter";
-      const radius = 8 + 11 * progress;
-      const split = clamp((progress - 0.2) / 0.8, 0, 1);
-      const gap = 7 * split;
-      const cut = 0.12 * split;
-      if (progress <= 0.2) {
-        context.beginPath();
-        context.moveTo(0, -radius);
-        context.lineTo(radius, 0);
-        context.lineTo(0, radius);
-        context.lineTo(-radius, 0);
-        context.closePath();
-        context.stroke();
-      } else {
-      for (let corner = 0; corner < 4; corner += 1) {
-        context.save();
-        context.rotate(corner * Math.PI / 2);
-        context.translate(gap / Math.SQRT2, -gap / Math.SQRT2);
-        context.beginPath();
-        context.moveTo(radius * cut, -radius * (1 - cut));
-        context.lineTo(radius * (1 - cut), -radius * cut);
-        context.stroke();
-        context.restore();
-      }
-      context.globalAlpha = fade;
-      }
-      context.shadowBlur = 3;
-      context.beginPath();
-      if (denied) {
-        context.lineWidth = 1.3;
-        context.moveTo(-3, -3);
-        context.lineTo(3, 3);
-        context.moveTo(3, -3);
-        context.lineTo(-3, 3);
-        context.stroke();
-      } else {
-        context.arc(0, 0, 1.3, 0, Math.PI * 2);
-        context.fill();
-      }
-      context.restore();
+      drawGameTapEffect(context, touchEffect.point.x, touchEffect.point.y,
+        clamp(elapsed / TOUCH_EFFECT_DURATION_MS, 0, 1), touchEffect.reachable);
     };
 
     const touchJoystickView = createTouchJoystickView(canvas.parentElement!);
@@ -15682,61 +15914,13 @@ export function MovementLab() {
       if (cursorOwnership.owner === "gamepad" &&
         !cursorPresentation.reconcile("gamepad", cursorOwnership.lastMouse)) return;
 
-      // Approved preview 02: original blue segmented ring and dialogue book.
-      const c = cursorContext;
-      const dialogue = Boolean(dialoguePlaybackRef.current);
-      c.save();
-      c.translate(virtualCursor.x, virtualCursor.y);
-      const pulse=1+Math.sin(time/150)*.035;
-      c.save();c.scale(pulse,pulse);c.lineJoin='round';c.lineCap='round';c.strokeStyle='#86d8f2';c.lineWidth=1;c.shadowColor='#86d8f2';c.shadowBlur=5;
-      if(dialogue){
-      c.fillStyle='#05121be6';c.beginPath();c.moveTo(0,-10);c.lineTo(-13,-14);c.lineTo(-18,-10);c.lineTo(-18,9);c.lineTo(-4,9);c.lineTo(0,13);c.lineTo(4,9);c.lineTo(18,9);c.lineTo(18,-10);c.lineTo(13,-14);c.closePath();c.fill();c.stroke();
-      c.strokeStyle='#dcfaff';c.beginPath();c.moveTo(-16,-10);c.lineTo(-12,-12);c.lineTo(0,-9);c.lineTo(12,-12);c.lineTo(16,-10);c.moveTo(0,-9);c.lineTo(0,10);c.stroke();
-      c.shadowBlur=0;c.strokeStyle='#86d8f266';for(let y=-4;y<6;y+=5){c.beginPath();c.moveTo(-13,y);c.lineTo(-5,y+1);c.moveTo(5,y+1);c.lineTo(13,y);c.stroke();}
-      c.fillStyle='#dcfaff';for(let x=25;x<=37;x+=6){c.beginPath();c.arc(x,4,1.3,0,Math.PI*2);c.fill();}
-      }else{
-      c.lineJoin='miter';
-      const edge=c.createLinearGradient(-13,-13,13,13);
-      edge.addColorStop(0,'#e0faff');edge.addColorStop(.42,'#91d9ed');edge.addColorStop(.72,'#579bb5');edge.addColorStop(1,'#b8ebfa');
-      c.strokeStyle=edge;c.lineWidth=1.4;c.shadowBlur=3;
-      const diamondFill=c.createLinearGradient(-7,-13,7,13);
-      diamondFill.addColorStop(0,'#294c60');diamondFill.addColorStop(.5,'#142d3e');diamondFill.addColorStop(1,'#07131f');
-      c.fillStyle=diamondFill;
-      c.beginPath();c.moveTo(0,-13);c.lineTo(13,0);c.lineTo(0,13);c.lineTo(-13,0);c.closePath();c.fill();c.stroke();
-      c.strokeStyle='#b9eaff';c.shadowBlur=2;
-      for(let i=0;i<4;i++){c.save();c.rotate(i*Math.PI/2);c.beginPath();c.moveTo(0,-17);c.lineTo(0,-21);c.stroke();c.restore();}
-      c.fillStyle='#dcfaff';c.shadowBlur=4;c.beginPath();c.arc(0,0,1.2,0,Math.PI*2);c.fill();
-      }c.restore();
-      c.restore();
+      drawGamePointerCursor(cursorContext, virtualCursor.x, virtualCursor.y, time, Boolean(dialoguePlaybackRef.current));
     };
 
     const drawHeldPointerIndicator = (time: number) => {
       if (!heldPointerContinuous || !heldPointerScreen) return;
 
-      // Approved hold preview 02: two downward chevrons.
-      const bob = Math.sin(time / 125) * 2;
-      context.save();
-      context.translate(heldPointerScreen.x, heldPointerScreen.y - 32 + bob);
-      context.strokeStyle = "#b9eaff";
-      context.lineWidth = 1.6;
-      context.lineJoin = "miter";
-      context.lineCap = "round";
-      context.shadowColor = "#86d8f2";
-      context.shadowBlur = 3;
-      context.save();
-      context.globalAlpha *= 0.45;
-      context.beginPath();
-      context.moveTo(-5, -8);
-      context.lineTo(0, -3);
-      context.lineTo(5, -8);
-      context.stroke();
-      context.restore();
-      context.beginPath();
-      context.moveTo(-8, -3);
-      context.lineTo(0, 5);
-      context.lineTo(8, -3);
-      context.stroke();
-      context.restore();
+      drawGameHeldPointerIndicator(context, heldPointerScreen.x, heldPointerScreen.y, time);
     };
 
     // Approved mouse variant 5, copied directly from the confirmed SVG preview.
@@ -18302,6 +18486,7 @@ export function MovementLab() {
       const survivalDeltaSeconds = Math.max(0, (time - lastTime) / 1000);
       const deltaTime = Math.min(survivalDeltaSeconds, 0.033);
       lastTime = time;
+      updateSceneNpcWalks(deltaTime);
       update(deltaTime, survivalDeltaSeconds);
       // Returning through an inner page does not close the outer menu. Start the
       // delay only once all blocking UI is gone, and recheck it at timer expiry.
@@ -20938,6 +21123,89 @@ export function MovementLab() {
                             speed === savedPlayerDefaults.speed
                           ? "已寫入專案"
                           : "寫入專案"}
+                    </b>
+                  </button>
+                  <div className="options-section-heading">
+                    <span>迴聲走路動態</span>
+                    <small>
+                      位移／動作＝{(echoWalkTuning.moveRate / echoWalkTuning.animationRate).toFixed(2)}
+                      {Math.abs(echoWalkTuning.moveRate - echoWalkTuning.animationRate) < 0.001
+                        ? "（腳步與位移一致）"
+                        : echoWalkTuning.moveRate > echoWalkTuning.animationRate
+                          ? "（大於 1：腳會往後滑）"
+                          : "（小於 1：腳會往前滑）"}
+                      ；調整後場上的迴聲立即套用。
+                    </small>
+                  </div>
+                  {([
+                    { id: "echo-walk-animation", field: "animationRate", label: "動作播放倍數", range: NPC_WALK_ANIMATION_RATE_RANGE },
+                    { id: "echo-walk-move", field: "moveRate", label: "位移速度倍數", range: NPC_WALK_MOVE_RATE_RANGE },
+                  ] as const).map((control) => (
+                    <div
+                      className="slider-row"
+                      data-gamepad-selected={optionsMenuSelection === control.id || undefined}
+                      key={control.id}
+                    >
+                      <label htmlFor={control.id}>{control.label}</label>
+                      <output className="slider-value" htmlFor={control.id}>×{echoWalkTuning[control.field].toFixed(2)}</output>
+                      <input
+                        id={control.id}
+                        type="range"
+                        min={control.range[0]}
+                        max={control.range[1]}
+                        step={NPC_WALK_TUNING_STEP}
+                        value={echoWalkTuning[control.field]}
+                        onFocus={() => setOptionsMenuSelectionValue(control.id)}
+                        onChange={(event) => {
+                          setOptionsMenuSelectionValue(control.id);
+                          setEchoWalkTuningValue(control.field, Number(event.target.value));
+                        }}
+                      />
+                    </div>
+                  ))}
+                  <button
+                    className="apply-player-defaults-option"
+                    type="button"
+                    data-gamepad-selected={optionsMenuSelection === "echo-walk-replay" || undefined}
+                    onFocus={() => setOptionsMenuSelectionValue("echo-walk-replay")}
+                    onClick={() => {
+                      setOptionsMenuSelectionValue("echo-walk-replay");
+                      replayNpcWalks();
+                    }}
+                  >
+                    <span>
+                      <strong>重播走位</strong>
+                      <small>本場景有移動路線的 NPC 回到起點重新出發（清除已出發記錄）</small>
+                    </span>
+                    <b>重播</b>
+                  </button>
+                  <button
+                    className="apply-player-defaults-option"
+                    type="button"
+                    disabled={echoWalkSaving}
+                    data-gamepad-selected={optionsMenuSelection === "apply-echo-walk" || undefined}
+                    onFocus={() => setOptionsMenuSelectionValue("apply-echo-walk")}
+                    onClick={() => {
+                      setOptionsMenuSelectionValue("apply-echo-walk");
+                      void applyEchoWalkTuning();
+                    }}
+                  >
+                    <span>
+                      <strong>迴聲走路動態預設值</strong>
+                      <small>
+                        專案預設：動作 ×{savedEchoWalkTuning.animationRate.toFixed(2)}／位移 ×{savedEchoWalkTuning.moveRate.toFixed(2)}
+                        ，寫入 app/npc-walk-config.ts
+                      </small>
+                    </span>
+                    <b>
+                      {echoWalkSaving
+                        ? "寫入中…"
+                        : echoWalkSaveFailed
+                          ? "儲存失敗"
+                          : echoWalkTuning.animationRate === savedEchoWalkTuning.animationRate &&
+                              echoWalkTuning.moveRate === savedEchoWalkTuning.moveRate
+                            ? "已寫入專案"
+                            : "寫入專案"}
                     </b>
                   </button>
                 </>

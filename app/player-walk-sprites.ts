@@ -3,7 +3,8 @@ import type { BootShadowAnchor } from "./boot-shadow-tracking";
 
 export type WalkDirection = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 type WalkCrop = { x: number; y: number; width: number; height: number };
-type WalkFrame = { source: string; bootAnchors: [BootShadowAnchor, BootShadowAnchor] | null };
+/** cropX：這一格的裁切框水平位置（scripts/align-walk-crops.mjs 抵銷原地走路的身體前後晃動）；沒有就用方向共用的 crop.x */
+type WalkFrame = { source: string; cropX?: number; bootAnchors: [BootShadowAnchor, BootShadowAnchor] | null };
 type WalkAsset = { crop: WalkCrop; frames: WalkFrame[] };
 export const PLAYER_WALK_ASSETS = metadata as Record<WalkDirection, WalkAsset>;
 export type TransparentCharacterSprite = {
@@ -28,8 +29,9 @@ export function makeTransparentWalkSprites(direction: WalkDirection, images: HTM
     if (image.naturalWidth !== 570 || image.naturalHeight !== 720) {
       throw new Error(`Unexpected walk frame size: ${direction}/${index + 1}`);
     }
-    return { image, crop: asset.crop, width: asset.crop.width, height: asset.crop.height,
-      bootAnchors: asset.frames[index].bootAnchors };
+    const frame = asset.frames[index];
+    const crop = frame.cropX === undefined ? asset.crop : { ...asset.crop, x: frame.cropX };
+    return { image, crop, width: crop.width, height: crop.height, bootAnchors: frame.bootAnchors };
   });
 }
 

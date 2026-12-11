@@ -16,6 +16,25 @@ internal sealed class NpcCharacter
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public Dictionary<string, NpcSprite> Sprites { get; set; } = new();
+    /// <summary>走路動畫（有的角色才能沿移動路線走）</summary>
+    public NpcWalk? Walk { get; set; }
+    public List<NpcAction> Actions { get; set; } = new();
+}
+
+internal sealed class NpcAction
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public float Fps { get; set; }
+    public string StartFacing { get; set; } = "";
+    public string EndFacing { get; set; } = "";
+    public List<string> Frames { get; set; } = new();
+}
+
+internal sealed class NpcWalk
+{
+    public float Fps { get; set; }
+    public Dictionary<string, List<string>> Frames { get; set; } = new();
 }
 
 internal sealed class NpcSprite

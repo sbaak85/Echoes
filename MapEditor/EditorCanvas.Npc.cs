@@ -194,6 +194,8 @@ public sealed partial class EditorCanvas
         {
             var target = _document.NpcList[npcIndex];
             target.CharacterId = npc.CharacterId; target.Facing = npc.Facing;
+            target.AppearanceAction = _npcCatalog?.Find(npc.CharacterId)?.Actions.Any(action => action.Id == npc.AppearanceAction) == true
+                ? npc.AppearanceAction : null;
             target.X = npc.X; target.Y = npc.Y; target.Scale = Math.Clamp(npc.Scale, 0.1f, 5f);
         });
         SelectNpc(npcIndex);
@@ -214,10 +216,16 @@ public sealed partial class EditorCanvas
     public void SelectNpc(int index)
     {
         if (index < 0 || index >= _document.NpcList.Count) return;
-        _selection = new LayerSelection(SceneLayerKind.Npc, index);
+        var next = new LayerSelection(SceneLayerKind.Npc, index);
+        if (_selection != next)
+        {
+            _npcPathSelectedPoint = -1;
+            if (_npcPathAddMode) EndNpcPathAdd();
+        }
+        _selection = next;
         _selectedVertex = -1; _selectedInteractionPoint = -1;
         SelectionChanged?.Invoke(this, EventArgs.Empty);
-        StatusChanged?.Invoke(this, "已選取 NPC；拖曳移動，右上角把手縮放，雙擊或右鍵設定角色／方向／大小／出場條件，Delete 移除。");
+        StatusChanged?.Invoke(this, "已選取 NPC；拖曳移動，右上角把手縮放，雙擊或右鍵設定角色／方向／大小／出場條件／移動路線，Delete 移除。");
         Invalidate();
     }
 
@@ -462,6 +470,7 @@ public sealed partial class EditorCanvas
         if (SelectedNpc is not { } npc) return;
         if (IsKindVisible(SceneLayerKind.Interactable))
             foreach (var interactable in InteractionsUsingNpc(npc)) DrawNpcLink(graphics, npc, interactable);
+        DrawNpcPath(graphics, npc);
         var bounds = NpcBodyRectangle(npc);
         using var pen = new Pen(Color.FromArgb(100, 230, 255), 1.4f / _zoom) { DashStyle = DashStyle.Dash };
         graphics.DrawRectangle(pen, bounds.X, bounds.Y, bounds.Width, bounds.Height);

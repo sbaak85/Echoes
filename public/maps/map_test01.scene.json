@@ -24,7 +24,7 @@
   "teleportPoints": [
     {
       "id": "teleport-point-center",
-      "label": "\u5730\u5716\u4E2D\u592E\u50B3\u9001\u9EDE",
+      "label": "地圖中央傳送點",
       "facing": "S",
       "blackoutEnabled": false,
       "blackoutFadeSeconds": 0.3,
@@ -34,7 +34,7 @@
     },
     {
       "id": "chapter04-start",
-      "label": "\u7B2C\u56DB\u7AE0\u8D77\u59CB\u50B3\u9001\u9EDE",
+      "label": "第四章起始傳送點",
       "facing": "S",
       "blackoutEnabled": false,
       "blackoutFadeSeconds": 0.3,
@@ -46,14 +46,14 @@
   "entryPoints": [
     {
       "id": "entry-scene3-from-scene2",
-      "label": "\u5F9E Scene_2 \u9032\u5165",
+      "label": "從 Scene_2 進入",
       "facing": "NE",
       "x": 100,
       "y": 1145
     },
     {
       "id": "entry-scene3-from-scene6",
-      "label": "\u5F9E Scene_6 \u9032\u5165",
+      "label": "從 Scene_6 進入",
       "facing": "NW",
       "x": 920,
       "y": 1155
@@ -575,7 +575,7 @@
     },
     {
       "id": "collision-001",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 2",
+      "label": "多邊形碰撞 2",
       "shape": "polygon",
       "points": [
         {
@@ -606,7 +606,7 @@
     },
     {
       "id": "collision-004",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 4",
+      "label": "多邊形碰撞 4",
       "shape": "polygon",
       "points": [
         {
@@ -637,7 +637,7 @@
     },
     {
       "id": "collision-005",
-      "label": "\u5713\u5F62\u78B0\u649E 5",
+      "label": "圓形碰撞 5",
       "shape": "circle",
       "center": {
         "x": 825.25635,
@@ -647,7 +647,7 @@
     },
     {
       "id": "collision-006",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 6",
+      "label": "多邊形碰撞 6",
       "shape": "polygon",
       "points": [
         {
@@ -686,7 +686,7 @@
     },
     {
       "id": "collision-008",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 8",
+      "label": "多邊形碰撞 8",
       "shape": "polygon",
       "points": [
         {
@@ -709,7 +709,7 @@
     },
     {
       "id": "collision-010",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 10",
+      "label": "多邊形碰撞 10",
       "shape": "polygon",
       "points": [
         {
@@ -740,7 +740,7 @@
     },
     {
       "id": "collision-002",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 9",
+      "label": "多邊形碰撞 9",
       "shape": "polygon",
       "points": [
         {
@@ -799,7 +799,7 @@
     },
     {
       "id": "collision-007",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 9",
+      "label": "多邊形碰撞 9",
       "shape": "polygon",
       "points": [
         {
@@ -830,7 +830,7 @@
     },
     {
       "id": "collision-009",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 10",
+      "label": "多邊形碰撞 10",
       "shape": "polygon",
       "points": [
         {
@@ -861,7 +861,7 @@
     },
     {
       "id": "collision-011",
-      "label": "\u591A\u908A\u5F62\u78B0\u649E 11",
+      "label": "多邊形碰撞 11",
       "shape": "polygon",
       "points": [
         {
@@ -886,7 +886,7 @@
   "interactables": [
     {
       "id": "interaction-001",
-      "label": "\u71DF\u706B",
+      "label": "營火",
       "shape": "polygon",
       "points": [
         {
@@ -919,7 +919,7 @@
         }
       ],
       "type": "dialogue",
-      "verb": "\u4E92\u52D5",
+      "verb": "互動",
       "survivalRequirements": {
         "mode": "any",
         "stamina": {
@@ -975,28 +975,28 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u2026\u2026\u71DF\u706B\u5F88\u6EAB\u6696\u3002",
+            "text": "……營火很溫暖。",
             "randomGroupId": "random-group-1",
             "weight": 2
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5728\u71DF\u706B\u524D\u4F11\u606F\u4E00\u4E0B\uFF0C\u80FD\u8B93\u8EAB\u9AD4\u6EAB\u6696\u4E00\u9EDE\u2026\u2026",
+            "text": "在營火前休息一下，能讓身體溫暖一點……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5728\u71DF\u706B\u524D\u4F11\u606F\u4E00\u4E0B\uFF0C\u80FD\u7A0D\u5FAE\u6062\u5FA9\u8EAB\u9AD4\u7684\u75B2\u618A\u3002",
+            "text": "在營火前休息一下，能稍微恢復身體的疲憊。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4E0D\u80FD\u8B93\u706B\u5806\u7184\u6EC5\u4E86\u2026\u2026"
+            "text": "不能讓火堆熄滅了……"
           }
         ]
       },
@@ -1010,21 +1010,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\uFF08\u76EF\u8457\u6EAB\u6696\u7684\u9918\u706B\uFF09\u73FE\u5728\u5148\u4E0D\u8981\u4F11\u606F\u6BD4\u8F03\u597D\u2026\u2026",
+            "text": "（盯著溫暖的餘火）現在先不要休息比較好……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\uFF08\u76EF\u8457\u770B\u4E86\u4E00\u773C\uFF09\u71DF\u706B\u9084\u5F88\u6EAB\u6696\uFF0C\u4F46\u73FE\u5728\u5148\u4E0D\u9700\u8981\u4F11\u606F\u3002",
+            "text": "（盯著看了一眼）營火還很溫暖，但現在先不需要休息。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\uFF08\u6DFB\u4E86\u4E00\u9EDE\u4E7E\u6750\u7D66\u71DF\u706B\uFF09\u6211\u9084\u883B\u6709\u7CBE\u795E\u7684\uFF0C\u73FE\u5728\u5148\u4E0D\u8981\u6D6A\u8CBB\u6642\u9593\u3002",
+            "text": "（添了一點乾材給營火）我還蠻有精神的，現在先不要浪費時間。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1040,21 +1040,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8A72\u8D77\u8EAB\u4E86\u3002",
+            "text": "該起身了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4E0D\u80FD\u518D\u4F11\u606F\u4E0B\u53BB\u4E86\u3002",
+            "text": "不能再休息下去了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8A72\u8D77\u4F86\u4E86\uFF0C\u9084\u6709\u5F88\u591A\u4E8B\u8981\u505A\u3002",
+            "text": "該起來了，還有很多事要做。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1063,7 +1063,7 @@
     },
     {
       "id": "interaction-002",
-      "label": "\u4E3B\u63A7\u96FB\u8166",
+      "label": "主控電腦",
       "shape": "polygon",
       "points": [
         {
@@ -1100,7 +1100,7 @@
         }
       ],
       "type": "operation",
-      "verb": "\u64CD\u4F5C",
+      "verb": "操作",
       "survivalRequirements": {
         "mode": "all",
         "spirit": {
@@ -1167,22 +1167,22 @@
           {
             "lineId": "",
             "speaker": "",
-            "text": "-- \u5B89\u5168\u6A21\u5F0F -- \u555F\u52D5\u4E2D\u2026\u2026"
+            "text": "-- 安全模式 -- 啟動中……"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u767B\u5165\u8A8D\u8B49\u2026\u2026\uFF08\u8F38\u5165\u8072\uFF09\u9019\u6A23\uFF0C\u61C9\u8A72\u53EF\u4EE5\u4E86\u3002"
+            "text": "登入認證……（輸入聲）這樣，應該可以了。"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u88E1\u662F\u8CA8\u8259\u7684\u904B\u8F09\u6E05\u55AE\u2026\u2026\u6709\u9019\u4E9B\u88DC\u7D66\u54C1\u2026\u2026\uFF08\u95B1\u8B80\uFF09\n\u9084\u6709\u9019\u4E9B\u5099\u7528\u5DE5\u5177\u2026\u2026\u597D\uFF01"
+            "text": "這裡是貨艙的運載清單……有這些補給品……（閱讀）\n還有這些備用工具……好！"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u63A5\u4E0B\u4F86\u6211\u61C9\u8A72\u8981\u6AA2\u67E5\u51DD\u6C34\u5668\uFF0C\u53BB\u6628\u5929\u767C\u73FE\u7684\u90A3\u68F5\u6A39\u770B\u770B\uFF0C\u9084\u6709\u628A\u6563\u843D\u7684\u5DE5\u5177\u64BF\u4E00\u64BF\u3002"
+            "text": "接下來我應該要檢查凝水器，去昨天發現的那棵樹看看，還有把散落的工具撿一撿。"
           }
         ]
       },
@@ -1196,21 +1196,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u8CC7\u6599\u5728\u9032\u884C\u5206\u6790\u2026\u2026\u66AB\u6642\u7121\u6CD5\u4F7F\u7528\u3002",
+            "text": "現在資料在進行分析……暫時無法使用。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4ECA\u5929\u5DF2\u7D93\u5DE5\u4F5C\u592A\u4E45\u4E86\u2026\u2026",
+            "text": "今天已經工作太久了……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4ECA\u5929\u6211\u5DF2\u7D93\u7121\u6CD5\u518D\u5C08\u5FC3\u8655\u7406\u4E86\u2026\u2026",
+            "text": "今天我已經無法再專心處理了……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1219,7 +1219,7 @@
     },
     {
       "id": "interaction-003",
-      "label": "\u897F\u5357\u65B9\u9053\u8DEF",
+      "label": "西南方道路",
       "shape": "polygon",
       "points": [
         {
@@ -1244,7 +1244,7 @@
         }
       ],
       "type": "move",
-      "verb": "\u79FB\u52D5",
+      "verb": "移動",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -1285,14 +1285,14 @@
           {
             "lineId": "interaction-003-line-001",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u7121\u6CD5\u904E\u53BB\u90A3\u88E1\u3002",
+            "text": "現在還無法過去那裡。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "interaction-003-line-002",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u4E0D\u9069\u5408\u8D70\u90A3\u9EBC\u9060\u2026\u2026",
+            "text": "現在還不適合走那麼遠……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1308,14 +1308,14 @@
           {
             "lineId": "interaction-003-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u7121\u6CD5\u904E\u53BB\u90A3\u88E1\u3002",
+            "text": "現在還無法過去那裡。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "interaction-003-failure-line-002",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u4E0D\u9069\u5408\u8D70\u90A3\u9EBC\u9060\u2026\u2026",
+            "text": "現在還不適合走那麼遠……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "interaction-004",
-      "label": "\u5357\u65B9\u9053\u8DEF",
+      "label": "南方道路",
       "shape": "polygon",
       "points": [
         {
@@ -1345,7 +1345,7 @@
         }
       ],
       "type": "move",
-      "verb": "\u79FB\u52D5",
+      "verb": "移動",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -1388,21 +1388,21 @@
           {
             "lineId": "interaction-004-line-001",
             "speaker": "Sbaak",
-            "text": "\u9019\u500B\u65B7\u5DEE\u592A\u9AD8\u4E86\uFF0C\u6211\u73FE\u5728\u7684\u8EAB\u9AD4\u72C0\u6CC1\u4E0B\u4E0D\u53BB\u2026\u2026",
+            "text": "這個斷差太高了，我現在的身體狀況下不去……",
             "randomGroupId": "random-group-2",
             "weight": 1
           },
           {
             "lineId": "interaction-004-line-002",
             "speaker": "Sbaak",
-            "text": "\u9019\u500B\u5730\u5F62\u592A\u9661\u4E86\uFF0C\u6211\u73FE\u5728\u9084\u7121\u6CD5\u4E0B\u53BB\u2026\u2026",
+            "text": "這個地形太陡了，我現在還無法下去……",
             "randomGroupId": "random-group-2",
             "weight": 1
           },
           {
             "lineId": "interaction-004-line-003",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u4E0D\u662F\u904E\u53BB\u7684\u597D\u6642\u6A5F\u2026\u2026",
+            "text": "現在還不是過去的好時機……",
             "randomGroupId": "random-group-2",
             "weight": 1
           }
@@ -1418,14 +1418,14 @@
           {
             "lineId": "interaction-004-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-005",
-      "label": "\u4F0A\u85A9\u5361\u865F_\u8259\u9580",
+      "label": "伊薩卡號_艙門",
       "shape": "polygon",
       "points": [
         {
@@ -1454,7 +1454,7 @@
         }
       ],
       "type": "move",
-      "verb": "\u79FB\u52D5",
+      "verb": "移動",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -1506,21 +1506,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u597D\u50CF\u6709\u9EDE\u7D2F\u4E86\uFF0C\u53BB\u7761\u4E00\u6703\u5427\u2026\u2026",
+            "text": "好像有點累了，去睡一會吧……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4ECA\u5929\u4E5F\u5DEE\u4E0D\u591A\u8A72\u53BB\u7761\u4E86\u3002",
+            "text": "今天也差不多該去睡了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u61C9\u8A72\u5148\u7761\u4E00\u4E0B\u4E86\uFF0C\u660E\u5929\u624D\u6709\u66F4\u591A\u9AD4\u529B\u3002",
+            "text": "應該先睡一下了，明天才有更多體力。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1536,21 +1536,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u6709\u5F88\u591A\u4E8B\u8981\u505A\u3002",
+            "text": "現在還有很多事要做。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u7761\u89BA\u7684\u8A71\u6703\u640D\u5931\u5F88\u591A\u6642\u9593\u2026\u2026",
+            "text": "現在睡覺的話會損失很多時間……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8EAB\u9AD4\u72C0\u6CC1\u9084\u53EF\u4EE5\uFF0C\u5148\u4E0D\u9700\u8981\u7761\u89BA\u3002",
+            "text": "身體狀況還可以，先不需要睡覺。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1566,21 +1566,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u7761\u8DB3\u4E868\u5C0F\u6642\u2026\u2026\u8A72\u505A\u4E8B\u4E86\u3002",
+            "text": "睡足了8小時……該做事了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u597D\u597D\u7761\u4E86\u4E00\u89BA\uFF0C\u6BD4\u8F03\u6709\u7CBE\u795E\u4E86\u3002",
+            "text": "好好睡了一覺，比較有精神了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4F11\u606F\u4E86\u4E00\u665A\uFF0C\u8A72\u7E7C\u7E8C\u6574\u7406\u4E86\u3002",
+            "text": "休息了一晚，該繼續整理了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1589,7 +1589,7 @@
     },
     {
       "id": "interaction-006",
-      "label": "\u85CD\u8272\u6676\u9AD4\u7926\u77F3",
+      "label": "藍色晶體礦石",
       "shape": "polygon",
       "points": [
         {
@@ -1626,7 +1626,7 @@
         }
       ],
       "type": "gather",
-      "verb": "\u63A1\u96C6",
+      "verb": "採集",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -1721,21 +1721,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5947\u7279\u7684\u7926\u77F3\uFF0C\u53EF\u4EE5\u653E\u9032\u767C\u96FB\u6A5F\u63D0\u4F9B\u767C\u96FB\u3002",
+            "text": "奇特的礦石，可以放進發電機提供發電。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5947\u7279\u7684\u5916\u661F\u7926\u77F3\uFF0C\u96B1\u96B1\u767C\u51FA\u85CD\u8272\u7684\u5E7D\u5149\u2026\u2026",
+            "text": "奇特的外星礦石，隱隱發出藍色的幽光……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9752\u85CD\u7684\u5947\u7279\u7926\u77F3\uFF0C\u653E\u5165\u5171\u632F\u6A5F\u53EF\u4EE5\u7522\u751F\u96FB\u80FD\u3002",
+            "text": "青藍的奇特礦石，放入共振機可以產生電能。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1751,19 +1751,19 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5F9E\u5730\u8868\u9577\u51FA\u795E\u7955\u85CD\u5149\u7684\u7926\u77F3\uFF0C\u767C\u51FA\u5FAE\u5FAE\u7684\u55E1\u9CF4\u8072\u2026\u2026"
+            "text": "從地表長出神祕藍光的礦石，發出微微的嗡鳴聲……"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5982\u679C\u6709\u6316\u6398\u5DE5\u5177\uFF0C\u61C9\u8A72\u53EF\u4EE5\u53D6\u4E0B\u4E00\u4E9B\u4F86\u6E2C\u8A66\u3002",
+            "text": "如果有挖掘工具，應該可以取下一些來測試。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4F46\u5F92\u624B\u7121\u6CD5\u958B\u63A1\uFF0C\u9700\u8981\u6709\u6316\u6398\u5DE5\u5177\u3002",
+            "text": "但徒手無法開採，需要有挖掘工具。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1779,21 +1779,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6316\u6398\u9019\u500B\u5F88\u7D2F\u7684\u2026\u2026\u6211\u9700\u8981\u6709\u4E00\u9EDE\u9AD4\u529B\u624D\u80FD\u9032\u884C\u3002",
+            "text": "挖掘這個很累的……我需要有一點體力才能進行。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u9700\u8981\u6062\u5FA9\u4E00\u9EDE\u9AD4\u529B\u624D\u6709\u8FA6\u6CD5\u958B\u63A1\u9019\u500B\u2026\u2026",
+            "text": "我需要恢復一點體力才有辦法開採這個……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9AD4\u529B\u4E0D\u5920\u2026\u2026\u8981\u88DC\u5145\u4E00\u9EDE\u98F2\u98DF\u624D\u6709\u8FA6\u6CD5\u7E7C\u7E8C\u9032\u884C\u3002",
+            "text": "現在體力不夠……要補充一點飲食才有辦法繼續進行。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1809,19 +1809,19 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6316\u51FA\u4F86\u4E86\uFF01"
+            "text": "挖出來了！"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u53EF\u4EE5\u628A\u7926\u77F3\u788E\u7247\u653E\u9032\u5171\u632F\u6A5F\u88E1\u3002"
+            "text": "可以把礦石碎片放進共振機裡。"
           }
         ]
       }
     },
     {
       "id": "interaction-007",
-      "label": "\u679C\u6A39",
+      "label": "果樹",
       "shape": "polygon",
       "points": [
         {
@@ -1858,7 +1858,7 @@
         }
       ],
       "type": "gather",
-      "verb": "\u63A1\u96C6",
+      "verb": "採集",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -1929,17 +1929,17 @@
           {
             "lineId": "interaction-007-line-001",
             "speaker": "Sbaak",
-            "text": "\u5947\u7279\u7684\u5916\u661F\u679C\u6A39\uFF0C\u9577\u5728\u9019\u88E1\u592A\u525B\u597D\u4E86\u5427\uFF1F"
+            "text": "奇特的外星果樹，長在這裡太剛好了吧？"
           },
           {
             "lineId": "interaction-007-line-003",
             "speaker": "Sbaak",
-            "text": "\u70BA\u4EC0\u9EBC\u56DB\u5468\u90FD\u6C92\u6709\u5176\u4ED6\u7684\u679C\u6A39\u5C31\u53EA\u6709\u9019\u4E00\u68F5\u5462\u2026\u2026"
+            "text": "為什麼四周都沒有其他的果樹就只有這一棵呢……"
           },
           {
             "lineId": "interaction-007-line-002",
             "speaker": "Sbaak",
-            "text": "\u679C\u5BE6\u7684\u5473\u9053\u5F9E\u4F86\u6C92\u5403\u904E\uFF0C\u4F46\u80FD\u8B93\u6211\u98FD\u8179\u3002"
+            "text": "果實的味道從來沒吃過，但能讓我飽腹。"
           }
         ]
       },
@@ -1953,21 +1953,21 @@
           {
             "lineId": "interaction-007-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u9019\u68F5\u6A39\u4E00\u5929\u597D\u50CF\u53EA\u6703\u7D50\u4E00\u6B21\u679C\u5BE6\u3002",
+            "text": "這棵樹一天好像只會結一次果實。",
             "randomGroupId": "random-group-1",
             "weight": 2
           },
           {
             "lineId": "interaction-007-failure-line-002",
             "speaker": "Sbaak",
-            "text": "\u770B\u8D77\u4F86\u5B83\u4ECA\u5929\u5DF2\u7D93\u4E0D\u6703\u518D\u7D50\u679C\u4E86\u3002",
+            "text": "看起來它今天已經不會再結果了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "interaction-007-failure-line-003",
             "speaker": "Sbaak",
-            "text": "\u4F3C\u4E4E\u9084\u8981\u7B49\u5230\u660E\u5929\u624D\u6703\u518D\u7D50\u679C\u4E86\u3002",
+            "text": "似乎還要等到明天才會再結果了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "interaction-008",
-      "label": "\u8CA8\u6AC3\u7BB1",
+      "label": "貨櫃箱",
       "shape": "polygon",
       "points": [
         {
@@ -2013,7 +2013,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -2074,7 +2074,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u770B\u770B\u2026\u2026\u53E3\u7CE7\u2026\u2026\u8DDF\u6DE8\u6C34\u2026\u2026\u6709\u4E86\uFF01"
+            "text": "我看看……口糧……跟淨水……有了！"
           }
         ]
       },
@@ -2088,21 +2088,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6AA2\u67E5\u904E\u4E86\uFF0C\u5DF2\u7D93\u6C92\u6771\u897F\u4E86\u3002",
+            "text": "檢查過了，已經沒東西了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u627E\u5230\u4E86\uFF0C\u6771\u897F\u6211\u5DF2\u7D93\u62FF\u597D\u4E86\u3002",
+            "text": "找到了，東西我已經拿好了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5DF2\u7D93\u6C92\u6709\u4EFB\u4F55\u6771\u897F\u4E86\u3002",
+            "text": "已經沒有任何東西了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -2118,19 +2118,19 @@
           {
             "lineId": "",
             "speaker": "",
-            "text": "\u641C\u7D22\u5B8C\u6210"
+            "text": "搜索完成"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u597D\u4E86\uFF0C\u628A\u9019\u4E9B\u53E3\u7CE7\u6536\u597D\u3002"
+            "text": "好了，把這些口糧收好。"
           }
         ]
       }
     },
     {
       "id": "interaction-009",
-      "label": "\u51B7\u51DD\u6C34\u6536\u96C6\u5668",
+      "label": "冷凝水收集器",
       "shape": "polygon",
       "points": [
         {
@@ -2167,7 +2167,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -2233,7 +2233,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u770B\u770B\u2026\u2026\u6709\u4E86\uFF01\u6210\u529F\u96C6\u6EFF2\u74F6\u7684\u6C34\u91CF\u3002"
+            "text": "我看看……有了！成功集滿2瓶的水量。"
           }
         ]
       },
@@ -2247,21 +2247,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u9084\u6C92\u96C6\u5230\u8DB3\u5920\u7684\u6C34\u91CF\u3002",
+            "text": "現在還沒集到足夠的水量。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6642\u9593\u9084\u4E0D\u5920\u2026\u2026\u6C34\u9084\u6C92\u51DD\u7D50\u3002",
+            "text": "時間還不夠……水還沒凝結。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9084\u8981\u518D\u82B1\u4E00\u9EDE\u6642\u9593\u2026\u2026",
+            "text": "還要再花一點時間……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -2270,7 +2270,7 @@
     },
     {
       "id": "interaction-010",
-      "label": "\u4F0A\u85A9\u5361\u865F",
+      "label": "伊薩卡號",
       "shape": "polygon",
       "points": [
         {
@@ -2299,7 +2299,7 @@
         }
       ],
       "type": "enter",
-      "verb": "\u9032\u5165",
+      "verb": "進入",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -2353,12 +2353,12 @@
           {
             "lineId": "",
             "speaker": "",
-            "text": "\uFF08\u6211\u5FC3\u4E2D\u9583\u904E\u4E00\u7D72\u60B2\u89C0\u7684\u5FF5\u982D\u2026\u2026\u6211\u771F\u7684\u56DE\u5F97\u53BB\u55CE\uFF1F\uFF09"
+            "text": "（我心中閃過一絲悲觀的念頭……我真的回得去嗎？）"
           },
           {
             "lineId": "",
             "speaker": "",
-            "text": "\uFF08\u4F46\u662F\u5F88\u5FEB\u6211\u5C31\u8B93\u81EA\u5DF1\u653E\u68C4\u9019\u7A2E\u60F3\u6CD5\u2026\u2026\u5426\u5247\u6211\u77E5\u9053\uFF0C\u6211\u53EF\u80FD\u6703\u6490\u4E0D\u4E0B\u53BB\u2026\u2026\uFF09"
+            "text": "（但是很快我就讓自己放棄這種想法……否則我知道，我可能會撐不下去……）"
           }
         ]
       },
@@ -2372,14 +2372,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-011",
-      "label": "\u96F6\u4EF6\u8CA8\u7BB1",
+      "label": "零件貨箱",
       "shape": "polygon",
       "points": [
         {
@@ -2416,7 +2416,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -2475,7 +2475,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u901A\u8A0A\u9663\u5217\u9762\u677F\u2026\u2026\u91CF\u5B50\u50B3\u8F38\u5668\u2026\u2026\u6821\u6B63\u5143\u4EF6\u2026\u2026\u90FD\u6709\u96F6\u4EF6\uFF01\n\u7136\u5F8C\u518D\u7528\u7DAD\u4FEE\u5DE5\u5177\u7D44\u88DD\u8D77\u4F86\u3002"
+            "text": "通訊陣列面板……量子傳輸器……校正元件……都有零件！\n然後再用維修工具組裝起來。"
           }
         ]
       },
@@ -2489,14 +2489,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-012",
-      "label": "\u96FB\u529B\u5206\u914D\u7CFB\u7D71",
+      "label": "電力分配系統",
       "shape": "polygon",
       "points": [
         {
@@ -2529,7 +2529,7 @@
         }
       ],
       "type": "investigate",
-      "verb": "\u8ABF\u67E5",
+      "verb": "調查",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -2600,12 +2600,12 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5373\u4F7F\u71DF\u5730\u6709\u96FB\u4E86\uFF0C\u98DB\u8239\u7684\u96FB\u529B\u5206\u914D\u9084\u662F\u4E0D\u5747\uFF0C\n\u8981\u591A\u8F49\u79FB\u4E00\u9EDE\u5230\u8CC7\u6599\u4E3B\u6A5F\u7CFB\u7D71\u3002"
+            "text": "即使營地有電了，飛船的電力分配還是不均，\n要多轉移一點到資料主機系統。"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u90A3\u5C31\u4F86\u8ABF\u6574\u770B\u770B\u3002"
+            "text": "那就來調整看看。"
           }
         ]
       },
@@ -2619,14 +2619,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u71DF\u5730\u7684\u96FB\u529B\u73FE\u5728\u9084\u662F\u4E0D\u5920\u2026\u2026",
+            "text": "營地的電力現在還是不夠……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u71DF\u5730\u81F3\u5C11\u9084\u8981\u67096\u683C\u96FB\u529B\u624D\u884C\u2026\u2026",
+            "text": "營地至少還要有6格電力才行……",
             "randomGroupId": "random-group-1",
             "weight": 2
           }
@@ -2635,7 +2635,7 @@
     },
     {
       "id": "interaction-013",
-      "label": "\u5171\u632F\u767C\u96FB\u6A5F",
+      "label": "共振發電機",
       "shape": "polygon",
       "points": [
         {
@@ -2676,7 +2676,7 @@
         }
       ],
       "type": "operation",
-      "verb": "\u64CD\u4F5C",
+      "verb": "操作",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -2745,14 +2745,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5C071\u584A\u85CD\u8272\u6676\u9AD4\u788E\u7247\u653E\u5165\u5171\u632F\u5668\u2026\u2026\u593E\u7DCA\u9396\u5B9A\u2026\u2026",
+            "text": "將1塊藍色晶體碎片放入共振器……夾緊鎖定……",
             "randomGroupId": "random-group-1",
             "weight": 2
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u628A\u9019\u584A\u85CD\u8272\u6676\u9AD4\u788E\u7247\u593E\u7DCA\u5728\u5171\u632F\u5668\u63D2\u69FD\u88E1\u2026\u2026",
+            "text": "把這塊藍色晶體碎片夾緊在共振器插槽裡……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -2768,26 +2768,26 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u73FE\u5728\u770B\u8D77\u4F86\u5171\u632F\u6548\u7387\u4E0D\u5920\u2026\u2026"
+            "text": "現在看起來共振效率不夠……"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5982\u679C\u653E\u5165\u80FD\u63D0\u9AD8\u5171\u632F\u5EA6\u7684\u71C3\u6599\u61C9\u8A72\u5C31\u53EF\u4EE5\u89E3\u6C7A\u767C\u96FB\u554F\u984C\u3002",
+            "text": "如果放入能提高共振度的燃料應該就可以解決發電問題。",
             "randomGroupId": "random-group-1",
             "weight": 2
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5982\u679C\u653E\u5165\u90A3\u500B\u795E\u5947\u7684\u85CD\u8272\u9707\u76EA\u9AD4\u4F3C\u4E4E\u53EF\u4EE5\u6062\u5FA9\u5171\u632F\u6548\u7387\u2026\u2026",
+            "text": "如果放入那個神奇的藍色震盪體似乎可以恢復共振效率……",
             "randomGroupId": "random-group-1",
             "weight": 2
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8981\u5617\u8A66\u770B\u770B\u653E\u5165\u90A3\u500B\u85CD\u8272\u6676\u9AD4\u788E\u7247\u4F86\u63D0\u9AD8\u5171\u632F\u7A0B\u5EA6\u55CE\uFF1F",
+            "text": "要嘗試看看放入那個藍色晶體碎片來提高共振程度嗎？",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -2803,21 +2803,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8981\u628A\u9707\u76EA\u788E\u7247\u593E\u7DCA\u4E5F\u662F\u5F88\u9700\u8981\u9AD4\u529B\u7684\u5462\u2026\u2026",
+            "text": "要把震盪碎片夾緊也是很需要體力的呢……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8981\u7528\u5F88\u5927\u7684\u529B\u6C23\u624D\u80FD\u593E\u7DCA\u9707\u76EA\u788E\u7247\uFF01",
+            "text": "要用很大的力氣才能夾緊震盪碎片！",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u8981\u5148\u56DE\u5FA9\u4E00\u4E0B\u9AD4\u529B\u624D\u6709\u8FA6\u6CD5\u593E\u7DCA\u9707\u76EA\u788E\u7247\u2026\u2026",
+            "text": "我要先回復一下體力才有辦法夾緊震盪碎片……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -2833,28 +2833,28 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5B89\u88DD\u5B8C\u6210\u4E86\uFF01\u9019\u6A23\u555F\u52D5\u770B\u770B\uFF01",
+            "text": "安裝完成了！這樣啟動看看！",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5B89\u88DD\u597D\u4E86\uFF01\u61C9\u8A72\u53EF\u4EE5\u958B\u59CB\u767C\u96FB\u4E86\uFF01",
+            "text": "安裝好了！應該可以開始發電了！",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u63A5\u8457\u8981\u628A\u96FB\u529B\u5206\u914D\u7D66\u7CFB\u7D71\u4E3B\u6A5F\u2026\u2026"
+            "text": "接著要把電力分配給系統主機……"
           }
         ]
       }
     },
     {
       "id": "interaction-014",
-      "label": "\u5DE5\u5177\u8CA8\u7BB1",
+      "label": "工具貨箱",
       "shape": "polygon",
       "points": [
         {
@@ -2887,7 +2887,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -2936,14 +2936,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8CA8\u6AC3\u7DE8\u865F\u2026\u2026TX7041\u2026\u2026\u9019\u88E1\u4E5F\u627E\u627E\u770B\u2026\u2026",
+            "text": "貨櫃編號……TX7041……這裡也找找看……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8CA8\u6AC3\u7DE8\u865F\u2026\u2026TX7041\u2026\u2026\u627E\u627E\u770B\u9019\u88E1\u2026\u2026",
+            "text": "貨櫃編號……TX7041……找找看這裡……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -2959,14 +2959,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-015",
-      "label": "\u8CA8\u6AC3\u7BB1",
+      "label": "貨櫃箱",
       "shape": "polygon",
       "points": [
         {
@@ -3003,7 +3003,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -3067,14 +3067,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-016",
-      "label": "\u5DE5\u5177\u7BB1",
+      "label": "工具箱",
       "shape": "polygon",
       "points": [
         {
@@ -3111,7 +3111,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -3175,14 +3175,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-017",
-      "label": "\u8349\u53E2",
+      "label": "草叢",
       "shape": "polygon",
       "points": [
         {
@@ -3215,7 +3215,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -3279,7 +3279,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       },
@@ -3293,14 +3293,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u500B\u661F\u7403\u7684\u8349\u5806\u5F88\u5BB9\u6613\u53D6\u5F97\u9019\u7A2E\u9AD8\u54C1\u8CEA\u7684\u7E96\u7DAD\u6750\u6599\u8036\u3002"
+            "text": "這個星球的草堆很容易取得這種高品質的纖維材料耶。"
           }
         ]
       }
     },
     {
       "id": "interaction-018",
-      "label": "\u792B\u77F3\u5806",
+      "label": "礫石堆",
       "shape": "polygon",
       "points": [
         {
@@ -3337,7 +3337,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -3403,7 +3403,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u4F7F\u7528\u9019\u500B\u6316\u6398\u93DF\u2026\u2026"
+            "text": "使用這個挖掘鏟……"
           }
         ]
       },
@@ -3417,12 +3417,12 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u88E1\u6709\u500B\u88AB\u57CB\u4F4F\u7684\u77F3\u792B\u5806\uFF0C\u53EF\u80FD\u662F\u589C\u6BC0\u6642\u7684\u885D\u64CA\u6CE2\u8986\u84CB\u4F4F\u4E86\u2026\u2026"
+            "text": "這裡有個被埋住的石礫堆，可能是墜毀時的衝擊波覆蓋住了……"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5982\u679C\u6709\u4EC0\u9EBC\u6316\u6398\u5DE5\u5177\u597D\u50CF\u53EF\u4EE5\u628A\u5B83\u6316\u51FA\u4F86\u3002"
+            "text": "如果有什麼挖掘工具好像可以把它挖出來。"
           }
         ]
       },
@@ -3436,14 +3436,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6316\u6398\u9019\u500B\u77F3\u5806\u5F88\u8CBB\u52C1\u7684\u554A\u2026\u2026",
+            "text": "挖掘這個石堆很費勁的啊……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8981\u6316\u6398\u9019\u500B\u77F3\u5806\u9700\u8981\u6709\u4E00\u5B9A\u7684\u9AD4\u529B\u624D\u884C\u554A\u2026\u2026",
+            "text": "要挖掘這個石堆需要有一定的體力才行啊……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -3459,14 +3459,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6210\u529F\u6316\u51FA\u4F86\u4E86\uFF01"
+            "text": "成功挖出來了！"
           }
         ]
       }
     },
     {
       "id": "interaction-019",
-      "label": "\u7CFE\u7E8F\u7684\u7E69\u7D22",
+      "label": "糾纏的繩索",
       "shape": "polygon",
       "points": [
         {
@@ -3499,7 +3499,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -3563,7 +3563,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u7528\u525B\u624D\u53D6\u5F97\u7684\u91D1\u5C6C\u7247\u4F86\u5207\u5272\u7E8F\u5728\u4E00\u8D77\u7684\u5730\u65B9\u2026\u2026\uFF08\u5C0F\u5FC3\u7FFC\u7FFC\uFF09"
+            "text": "用剛才取得的金屬片來切割纏在一起的地方……（小心翼翼）"
           }
         ]
       },
@@ -3577,19 +3577,19 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9AD8\u5F37\u5EA6\u7684\u7E69\u7D22\u8207\u96FB\u7DDA\u5B8C\u5168\u7E8F\u6B7B\u5728\u4E00\u8D77\u2026\u2026\u8981\u60F3\u500B\u8FA6\u6CD5\u89E3\u958B\u5B83\u3002"
+            "text": "高強度的繩索與電線完全纏死在一起……要想個辦法解開它。"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u7CFE\u7E8F\u5F97\u592A\u7DCA\u4E86\uFF0C\u9700\u8981\u4E00\u628A\u5229\u5668\u76F4\u63A5\u5207\u65B7\u5B83\u3002",
+            "text": "糾纏得太緊了，需要一把利器直接切斷它。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u7E69\u7D22\u8207\u96FB\u7DDA\u7E8F\u5F97\u592A\u7DCA\u4E86\uFF0C\u5982\u679C\u6709\u5200\u5B50\u6703\u6BD4\u8F03\u5BB9\u6613\u89E3\u958B\u5B83\u3002",
+            "text": "繩索與電線纏得太緊了，如果有刀子會比較容易解開它。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -3605,14 +3605,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5207\u958B\u4E86\uFF01\u628A\u9AD8\u5F37\u5EA6\u7684\u7E69\u7D22\u4FDD\u7559\u8D77\u4F86\u3002",
+            "text": "切開了！把高強度的繩索保留起來。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u62FF\u5230\u4E86\uFF01\u628A\u9AD8\u54C1\u8CEA\u7684\u7E69\u7D22\u6536\u96C6\u8D77\u4F86\u3002",
+            "text": "拿到了！把高品質的繩索收集起來。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -3621,7 +3621,7 @@
     },
     {
       "id": "interaction-020",
-      "label": "\u5171\u632F\u767C\u96FB\u6A5F\u84CB\u677F",
+      "label": "共振發電機蓋板",
       "shape": "polygon",
       "points": [
         {
@@ -3662,7 +3662,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -3719,17 +3719,17 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u84CB\u677F\u6709\u9EDE\u51F9\u6389\u4E86\u8036\u2026\u2026\u90A3\u53EF\u80FD\u8981\u7528\u529B\u6273\u9019\u88E1\u2026\u2026"
+            "text": "蓋板有點凹掉了耶……那可能要用力扳這裡……"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u554A\u554A\u2026\u2026\u5927\u529B\u2026\u2026\u51FA\u2026\u2026\u5947\u8E5F\uFF5E\uFF01\uFF08\u93D8\uFF01\uFF09"
+            "text": "啊啊……大力……出……奇蹟～！（鏘！）"
           },
           {
             "lineId": "",
             "speaker": "",
-            "text": "\uFF08\u628A\u9762\u677F\u63B0\u65B7\u4E86\u2026\u2026\uFF09"
+            "text": "（把面板掰斷了……）"
           }
         ]
       },
@@ -3743,7 +3743,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       },
@@ -3757,14 +3757,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u73FE\u5728\u6C92\u6709\u529B\u6C23\u6273\u958B\u5B83\u2026\u2026",
+            "text": "我現在沒有力氣扳開它……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6273\u958B\u9019\u500B\u9762\u677F\u9084\u662F\u9700\u8981\u6709\u9EDE\u9AD4\u529B\u624D\u884C\u2026\u2026",
+            "text": "扳開這個面板還是需要有點體力才行……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -3780,14 +3780,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5443\u554A\u2026\u2026\u7E3D\u7B97\u6253\u958B\u4E86\uFF0C\u4F46\u662F\u597D\u50CF\u6389\u4E86\u4EC0\u9EBC\uFF1F"
+            "text": "呃啊……總算打開了，但是好像掉了什麼？"
           }
         ]
       }
     },
     {
       "id": "interaction-021",
-      "label": "\u4E3B\u63A7\u96FB\u8166",
+      "label": "主控電腦",
       "shape": "polygon",
       "points": [
         {
@@ -3820,7 +3820,7 @@
         }
       ],
       "type": "operation",
-      "verb": "\u64CD\u4F5C",
+      "verb": "操作",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -3872,103 +3872,103 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "interaction-021-line-001",
             "speaker": "Sbaak",
-            "text": "\uFF08\u767B\u5165\u5B8C\u6210\uFF09\u958B\u555F\u5DE5\u7A0B\u85CD\u5716\u5206\u985E\u5340\u2026\u2026"
+            "text": "（登入完成）開啟工程藍圖分類區……"
           },
           {
             "lineId": "interaction-021-line-002",
             "speaker": "Sbaak",
-            "text": "\u641C\u5C0B\u3010\u6C83\u723E\u7279\u901A\u8A0A\u9663\u5217\u7DAD\u4FEE\u624B\u518A v7.968-E\u7248\u3011\u2026\u2026"
+            "text": "搜尋【沃爾特通訊陣列維修手冊 v7.968-E版】……"
           },
           {
             "lineId": "interaction-021-line-003",
             "speaker": "Sbaak",
-            "text": "\u53EA\u8981\u6709\u7DAD\u4FEE\u624B\u518A\u2026\u2026\u8DDF\u5927\u7B46\u7684\u916C\u52DE\uFF0C\u4EC0\u9EBC\u96FB\u6A5F\u88DD\u7F6E\uFF0C\u6211\u90FD\u561B\u53EF\u4EE5\u4FEE\u597D\u2026\u2026\uFF01\n\uFF08\u6211\u4E00\u908A\u8F38\u5165\u641C\u7D22\u547D\u4EE4\u5217\u2026\u2026\uFF09"
+            "text": "只要有維修手冊……跟大筆的酬勞，什麼電機裝置，我都嘛可以修好……！\n（我一邊輸入搜索命令列……）"
           },
           {
             "lineId": "interaction-021-line-004",
             "speaker": "",
-            "text": "\uFF08\u7A81\u7136\u8DF3\u51FA\u5927\u91CF\u932F\u8AA4\u8996\u7A97\uFF09"
+            "text": "（突然跳出大量錯誤視窗）"
           },
           {
             "lineId": "interaction-021-line-005",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u8B66\u544A\uFF01\u641C\u5C0B\u689D\u4EF6\u5931\u6557\uFF01"
+            "speaker": "飛航電腦AI",
+            "text": "警告！搜尋條件失敗！"
           },
           {
             "lineId": "interaction-021-line-006",
             "speaker": "Sbaak",
-            "text": "\u2026\u2026\uFF01\uFF1F\u55EF\uFF1F\u600E\u9EBC\u4E86\uFF1F\uFF1F\n\uFF08\u6211\u614C\u5F35\u7684\u74B0\u9867\u87A2\u5E55\u4E0A\u6BCF\u4E00\u500B\u932F\u8AA4\u8A0A\u606F\u2026\u2026\uFF09"
+            "text": "……！？嗯？怎麼了？？\n（我慌張的環顧螢幕上每一個錯誤訊息……）"
           },
           {
             "lineId": "interaction-021-line-007",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u8B66\u544A\uFF01\u641C\u5C0B\u689D\u4EF6\u7121\u6CD5\u5BEB\u5165\uFF0C\u7CFB\u7D71\u8F09\u5165\u903E\u6642\u3002\nIndexing local engineering database..."
+            "speaker": "飛航電腦AI",
+            "text": "警告！搜尋條件無法寫入，系統載入逾時。\nIndexing local engineering database..."
           },
           {
             "lineId": "interaction-021-line-008",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "ERROR 408 \u2014 REQUEST TIMEOUT\nERR_DB_INDEX_UNAVAILABLE"
+            "speaker": "飛航電腦AI",
+            "text": "ERROR 408 — REQUEST TIMEOUT\nERR_DB_INDEX_UNAVAILABLE"
           },
           {
             "lineId": "interaction-021-line-009",
             "speaker": "Sbaak",
-            "text": "\u7B49\u7B49\u2026\u2026\u600E\u9EBC\u56DE\u4E8B\uFF1F\uFF1F\u624B\u518A\u8CC7\u6599\u9084\u5728\u55CE\uFF1F\u662F\u54EA\u88E1\u8B80\u53D6\u6709\u554F\u984C\uFF1F\n\uFF08\u641C\u5C0B\u8996\u7A97\u7A81\u7136\u4E2D\u6B62\uFF0C\u6578\u500B\u932F\u8AA4\u8A0A\u606F\u63A5\u9023\u8DF3\u51FA\u3002\uFF09"
+            "text": "等等……怎麼回事？？手冊資料還在嗎？是哪裡讀取有問題？\n（搜尋視窗突然中止，數個錯誤訊息接連跳出。）"
           },
           {
             "lineId": "interaction-021-line-010",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\uFF08\u91CD\u65B0\u57F7\u884C\u8CC7\u6599\u5EAB\u8A3A\u65B7\uFF09\nENGINEERING_DB : ONLINE\n/ INDEX SERVICE : FAILED"
+            "speaker": "飛航電腦AI",
+            "text": "（重新執行資料庫診斷）\nENGINEERING_DB : ONLINE\n/ INDEX SERVICE : FAILED"
           },
           {
             "lineId": "interaction-021-line-011",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
+            "speaker": "飛航電腦AI",
             "text": "STORAGE BUS : UNSTABLE\n/ VOLTAGE DROP DETECTED"
           },
           {
             "lineId": "interaction-021-line-012",
             "speaker": "Sbaak",
-            "text": "\u8CC7\u6599\u5EAB\u660E\u660E\u9084\u5728\u7DDA\u2026\u2026"
+            "text": "資料庫明明還在線……"
           },
           {
             "lineId": "interaction-021-line-013",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u6AA2\u6E2C\u5230\u8CC7\u6599\u7D42\u7AEF\u96FB\u58D3\u4F4E\u65BC\u6700\u4F4E\u5DE5\u4F5C\u503C\u3002"
+            "speaker": "飛航電腦AI",
+            "text": "檢測到資料終端電壓低於最低工作值。"
           },
           {
             "lineId": "interaction-021-line-014",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u5132\u5B58\u532F\u6D41\u6392\u53CD\u8986\u96E2\u7DDA\uFF0C\u7D22\u5F15\u670D\u52D9\u7121\u6CD5\u5B8C\u6210\u8F09\u5165\u3002"
+            "speaker": "飛航電腦AI",
+            "text": "儲存匯流排反覆離線，索引服務無法完成載入。"
           },
           {
             "lineId": "interaction-021-line-015",
             "speaker": "Sbaak",
-            "text": "\u2026\u2026\u6240\u4EE5\u4E0D\u662F\u624B\u518A\u4E0D\u898B\u4E86\u3002"
+            "text": "……所以不是手冊不見了。"
           },
           {
             "lineId": "interaction-021-line-016",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u6B63\u78BA\u3002\u4E3B\u8981\u6545\u969C\u539F\u56E0\uFF1A\u96FB\u529B\u4F9B\u61C9\u4E0D\u8DB3\uFF0C\u5C0E\u81F4\u8A18\u61B6\u9AD4\u7121\u6CD5\u8B80\u53D6\u3002"
+            "speaker": "飛航電腦AI",
+            "text": "正確。主要故障原因：電力供應不足，導致記憶體無法讀取。"
           },
           {
             "lineId": "interaction-021-line-017",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u5EFA\u8B70\uFF1A\u91CD\u65B0\u5206\u914D\u5099\u7528\u96FB\u529B\u5F8C\u518D\u6B21\u57F7\u884C\u641C\u5C0B\u3002"
+            "speaker": "飛航電腦AI",
+            "text": "建議：重新分配備用電力後再次執行搜尋。"
           },
           {
             "lineId": "interaction-021-line-018",
             "speaker": "Sbaak",
-            "text": "\u2026\u2026\u641E\u4EC0\u9EBC\u3002\uFF08\u7126\u8E81\u611F\u6025\u907D\u4E0A\u5347\uFF09"
+            "text": "……搞什麼。（焦躁感急遽上升）"
           },
           {
             "lineId": "interaction-021-line-019",
             "speaker": "Sbaak",
-            "text": "\u597D\u5427\u2026\u2026\u81F3\u5C11\u6771\u897F\u9084\u5728\uFF0C\u53EA\u662F\u8981\u4F86\u8655\u7406\u4E00\u4E0B\u96FB\u529B\u7684\u554F\u984C\u7F77\u4E86\u3002"
+            "text": "好吧……至少東西還在，只是要來處理一下電力的問題罷了。"
           }
         ]
       },
@@ -3977,20 +3977,20 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "interaction-021-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "interaction-022",
-      "label": "\u5171\u632F\u767C\u96FB\u6A5F",
+      "label": "共振發電機",
       "shape": "polygon",
       "points": [
         {
@@ -4031,7 +4031,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -4075,13 +4075,13 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u6AA2\u67E5\u4E00\u4E0B\u2026\u2026"
+            "text": "我檢查一下……"
           }
         ]
       },
@@ -4090,34 +4090,34 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u5171\u632F\u96FB\u6676\u9AD4\u96F6\u4EF6\u640D\u6BC0\uFF0C\u8ACB\u66F4\u63DB\u96FB\u6676\u9AD4\u3002",
+            "speaker": "飛航電腦AI",
+            "text": "共振電晶體零件損毀，請更換電晶體。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u767C\u96FB\u6A5F\u5171\u632F\u767C\u96FB\u91CF\u4E0D\u8DB3\uFF0C\u8ACB\u66F4\u63DB\u5171\u632F\u5143\u4EF6\u3002",
+            "speaker": "飛航電腦AI",
+            "text": "發電機共振發電量不足，請更換共振元件。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u770B\u4F86\u8981\u66FF\u63DB\u6210\u80FD\u5920\u7522\u751F\u5171\u632F\u6548\u679C\u7684\u65B0\u96F6\u4EF6\u2026\u2026"
+            "text": "看來要替換成能夠產生共振效果的新零件……"
           }
         ]
       }
     },
     {
       "id": "scene3-interaction-023",
-      "label": "\u901A\u8A0A\u9663\u5217\u5929\u7DDA",
+      "label": "通訊陣列天線",
       "shape": "polygon",
       "points": [
         {
@@ -4154,7 +4154,7 @@
         }
       ],
       "type": "operation",
-      "verb": "\u64CD\u4F5C",
+      "verb": "操作",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -4218,7 +4218,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6211\u770B\u770B\u2026\u2026\u628A\u9019\u500B\u96F6\u4EF6\u5B89\u88DD\u4E0A\u53BB\u3002"
+            "text": "我看看……把這個零件安裝上去。"
           }
         ]
       },
@@ -4232,21 +4232,21 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5982\u679C\u6C92\u6709\u5168\u90E8\u7684\u96F6\u4EF6\u662F\u6C92\u6709\u8FA6\u6CD5\u7D44\u88DD\u7684\u3002",
+            "text": "如果沒有全部的零件是沒有辦法組裝的。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u7E3D\u5171\u9700\u8981\u2026\u2026\u901A\u8A0A\u9762\u677F\u3001\u91CF\u5B50\u50B3\u8F38\u5668\u3001\u6821\u6B63\u5143\u4EF6\u2026\u2026",
+            "text": "總共需要……通訊面板、量子傳輸器、校正元件……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u597D\u50CF\u5C11\u4E86\u5E7E\u500B\u96F6\u4EF6\u2026\u2026",
+            "text": "好像少了幾個零件……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -4262,7 +4262,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u500B\u8981\u5B89\u88DD\u7684\u6771\u897F\u5F88\u591A\u2026\u2026\u9700\u8981\u56DE\u5FA9\u4E00\u9EDE\u9AD4\u529B\u3002"
+            "text": "這個要安裝的東西很多……需要回復一點體力。"
           }
         ]
       },
@@ -4276,14 +4276,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u6A23\u5C31\u5B89\u88DD\u597D\u8DB3\u5920\u7684\u96F6\u4EF6\u4E86\uFF01"
+            "text": "這樣就安裝好足夠的零件了！"
           }
         ]
       }
     },
     {
       "id": "scene3-interaction-024",
-      "label": "\u901A\u8A0A\u9663\u5217\u5929\u7DDA",
+      "label": "通訊陣列天線",
       "shape": "polygon",
       "points": [
         {
@@ -4320,7 +4320,7 @@
         }
       ],
       "type": "operation",
-      "verb": "\u64CD\u4F5C",
+      "verb": "操作",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -4411,7 +4411,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u6E96\u5099\u597D\u53EF\u4EE5\u958B\u59CB\u7D44\u88DD\u4E86\u3002"
+            "text": "準備好可以開始組裝了。"
           }
         ]
       },
@@ -4425,14 +4425,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u554A\u2026\u2026\u8981\u7D44\u88DD\u5FC5\u9808\u6709\u710A\u69CD\u5DE5\u5177\u8DDF\u81F3\u5C11\u4E00\u584A\u91D1\u5C6C\u788E\u7247\u7576\u52A9\u710A\u5291\u624D\u80FD\u9032\u884C\uFF01",
+            "text": "啊……要組裝必須有焊槍工具跟至少一塊金屬碎片當助焊劑才能進行！",
             "randomGroupId": "random-group-1",
             "weight": 2
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u554A\u2026\u2026\u8981\u6E96\u5099\u597D\u710A\u69CD\u5DE5\u5177\u8DDF\u81F3\u5C11\u4E00\u584A\u91D1\u5C6C\u788E\u7247\u7576\u52A9\u710A\u5291\u624D\u80FD\u958B\u59CB\u7D44\u88DD\uFF01",
+            "text": "啊……要準備好焊槍工具跟至少一塊金屬碎片當助焊劑才能開始組裝！",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -4448,7 +4448,7 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u710A\u63A5\u9700\u8981\u5F88\u5145\u8DB3\u7684\u9AD4\u529B\u8207\u7CBE\u795E\uFF0C\u6211\u9084\u662F\u5148\u4F11\u606F\u4E00\u4E0B\u518D\u9032\u884C\u5427\u3002"
+            "text": "焊接需要很充足的體力與精神，我還是先休息一下再進行吧。"
           }
         ]
       },
@@ -4462,14 +4462,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u6A23\u5C31\u7D44\u88DD\u5B8C\u6210\u4E86\uFF01"
+            "text": "這樣就組裝完成了！"
           }
         ]
       }
     },
     {
       "id": "scene3-interaction-025",
-      "label": "\u4E3B\u63A7\u96FB\u8166",
+      "label": "主控電腦",
       "shape": "polygon",
       "points": [
         {
@@ -4502,7 +4502,7 @@
         }
       ],
       "type": "operation",
-      "verb": "\u64CD\u4F5C",
+      "verb": "操作",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -4554,33 +4554,33 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u597D\uFF0C\u90A3\u63A5\u4E0B\u4F86\u958B\u59CB\u555F\u52D5\u8ABF\u983B\u6307\u4EE4\u2026\u2026"
+            "text": "好，那接下來開始啟動調頻指令……"
           },
           {
             "lineId": "",
             "speaker": "",
-            "text": "\uFF08\u6211\u62B1\u6301\u8457\u7DCA\u5F35\u8207\u671F\u5F85\u7684\u60C5\u7DD2\uFF0C\u98DB\u5FEB\u7684\u8F38\u5165\u8ABF\u983B\u7A0B\u5F0F\u78BC\uFF09"
+            "text": "（我抱持著緊張與期待的情緒，飛快的輸入調頻程式碼）"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u98DB\u822A\u96FB\u8166\uFF0C\u555F\u52D5 WCA-7\u7248\u300CWalter Carrier Alignment\u300D\u8F09\u6CE2\u6821\u6E96\u7A0B\u5F0F\u3002"
+            "text": "飛航電腦，啟動 WCA-7版「Walter Carrier Alignment」載波校準程式。"
           },
           {
             "lineId": "",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u8F09\u5165\u4E2D\u2026\u2026\nWCA-7\u7248\u7A0B\u5F0F\u5DF2\u555F\u52D5\u3002\u6B63\u5728\u8B80\u53D6\u6C83\u723E\u7279\u901A\u8A0A\u9663\u5217\u91CF\u5B50\u6CE2\u5F62\u3002"
+            "speaker": "飛航電腦AI",
+            "text": "載入中……\nWCA-7版程式已啟動。正在讀取沃爾特通訊陣列量子波形。"
           },
           {
             "lineId": "",
-            "speaker": "\u98DB\u822A\u96FB\u8166AI",
-            "text": "\u6821\u6E96\u4ECB\u9762\u5DF2\u5C31\u7DD2\u3002\u8ACB\u5148\u5B8C\u6210\u983B\u6BB5\u9810\u8ABF\uFF0C\u518D\u9032\u884C\u8F09\u6CE2\u7CBE\u5BC6\u540C\u6B65\u3002"
+            "speaker": "飛航電腦AI",
+            "text": "校準介面已就緒。請先完成頻段預調，再進行載波精密同步。"
           }
         ]
       },
@@ -4589,13 +4589,13 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       },
@@ -4604,13 +4604,13 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8ABF\u983B\u7A0B\u5F0F\u592A\u8017\u8166\u529B\u4E86\u2026\u2026\u6211\u9700\u8981\u6709\u8DB3\u5920\u7684\u7CBE\u795E\u624D\u884C\u3002"
+            "text": "調頻程式太耗腦力了……我需要有足夠的精神才行。"
           }
         ]
       },
@@ -4619,25 +4619,25 @@
         "speakers": [
           "Sbaak",
           "Echo",
-          "\u98DB\u822A\u96FB\u8166AI"
+          "飛航電腦AI"
         ],
         "lines": [
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u9019\u6A23\u5C31\u8A2D\u5B9A\u5B8C\u6210\u4E86\uFF01"
+            "text": "這樣就設定完成了！"
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u518D\u4F86\u6BCF\u500B\u767C\u9001\u9031\u671F\u90FD\u540C\u6B65\u8ABF\u983B\u4E00\u6B21\uFF0C\u61C9\u8A72\u5F88\u6709\u6A5F\u6703\u80FD\u63A5\u6536\u5230\u8A0A\u606F\u3002"
+            "text": "再來每個發送週期都同步調頻一次，應該很有機會能接收到訊息。"
           }
         ]
       }
     },
     {
       "id": "scene3-interaction-026",
-      "label": "\u51B7\u51DD\u6C34\u6536\u96C6\u5668",
+      "label": "冷凝水收集器",
       "shape": "polygon",
       "points": [
         {
@@ -4674,7 +4674,7 @@
         }
       ],
       "type": "gather",
-      "verb": "\u63A1\u96C6",
+      "verb": "採集",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -4735,7 +4735,7 @@
           {
             "lineId": "scene3-interaction-026-line-001",
             "speaker": "Sbaak",
-            "text": "\u6BCF\u5929\u53EF\u6536\u96C6\u5230\u4E00\u74F6\u6C34\u7684\u91CF\u3002"
+            "text": "每天可收集到一瓶水的量。"
           }
         ]
       },
@@ -4749,14 +4749,14 @@
           {
             "lineId": "scene3-interaction-026-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u5B83\u9084\u6C92\u6709\u51DD\u7D50\u3002",
+            "text": "它還沒有凝結。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "scene3-interaction-026-failure-line-002",
             "speaker": "Sbaak",
-            "text": "\u8981\u660E\u5929\u518D\u4F86\u6536\u96C6\u4E86\u3002",
+            "text": "要明天再來收集了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -4765,7 +4765,7 @@
     },
     {
       "id": "scene3-interaction-027",
-      "label": "\u679C\u6A39",
+      "label": "果樹",
       "shape": "polygon",
       "points": [
         {
@@ -4802,7 +4802,7 @@
         }
       ],
       "type": "gather",
-      "verb": "\u63A1\u96C6",
+      "verb": "採集",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -4873,7 +4873,7 @@
           {
             "lineId": "scene3-interaction-027-line-001",
             "speaker": "Sbaak",
-            "text": "\u4F3C\u4E4E\u6BCF\u5929\u6703\u7D50\u4E00\u6B21\u679C\uFF0C\u771F\u662F\u5E6B\u4E86\u5927\u5FD9\u3002"
+            "text": "似乎每天會結一次果，真是幫了大忙。"
           }
         ]
       },
@@ -4887,21 +4887,21 @@
           {
             "lineId": "scene3-interaction-027-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u4ECA\u5929\u770B\u4F86\u5DF2\u7D93\u4E0D\u6703\u518D\u7D50\u679C\u4E86\u2026\u2026",
+            "text": "今天看來已經不會再結果了……",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "scene3-interaction-027-failure-line-002",
             "speaker": "Sbaak",
-            "text": "\u770B\u4F86\u5DF2\u7D93\u7D50\u904E\u679C\u4E86\u3002",
+            "text": "看來已經結過果了。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "scene3-interaction-027-failure-line-003",
             "speaker": "Sbaak",
-            "text": "\u4F3C\u4E4E\u4E00\u5929\u53EA\u6703\u7D50\u4E00\u6B21\u679C\u3002",
+            "text": "似乎一天只會結一次果。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -4910,7 +4910,7 @@
     },
     {
       "id": "scene3-interaction-028",
-      "label": "\u96F6\u4EF6\u8CA8\u7BB1",
+      "label": "零件貨箱",
       "shape": "polygon",
       "points": [
         {
@@ -4947,7 +4947,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -4996,7 +4996,7 @@
           {
             "lineId": "scene3-interaction-028-line-001",
             "speaker": "Sbaak",
-            "text": "\u6211\u627E\u4E00\u4E0B\u2026\u2026Rander-TX45\u8A0A\u865F\u63A2\u6E2C\u5100\uFF0C\u6709\u4E86\u3002"
+            "text": "我找一下……Rander-TX45訊號探測儀，有了。"
           }
         ]
       },
@@ -5010,14 +5010,14 @@
           {
             "lineId": "scene3-interaction-028-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "scene3-interaction-029",
-      "label": "\u4F0A\u85A9\u5361\u865F_\u5DE5\u4F5C\u8259",
+      "label": "伊薩卡號_工作艙",
       "shape": "polygon",
       "points": [
         {
@@ -5046,7 +5046,7 @@
         }
       ],
       "type": "enter",
-      "verb": "\u9032\u5165",
+      "verb": "進入",
       "survivalRequirements": {
         "mode": "all",
         "stamina": {
@@ -5123,12 +5123,12 @@
           {
             "lineId": "scene3-interaction-029-line-001",
             "speaker": "",
-            "text": "\uFF08\u9032\u5165\u5DE5\u4F5C\u7532\u677F\u2026\u2026\uFF09"
+            "text": "（進入工作甲板……）"
           },
           {
             "lineId": "scene3-interaction-029-line-002",
             "speaker": "Sbaak",
-            "text": "\u9084\u597D\u8FEB\u964D\u6642\u5DE5\u4F5C\u53F0\u6C92\u6709\u640D\u58DE\uFF0C\n\u5B8C\u6210\u958B\u6A5F\u7A0B\u5E8F\u4E86\u2026\u2026\u73FE\u5728\u53EF\u4EE5\u4F7F\u7528\u4E86\u3002"
+            "text": "還好迫降時工作台沒有損壞，\n完成開機程序了……現在可以使用了。"
           }
         ]
       },
@@ -5142,14 +5142,14 @@
           {
             "lineId": "scene3-interaction-029-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u5FC5\u9808\u6E96\u5099\u597D\u6240\u9700\u9053\u5177\u624D\u80FD\u958B\u59CB\u9032\u884C\u3002",
+            "text": "必須準備好所需道具才能開始進行。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "scene3-interaction-029-failure-line-002",
             "speaker": "Sbaak",
-            "text": "\u5148\u5099\u597D\u7A7A\u8A66\u7BA1\u624D\u80FD\u958B\u59CB\u88FD\u4F5C\u87A2\u5149\u68D2\u554A\u3002",
+            "text": "先備好空試管才能開始製作螢光棒啊。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -5165,14 +5165,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u547C\u2026\u2026\u6C92\u529B\u6C23\u64CD\u4F5C\u5DE5\u4F5C\u53F0\u5566\uFF0C\u8981\u4F11\u606F\u4E00\u4E0B\u3002",
+            "text": "呼……沒力氣操作工作台啦，要休息一下。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5148\u88DC\u5145\u4E00\u9EDE\u9AD4\u529B\u3001\u5403\u9EDE\u6771\u897F\u518D\u958B\u59CB\u5427\u2026\u2026",
+            "text": "先補充一點體力、吃點東西再開始吧……",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -5181,7 +5181,7 @@
     },
     {
       "id": "scene3-interaction-030",
-      "label": "\u96F6\u4EF6\u8CA8\u7BB1",
+      "label": "零件貨箱",
       "shape": "polygon",
       "points": [
         {
@@ -5218,7 +5218,7 @@
         }
       ],
       "type": "check",
-      "verb": "\u6AA2\u67E5",
+      "verb": "檢查",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -5275,7 +5275,7 @@
           {
             "lineId": "scene3-interaction-030-line-001",
             "speaker": "Sbaak",
-            "text": "\u597D\uFF0C\u5148\u62FF2\u500B\u7A7A\u8A66\u7BA1\u4F86\u88DD\u87A2\u5149\u6D41\u8CEA\u3002"
+            "text": "好，先拿2個空試管來裝螢光流質。"
           }
         ]
       },
@@ -5289,14 +5289,14 @@
           {
             "lineId": "scene3-interaction-030-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
     },
     {
       "id": "scene3-interaction-031",
-      "label": "\u4F0A\u85A9\u5361\u865F_\u5DE5\u4F5C\u8259",
+      "label": "伊薩卡號_工作艙",
       "shape": "polygon",
       "points": [
         {
@@ -5325,7 +5325,7 @@
         }
       ],
       "type": "enter",
-      "verb": "\u9032\u5165",
+      "verb": "進入",
       "survivalRequirements": {
         "mode": "all"
       },
@@ -5368,7 +5368,7 @@
           {
             "lineId": "scene3-interaction-031-line-001",
             "speaker": "Sbaak",
-            "text": "\u8981\u9032\u884C\u4EC0\u9EBC\u5462\uFF1F"
+            "text": "要進行什麼呢？"
           }
         ]
       },
@@ -5382,7 +5382,7 @@
           {
             "lineId": "scene3-interaction-031-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       }
@@ -5391,7 +5391,7 @@
   "movementGuides": [
     {
       "id": "guide-001",
-      "label": "\u5F37\u5236\u5F15\u5C0E\u7DDA 1",
+      "label": "強制引導線 1",
       "points": [
         {
           "x": 865,
@@ -5407,7 +5407,7 @@
     },
     {
       "id": "guide-002",
-      "label": "\u5F37\u5236\u5F15\u5C0E\u7DDA 2",
+      "label": "強制引導線 2",
       "points": [
         {
           "x": 810,
@@ -5425,7 +5425,7 @@
   "storyTriggers": [
     {
       "id": "story-trigger-001",
-      "label": "\u5DE6\u4E0B\u9053\u8DEF\u30FB\u5C1A\u672A\u6E96\u5099\u597D",
+      "label": "左下道路・尚未準備好",
       "points": [
         {
           "x": 150,
@@ -5475,7 +5475,7 @@
     },
     {
       "id": "story-trigger-002",
-      "label": "\u5287\u60C5\u89F8\u767C\u5340 2",
+      "label": "劇情觸發區 2",
       "points": [
         {
           "x": 495,
@@ -5536,7 +5536,7 @@
     },
     {
       "id": "story-trigger-003",
-      "label": "\u5287\u60C5\u89F8\u767C\u5340 3",
+      "label": "劇情觸發區 3",
       "points": [
         {
           "x": 735,
@@ -5676,13 +5676,13 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+            "text": "目前無法使用。"
           }
         ]
       },
       "skipSuccessDialogue": false,
       "id": "exit-scene3-to-scene2",
-      "label": "\u524D\u5F80 Scene_2",
+      "label": "前往 Scene_2",
       "type": "exit",
       "area": [
         {
@@ -5760,14 +5760,14 @@
           {
             "lineId": "scene-exit-001-failure-line-001",
             "speaker": "Sbaak",
-            "text": "\u554A\uFF01\u6C92\u6709\u5E36\u7E69\u5B50\u600E\u9EBC\u4E0B\u53BB\u5566\uFF01",
+            "text": "啊！沒有帶繩子怎麼下去啦！",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "scene-exit-001-failure-line-002",
             "speaker": "Sbaak",
-            "text": "\u6C92\u6709\u5E36\u7E69\u5B50\u6211\u7121\u6CD5\u4E0B\u53BB\u3002",
+            "text": "沒有帶繩子我無法下去。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -5783,14 +5783,14 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u8981\u8DE8\u904E\u9019\u500B\u5C0F\u65B7\u5D16\u8981\u6709\u8DB3\u5920\u7684\u9AD4\u529B\u3002",
+            "text": "要跨過這個小斷崖要有足夠的體力。",
             "randomGroupId": "random-group-1",
             "weight": 1
           },
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5FC5\u9808\u8981\u88DC\u5145\u597D\u9AD4\u529B\u624D\u6709\u8FA6\u6CD5\u4E0B\u53BB\u3002",
+            "text": "必須要補充好體力才有辦法下去。",
             "randomGroupId": "random-group-1",
             "weight": 1
           }
@@ -5798,7 +5798,7 @@
       },
       "skipSuccessDialogue": true,
       "id": "scene-exit-001",
-      "label": "\u524D\u5F80 Scene_6",
+      "label": "前往 Scene_6",
       "type": "exit",
       "area": [
         {
@@ -5873,6 +5873,40 @@
           "chapter": 1
         }
       ]
+    }
+  ],
+  "npcs": [
+    {
+      "id": "npc-echo-walktest-172810",
+      "label": "迴聲（走位測試）",
+      "characterId": "echo",
+      "facing": "W",
+      "scale": 1,
+      "facePlayer": false,
+      "breathing": true,
+      "x": 640,
+      "y": 560,
+      "walkPath": {
+        "pace": 1,
+        "points": [
+          {
+            "x": 900,
+            "y": 560,
+            "waitSeconds": 1,
+            "facing": "S"
+          },
+          {
+            "x": 760,
+            "y": 760
+          },
+          {
+            "x": 560,
+            "y": 700,
+            "waitSeconds": 0,
+            "facing": "E"
+          }
+        ]
+      }
     }
   ]
 }

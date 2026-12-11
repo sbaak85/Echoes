@@ -5,14 +5,52 @@ import {
   NPC_DIRECTIONS, normalizeNpcCatalog, getSceneNpcRenderData,
   isSceneNpcVisible, sortSceneActors, collectSceneNpcs, isSceneNpcPresent,
   facingToward, stepFacing, getBreathingScale, isPointOnNpcBody, getNpcBodyHeight,
-  DEFAULT_NPC_BLOCKER_RADIUS, getNpcBlockerRadius,
+  DEFAULT_NPC_BLOCKER_RADIUS, getNpcBlockerRadius, compileSceneNpcWalk, sampleSceneNpcWalk,
+  getSceneNpcWalkEnd, walkFacingForMotion, facingStepDistance, remapSceneNpcWalkElapsed,
+  getSceneNpcAppearanceAction, getSceneNpcActionRenderData, sampleNpcAction,
 } from "../app/scene-npcs.ts";
 import { resolvePublicAssetUrl } from "../app/public-asset-url.ts";
 import { evaluateInteractionStageRequirement } from "../app/interaction-flow.ts";
+import { getEchoShadowPose, getWalkGait } from "../app/echo-contact-shadow.ts";
+import { NPC_WALK_PROJECT_CONFIG, getNpcWalkTuning, normalizeNpcWalkTuning } from "../app/npc-walk-config.ts";
+import { replaceNpcWalkConfigEntry } from "../scripts/npc-walk-config-vite-plugin.ts";
 
 const sprite = { file: "characters/idle/蕾娜/04_SE_FrontRight.png", width: 570, height: 720, anchorX: 264, anchorY: 596, bodyHeight: 514 };
 const catalog = normalizeNpcCatalog({ version: 1, defaultHeight: 152, characters: [{ id: "rena", name: "蕾娜", sprites: { SE: sprite } }] });
 const npc = { characterId: "rena", x: 420, y: 900, facing: "SE", scale: 1 };
+
+test("Echo's appearance actions load all frames, play once, and land on their idle alignment", () => {
+  const url = new URL("../public/characters/npc-catalog.json", import.meta.url);
+  const raw = JSON.parse(readFileSync(url, "utf8"));
+  const catalog = normalizeNpcCatalog(raw);
+  const echo = { ...npc, characterId: "echo" };
+  for (const [id, name, facing] of [["rummage", "探頭翻找", "NW"], ["look-turn", "回望", "SE"]]) {
+    const entry = collectSceneNpcs({ npcs: [{ ...echo, id: "echo-test", appearanceAction: id }] }).npcs.get("echo-test");
+    const action = getSceneNpcAppearanceAction(entry, catalog);
+    assert.equal(action.name, name);
+    assert.equal(action.fps, 26);
+    assert.equal(action.frames.length, 52);
+    assert.equal(action.startFacing, "NW");
+    assert.equal(action.endFacing, facing);
+    for (const [index, frame] of action.frames.entries()) {
+      assert.match(frame, new RegExp(`/${id}/[\\w-]+_${String(index + 1).padStart(2, "0")}\\.png$`));
+      const png = readFileSync(new URL(`../${frame}`, url));
+      assert.equal(png.readUInt32BE(16), 570);
+      assert.equal(png.readUInt32BE(20), 720);
+      assert.equal(png[25], 6);
+      assert.deepEqual(sampleNpcAction(action, (index + 0.25) / 26), { file: frame, progress: index / 51 });
+    }
+    assert.equal(sampleNpcAction(action, 2), null);
+    assert.deepEqual(getSceneNpcActionRenderData(echo, action, 0, catalog, 152),
+      getSceneNpcRenderData({ ...echo, facing: "NW" }, catalog, 152));
+    assert.deepEqual(getSceneNpcActionRenderData(echo, action, 1, catalog, 152),
+      getSceneNpcRenderData({ ...echo, facing }, catalog, 152));
+    assert.equal(getSceneNpcAppearanceAction({ ...entry, characterId: "rena" }, catalog), undefined);
+  }
+  raw.characters.find(character => character.id === "echo").actions[0].frames[0] = "characters/actions/../echo/bad.png";
+  assert.deepEqual(normalizeNpcCatalog(raw).characters.echo.actions.map(action => action.id), ["look-turn"]);
+});
+
 const gate = { kind: "questStage", questId: "Q", stageId: "start", stageMode: "UnlockUntilCondition", disableQuestId: "Q", disableStageId: "close", removeQuestId: "Q", removeStageId: "remove" };
 function query(stage, objectives = new Set()) {
   const stages = ["before", "start", "close", "remove"];
@@ -95,7 +133,7 @@ test("shared NPC catalog includes complete real eight-direction 570x720 asset se
   const raw = JSON.parse(readFileSync(new URL("../public/characters/npc-catalog.json", import.meta.url), "utf8"));
   const normalized = normalizeNpcCatalog(raw);
   assert.equal(normalized.defaultHeight, 152);
-  assert.deepEqual(Object.keys(normalized.characters).sort(), ["captain", "ian", "owen", "rena"]);
+  assert.deepEqual(Object.keys(normalized.characters).sort(), ["captain", "echo", "ian", "owen", "rena"]);
   for (const direction of NPC_DIRECTIONS) {
     // 主角站立圖的可見身高約為裁切框的 98%：NPC 100% 與主角同高
     assert.ok(normalized.bodyRatio[direction] > 0.95 && normalized.bodyRatio[direction] < 1, direction);
@@ -108,9 +146,223 @@ test("shared NPC catalog includes complete real eight-direction 570x720 asset se
     assert.equal(bytes.readUInt32BE(16), 570);
     assert.equal(bytes.readUInt32BE(20), 720);
     assert.equal(asset.width, 570); assert.equal(asset.height, 720);
-    assert.ok(asset.bootAnchors, `${character.name} ${direction} boot anchors`);
+    if (character.walk) assert.equal(asset.bootAnchors, null);
+    else assert.ok(asset.bootAnchors, `${character.name} ${direction} boot anchors`);
     assert.equal(asset.bodyBounds.height, asset.bodyHeight);
     assert.ok(resolvePublicAssetUrl("/Echoes/", asset.file).startsWith("/Echoes/characters/idle/"));
+  }
+});
+
+test("Echo plays frames 1–26 and returns to the matching idle art in every direction", () => {
+  const raw = JSON.parse(readFileSync(new URL("../public/characters/npc-catalog.json", import.meta.url), "utf8"));
+  const catalog = normalizeNpcCatalog(raw);
+  const echo = catalog.characters.echo;
+  assert.equal(echo.walk.fps, 26);
+  const offsets = [[0,-150], [100,-100], [150,0], [100,100], [0,150], [-100,100], [-150,0], [-100,-100]];
+  const points = [];
+  let x = 200, y = 200;
+  for (const [dx, dy] of offsets) points.push({ x: x += dx, y: y += dy, waitSeconds: 0.25 });
+  const { npcs } = collectSceneNpcs({ npcs: [{ id: "test-echo", characterId: "echo", facing: "S", x: 200, y: 200,
+    scale: 1, walkPath: { speed: 100, points } }] });
+  const actor = npcs.get("test-echo");
+  const segments = compileSceneNpcWalk(actor);
+  assert.deepEqual(segments.map(segment => segment.to.facing), NPC_DIRECTIONS);
+  for (const segment of segments) {
+    const { facing } = segment.to;
+    for (const [index, file] of echo.walk.frames[facing].entries()) {
+      const pose = sampleSceneNpcWalk(segments, segment.start + (index + 0.5) / 26, echo.walk);
+      assert.equal(pose.frame, file);
+      assert.ok(Math.abs(pose.frameBlend - 0.5) < 1e-8);
+      assert.match(file, new RegExp(`/Echo_${facing}_${String(index + 1).padStart(2, "0")}\\.png$`));
+      const png = readFileSync(new URL(`../public/${file}`, import.meta.url));
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20), png[25]], [570, 720, 6]);
+    }
+    const stop = sampleSceneNpcWalk(segments, segment.end + 0.1, echo.walk);
+    assert.deepEqual(stop, { ...segment.to, frame: null });
+    assert.equal(getSceneNpcRenderData({ ...actor, ...stop }, catalog).sprite.file, echo.sprites[facing].file);
+  }
+  assert.deepEqual(sampleSceneNpcWalk(segments, 1000, echo.walk), { ...segments.at(-1).to, frame: null });
+  assert.equal(normalizeNpcCatalog({ ...raw, characters: raw.characters.map(character => character.id === "echo"
+    ? { ...character, walk: { ...character.walk, frames: { ...character.walk.frames, E: [] } } }
+    : character) }).characters.echo.walk, undefined);
+});
+
+test("NPC 移動路線：步伐倍率、出發條件、停下面向與舊格式 speed 都正確讀入", () => {
+  const start = { kind: "questStage", questId: "Q", stageId: "Q_STAGE_02", stageMode: "UnlockFromStage" };
+  const { npcs } = collectSceneNpcs({ npcs: [
+    { id: "a", characterId: "echo", facing: "S", x: 0, y: 0, scale: 1,
+      walkPath: { pace: 9, start, points: [{ x: 50, y: 0, waitSeconds: -3, facing: "NW" }, { x: "bad" }, { x: 80, y: 0, facing: "UP" }] } },
+    { id: "b", characterId: "echo", facing: "S", x: 0, y: 0, scale: 1, walkPath: { speed: 100, points: [{ x: 10, y: 0 }] } },
+    { id: "c", characterId: "echo", facing: "S", x: 0, y: 0, scale: 1, walkPath: { points: [] } },
+    { id: "d", characterId: "echo", facing: "S", x: 0, y: 0, scale: 1, walkPath: { stride: 1.5, points: [{ x: 10, y: 0 }] } },
+    { id: "e", characterId: "echo", facing: "S", x: 0, y: 0, scale: 1, walkPath: { stride: 99, points: [{ x: 10, y: 0 }] } },
+  ] });
+  assert.deepEqual(npcs.get("a").walkPath, { pace: 4, stride: 1, start, points: [
+    { x: 50, y: 0, waitSeconds: 0, facing: "NW" }, { x: 80, y: 0, waitSeconds: 0 }] });
+  assert.deepEqual(npcs.get("b").walkPath, { pace: 1, stride: 1, start: null, speed: 100, points: [{ x: 10, y: 0, waitSeconds: 0 }] });
+  assert.equal(npcs.get("c").walkPath, undefined);
+  assert.equal(npcs.get("d").walkPath.stride, 1.5);
+  assert.equal(npcs.get("e").walkPath.stride, 3, "步距倍率上限 3");
+});
+
+test("NPC 移動路線：節點之間照尋路結果走，速度依步幅換算（腳不滑步），轉角不重播第 1 格", () => {
+  const raw = JSON.parse(readFileSync(new URL("../public/characters/npc-catalog.json", import.meta.url), "utf8"));
+  const echo = normalizeNpcCatalog(raw).characters.echo;
+  // 迴聲各方向的步伐：著地腳往後退，角色往前；斜向走路圖在畫面上約 31°（不是 45°）
+  const gaits = Object.fromEntries(NPC_DIRECTIONS.map(direction => [direction, getWalkGait(echo.walk.frames[direction])]));
+  assert.ok(Math.abs(gaits.E.angle) < 0.01 && Math.abs(gaits.E.stride - 3.24) < 0.05);
+  assert.ok(Math.abs(gaits.S.angle - Math.PI / 2) < 0.01 && Math.abs(gaits.N.angle + Math.PI / 2) < 0.01);
+  assert.ok(Math.abs(gaits.SE.angle * 180 / Math.PI - 31) < 2);
+  assert.equal(getWalkGait(["characters/idle/蕾娜/04_SE_FrontRight.png"]), undefined);
+  assert.equal(walkFacingForMotion(100, 60, "S", d => gaits[d]), "SE");
+  assert.equal(walkFacingForMotion(100, 100, "S", d => gaits[d]), "SE");
+  assert.equal(walkFacingForMotion(40, 100, "S", d => gaits[d]), "S");
+
+  const routeCalls = [];
+  const route = (from, to) => {
+    routeCalls.push([from.x, from.y, to.x, to.y]);
+    // 繞過 (100, 0) 附近的障礙：先往下再往右
+    return to.x === 200 ? [{ x: 0, y: 100 }, { x: 200, y: 100 }, { x: 200, y: 0 }] : null;
+  };
+  const scale = 0.25;
+  const actor = { id: "e", label: "e", characterId: "echo", x: 0, y: 0, facing: "W", scale: 1, presence: null,
+    facePlayer: true, breathing: true,
+    walkPath: { pace: 2, start: null, points: [{ x: 200, y: 0, waitSeconds: 1, facing: "N" }, { x: 260, y: 0, waitSeconds: 0 }] } };
+  const segments = compileSceneNpcWalk(actor, { fps: 26, route, gait: d => gaits[d], pixelScale: () => scale });
+  assert.deepEqual(routeCalls, [[0, 0, 200, 0], [200, 0, 260, 0]]);
+  assert.deepEqual(segments.map(s => [s.to.x, s.to.y, s.to.facing]), [[0, 100, "S"], [200, 100, "E"], [200, 0, "N"], [260, 0, "E"]]);
+  for (const segment of segments) {
+    const natural = gaits[segment.to.facing].stride * scale * 26;
+    const speed = Math.hypot(segment.to.x - segment.from.x, segment.to.y - segment.from.y) / (segment.end - segment.start);
+    assert.ok(Math.abs(speed - natural * 2) < 1e-6, "速度＝步幅 × 縮放 × fps × 步伐倍率");
+    assert.equal(segment.rate, 2);
+  }
+  // 同一段連續走路：轉角接著上一段的影格；停留（含指定面向）之後從第 1 格重新起步
+  assert.equal(segments[0].phase, 0);
+  assert.ok(Math.abs(segments[1].phase - (segments[0].end - segments[0].start) * 52) < 1e-6);
+  assert.equal(segments[3].phase, 0);
+  assert.equal(segments[2].dwellEnd - segments[2].end, 1);
+  assert.equal(segments[2].stopFacing, "N");
+  const resting = sampleSceneNpcWalk(segments, segments[2].end + 0.5, echo.walk);
+  assert.deepEqual(resting, { x: 200, y: 0, facing: "N", frame: null });
+  const turning = sampleSceneNpcWalk(segments, segments[1].start + 0.01, echo.walk);
+  assert.equal(turning.frame, echo.walk.frames.E[Math.floor(segments[1].phase + 0.01 * 52) % 26]);
+  assert.deepEqual(getSceneNpcWalkEnd(segments), { x: 260, y: 0, facing: "E", frame: null });
+
+  // 找不到路（route 回傳 null）時直接走直線；舊格式 speed 固定速度，動畫倍率自動配合
+  const legacy = compileSceneNpcWalk({ ...actor, walkPath: { pace: 1, start: null, speed: 100, points: [{ x: 300, y: 0, waitSeconds: 0 }] } },
+    { fps: 26, route: () => null, gait: d => gaits[d], pixelScale: () => scale });
+  assert.equal(legacy.length, 1);
+  assert.ok(Math.abs(legacy[0].end - 3) < 1e-9);
+  assert.ok(Math.abs(legacy[0].rate - 100 / (gaits.E.stride * scale * 26)) < 1e-9);
+  // 角色走路動態（選項 → 進階）：動作與位移各自加倍；改值後重新編譯，同一段同一比例接著走
+  const tuned = compileSceneNpcWalk(actor, { fps: 26, route, gait: d => gaits[d], pixelScale: () => scale, tuning: { animationRate: 1.5, moveRate: 3 } });
+  for (const segment of tuned) {
+    const natural = gaits[segment.to.facing].stride * scale * 26;
+    const speed = Math.hypot(segment.to.x - segment.from.x, segment.to.y - segment.from.y) / (segment.end - segment.start);
+    assert.ok(Math.abs(speed - natural * 3 * 2) < 1e-6, "位移＝自然速度 × 位移倍數 × 步伐倍率");
+    assert.equal(segment.rate, 1.5 * 2, "動作＝動作倍數 × 步伐倍率");
+  }
+  const halfway = segments[1].start + (segments[1].end - segments[1].start) / 2;
+  const remapped = remapSceneNpcWalkElapsed(segments, tuned, halfway);
+  assert.ok(Math.abs(remapped - (tuned[1].start + (tuned[1].end - tuned[1].start) / 2)) < 1e-9);
+  assert.equal(remapSceneNpcWalkElapsed(segments, tuned, segments[2].end + 0.4), tuned[2].end + 0.4, "停留中保留已停的秒數");
+  assert.equal(remapSceneNpcWalkElapsed(segments, tuned.slice(1), halfway), null);
+  // 步距倍率：前進距離 ×1.5，動畫仍照步伐倍率（不跟著加快）
+  const wide = compileSceneNpcWalk({ ...actor, walkPath: { pace: 2, stride: 1.5, start: null, points: [{ x: 300, y: 0, waitSeconds: 0 }] } },
+    { fps: 26, route: () => null, gait: d => gaits[d], pixelScale: () => scale });
+  assert.ok(Math.abs(300 / (wide[0].end - wide[0].start) - gaits.E.stride * scale * 26 * 2 * 1.5) < 1e-6);
+  assert.ok(Math.abs(wide[0].rate - 2) < 1e-9);
+  assert.equal(facingStepDistance("N", "S"), 4);
+  assert.equal(facingStepDistance("NW", "NE"), 2);
+  assert.equal(facingStepDistance("NW", "N"), 1);
+});
+
+test("迴聲走路動態：專案預設、數值驗證、寫入只改該角色一行，選項有拉桿／重播／寫入專案", () => {
+  assert.deepEqual(getNpcWalkTuning("echo"), NPC_WALK_PROJECT_CONFIG.echo);
+  assert.deepEqual(getNpcWalkTuning("nobody"), { animationRate: 1, moveRate: 1 });
+  assert.deepEqual(normalizeNpcWalkTuning({ animationRate: 1.234, moveRate: "2.5" }), { animationRate: 1.25, moveRate: 2.5 });
+  assert.equal(normalizeNpcWalkTuning({ animationRate: 9, moveRate: 1 }), null);
+  assert.equal(normalizeNpcWalkTuning({ animationRate: 1, moveRate: NaN }), null);
+  const source = readFileSync(new URL("../app/npc-walk-config.ts", import.meta.url), "utf8");
+  const replaced = replaceNpcWalkConfigEntry(source, "echo", { animationRate: 1.75, moveRate: 2.4 });
+  assert.match(replaced, /^  echo: \{ animationRate: 1\.75, moveRate: 2\.4 \},$/m);
+  assert.equal(replaced.split("\n").length, source.split("\n").length, "只換掉一行");
+  const added = replaceNpcWalkConfigEntry(source, "owen", { animationRate: 1, moveRate: 1.2 });
+  assert.match(added, /echo: \{[^}]*\},\r?\n  owen: \{ animationRate: 1, moveRate: 1\.2 \},\r?\n\} as const;/);
+  const lab = readFileSync(new URL("../app/movement-lab.tsx", import.meta.url), "utf8");
+  for (const id of ["echo-walk-animation", "echo-walk-move", "echo-walk-replay", "apply-echo-walk"]) {
+    assert.ok(lab.includes(`case "${id}":`), `${id} 有手把操作`);
+    assert.ok(lab.includes(`optionsMenuSelection === "${id}"`) || lab.includes(`id: "${id}"`), `${id} 有選取框`);
+  }
+  assert.match(lab, /advanced: \[[\s\S]*?"echo-walk-animation",\s*"echo-walk-move",\s*"echo-walk-replay",\s*"apply-echo-walk",\s*\],/);
+  const vite = readFileSync(new URL("../vite.config.ts", import.meta.url), "utf8");
+  assert.match(vite, /npcWalkConfigWriterPlugin\(\)/);
+});
+
+test("遊戲端：NPC 路線尋路不算 NPC 阻擋圈、已出發存旗標、主角擋路時等待、轉身超過 45° 先原地轉", () => {
+  const source = readFileSync(new URL("../app/movement-lab.tsx", import.meta.url), "utf8");
+  assert.match(source, /function findNpcRoute\(start: Point, target: Point, radius: number\) \{[\s\S]*?filter\(\(\[source\]\) => source !== "npc"\)[\s\S]*?return findPath\(start, target, radius\);[\s\S]*?finally \{\s*SCENE_COLLIDERS = previous;/);
+  assert.match(source, /const getNpcWalkFlag = \(npc: SceneNpcDefinition\) => `npc-walk:\$\{SCENE_DATA\.sceneId\}:\$\{npc\.id\}`;/);
+  assert.match(source, /if \(!departed && \(paused \|\| !isNpcWalkStartReady\(npc\)\)\) continue;/);
+  assert.match(source, /if \(departed\) continue;[\s\S]{0,240}?getNpcSequenceLoadState\(walk\.frames\[facing\]\);\s*setStoryFlag\(flag, true\);/);
+  assert.match(source, /if \(facingStepDistance\(shown, pose\.facing\) > 1\)/);
+  assert.match(source, /gap < getNpcWalkRadius\(\) \+ playerRadius \+ 2 && gap < Math\.hypot\(player\.x - current\.x, player\.y - current\.y\)/);
+});
+
+test("Echo shadows stay under the planted feet while weight transfers smoothly across each walk cycle", () => {
+  const catalog = JSON.parse(readFileSync(new URL("../public/characters/npc-catalog.json", import.meta.url), "utf8"));
+  const samples = JSON.parse(readFileSync(new URL("../app/echo-contact-shadow-assets.json", import.meta.url), "utf8"));
+  const echo = catalog.characters.find(character => character.id === "echo");
+  const expected = NPC_DIRECTIONS.flatMap(direction => [echo.sprites[direction].file, ...echo.walk.frames[direction]]);
+  assert.deepEqual(Object.keys(samples).sort(), expected.sort());
+  assert.equal(getEchoShadowPose(catalog.characters[0].sprites.N.file), undefined);
+  for (const file of expected) {
+    const points = samples[file];
+    const pose = getEchoShadowPose(file);
+    assert.equal(points.length, 4);
+    assert.equal(pose.contacts.length, 4);
+    const planted = points.filter(point => point[3] >= 0);
+    const weight = planted.reduce((sum, point) => sum + point[3], 0);
+    assert.ok(planted.length >= 3 && weight > 0);
+    const center = axis => planted.reduce((sum, point) => sum + point[axis] * point[3], 0) / weight;
+    const centerDelta = Math.hypot(pose.ambient.x - center(0), pose.ambient.y - center(1));
+    const idle = file.includes("/idle/");
+    assert.ok(centerDelta <= (idle ? 0.0001 : 26), `${file}: shadow strays from its supports`);
+    for (const [index, [x, y, lift, support]] of points.entries()) {
+      const shadow = pose.contacts[index];
+      assert.ok(x > 0 && x < 570 && y > 0 && y < 720);
+      assert.equal(shadow.x, x);
+      assert.equal(shadow.y, y + 1);
+      if (idle) assert.ok(!shadow.airborne && shadow.opacity === 0.68);
+      if (support >= 0.95) assert.ok(shadow.opacity >= 0.57);
+      if (lift >= 38) assert.ok(shadow.opacity <= 0.18);
+    }
+  }
+
+  for (const sequence of Object.values(echo.walk.frames)) {
+    for (const [index, file] of sequence.entries()) {
+      const pose = getEchoShadowPose(file);
+      const middle = getEchoShadowPose(file, 0.5);
+      const nextFile = sequence[(index + 1) % sequence.length];
+      const next = getEchoShadowPose(nextFile);
+      assert.ok(Math.hypot(pose.ambient.x - next.ambient.x, pose.ambient.y - next.ambient.y) < 25);
+      assert.ok(Math.abs(pose.ambient.radiusX - next.ambient.radiusX) < 30);
+      assert.ok(Math.abs(pose.ambient.radiusY - next.ambient.radiusY) < 30);
+      assert.equal(middle.ambient.x, pose.ambient.x);
+      assert.deepEqual(getEchoShadowPose(file, 1).ambient, getEchoShadowPose(nextFile, 0).ambient);
+      for (const [foot, contact] of pose.contacts.entries()) {
+        assert.ok(Math.abs(contact.opacity - next.contacts[foot].opacity) < 0.18);
+        for (const time of [0, 0.25, 0.5, 0.75, 1]) {
+          const sample = getEchoShadowPose(file, time).contacts[foot];
+          if (!contact.airborne) {
+            assert.equal(sample.x, contact.x);
+            assert.equal(sample.y, contact.y);
+          }
+          if (samples[file][foot][2] >= 38) assert.ok(sample.opacity < 0.22);
+        }
+      }
+    }
   }
 });
 
@@ -225,8 +477,8 @@ test("NPC blocker circle: shared radius per scene, follows the placed NPC and di
   const editor = readFileSync(new URL("../MapEditor/SceneModels.cs", import.meta.url), "utf8");
   assert.match(editor, /public const float DefaultNpcBlockerRadius = 21\.28f;/, "MapEditor default matches the game");
   const source = readFileSync(new URL("../app/movement-lab.tsx", import.meta.url), "utf8");
-  assert.match(source, /\.filter\(\(npc\) => isSceneNpcOnStage\(npc\)\)\s*\.map\(\(npc\) => placeSceneNpc\(SCENE_DATA, npc\)\)/);
-  assert.match(source, /setDynamicSceneColliders\("npc", /);
+  assert.match(source, /\.filter\(\(npc\) => isSceneNpcOnStage\(npc\)\)\s*\.map\(\(npc\) => getSceneNpcPlacement\(SCENE_DATA, npc\)\)/);
+  assert.match(source, /setDynamicSceneColliders\("npc", /);
   assert.match(source, /\(\{ id: npc\.id, x: npc\.x, y: npc\.y - radius, radius \}\)/, "foot point is the bottom edge of the circle");
   assert.match(source, /setDynamicSceneColliders\("ship", /);
   assert.match(source, /updateNpcBlockers\(\);\s*drawShipFire\(time\);\s*drawNpcCollisionDebug\(\);/);
