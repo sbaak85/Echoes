@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "sceneId": "map_test09",
+  "displayName": "map_test09",
+  "image": {
+    "file": "map_test09.png",
+    "width": 1536,
+    "height": 1536
+  },
+  "foregroundLayers": [],
+  "world": {
+    "width": 1536,
+    "height": 1536
+  },
+  "grid": {
+    "size": 18,
+    "visible": true,
+    "snap": true
+  },
+  "playerSpawn": {
+    "x": 768,
+    "y": 768,
+    "facing": "S"
+  },
+  "teleportPoints": [],
+  "entryPoints": [],
+  "navMesh": [],
+  "collisions": [],
+  "interactables": [],
+  "movementGuides": [],
+  "storyTriggers": [],
+  "itemPoints": [],
+  "worldLayout": {
+    "x": 1254,
+    "y": 2508,
+    "layer": 0
+  },
+  "connections": []
+}
