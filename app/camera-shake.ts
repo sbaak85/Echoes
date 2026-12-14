@@ -175,7 +175,7 @@ export class ScriptedCameraShake {
   private requested = false;
   private startMs: number | null = null;
   private phase = 0;
-  private readonly settings: Omit<CameraShakeSettings, "intervalMinSeconds" | "intervalMaxSeconds">;
+  private settings: Omit<CameraShakeSettings, "intervalMinSeconds" | "intervalMaxSeconds">;
   private readonly fadePortion: number;
   private readonly random: () => number;
   /** 震動開始時呼叫（播放震動音效用） */
@@ -192,6 +192,11 @@ export class ScriptedCameraShake {
   }
 
   request() { this.requested = true; }
+  /** 用指定的強度／秒數／次數震一次（劇情演出的「鏡頭震動」步驟） */
+  requestWith(settings: Omit<CameraShakeSettings, "intervalMinSeconds" | "intervalMaxSeconds">) {
+    this.settings = settings;
+    this.requested = true;
+  }
   cancel() { this.requested = false; this.startMs = null; }
 
   offset(timeMs: number): { x: number; y: number; active: boolean } {

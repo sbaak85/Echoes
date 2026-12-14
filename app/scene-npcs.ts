@@ -10,22 +10,65 @@ export const NPC_DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as co
 export type NpcDirection = typeof NPC_DIRECTIONS[number];
 export type NpcWalkAsset = { fps: number; frames: Record<NpcDirection, string[]> };
 export type NpcActionAsset = { id: string; name: string; fps: number; startFacing: NpcDirection; endFacing: NpcDirection; frames: string[] };
-/** 路線節點：走到這裡停 waitSeconds 秒；有 facing 時停下後轉向該方向 */
-export type NpcWaypoint = { x: number; y: number; waitSeconds: number; facing?: NpcDirection };
+/**
+ * 路線節點：走到這裡停 waitSeconds 秒；有 facing 時停下後轉向該方向。
+ * speedMultiplier：從這個節點開始的加速倍率（走路動畫與移動一起加快，腳不滑步），一直沿用到下一個有設定的節點；
+ * 1＝恢復一般速度，沒有＝沿用前面的倍率。可在每個節點設不同值做出漸進加速。
+ * fadeOutStart／fadeOutEnd：淡出退場。離開「FadeOut 開始」節點（停留結束）時開始變透明，
+ * 抵達「FadeOut 完畢」節點時完全消失並退場（之後的節點不走，完畢節點的停留秒數不計）。
+ * fadeInStart／fadeInEnd：淡入登場。有淡入的路線，NPC 出發前看不到；離開「FadeIn 開始」節點時開始出現
+ * （沒設開始＝出發就開始），抵達「FadeIn 完畢」節點時完全顯示。
+ */
+/** 移動時播的動作組：walk＝走路圖、run＝奔跑圖（角色要有 run-n～run-nw 八個方向的奔跑動作） */
+export type NpcWalkMotion = "walk" | "run";
+export const NPC_WALK_MOTIONS = ["walk", "run"] as const;
+export type NpcWaypoint = {
+  x: number; y: number; waitSeconds: number; facing?: NpcDirection; speedMultiplier?: number;
+  /** 從這個節點開始改播的動作組，沿用到下一個有設定的節點（沒設定＝沿用前段，起點是走路） */
+  motion?: NpcWalkMotion;
+  fadeInStart?: true; fadeInEnd?: true; fadeOutStart?: true; fadeOutEnd?: true;
+};
 /**
  * NPC 移動路線（劇情走位）。節點之間由遊戲用 NavMesh／碰撞自動尋路。
  * - pace：步伐倍率，1＝依走路圖的步幅自然前進（腳不滑步），2＝走路動畫與移動速度都加快 2 倍
  * - stride：步距倍率，每一步實際前進的距離倍數（動畫速度不變）；1＝與走路圖步幅一致，大於 1 腳會略微滑步
  * - speed：舊格式的固定速度（場景像素／秒），有寫時優先，動畫倍率自動配合
  * - start：出發條件（questStage 需求，同出場條件格式）；沒有＝出場就出發
+ * - startByCutscene：由劇情演出的「NPC 開始走位」步驟出發（忽略 start）
  */
-export type NpcWalkPath = { pace: number; stride: number; speed?: number; start: Record<string, unknown> | null; points: NpcWaypoint[] };
+export type NpcWalkPath = {
+  pace: number; stride: number; speed?: number; start: Record<string, unknown> | null; startByCutscene?: true; points: NpcWaypoint[];
+};
 /** 走路圖的步伐：stride＝著地腳每格在原圖上移動的像素，angle＝角色前進的畫面方向（弧度，0＝右、順時針） */
 export type NpcWalkGait = { stride: number; angle: number };
 type WalkPoint = { x: number; y: number };
 export const NPC_WALK_DEFAULT_SPEED = 110;
+/**
+ * 奔跑圖每格前進距離約為走路圖的幾倍（迴聲：量著地觸手尖每格的位移，側面 ≈17.5 px、走路 3.24 px；
+ * 正面／背面 ≈13～14 px、走路 2.06 px，平均約 6 倍）。奔跑沿用走路的移動速度，只換動作並用這個比例
+ * 換算播放速度，讓觸手大致貼地不滑步。
+ */
+export const NPC_RUN_STRIDE_RATIO = 6;
+
+/** 角色的奔跑圖：catalog 有 run-n～run-nw 八個方向的奔跑動作時組成一組移動動作，否則 undefined */
+export function getNpcRunAsset(character: { actions?: NpcActionAsset[] } | undefined): NpcWalkAsset | undefined {
+  const actions = character?.actions;
+  if (!actions) return undefined;
+  const frames = {} as NpcWalkAsset["frames"];
+  let fps = 0;
+  for (const direction of NPC_DIRECTIONS) {
+    const action = actions.find(item => item.id === `run-${direction.toLowerCase()}`);
+    if (!action || action.startFacing !== direction || action.endFacing !== direction) return undefined;
+    if (fps && action.fps !== fps) return undefined;
+    fps = action.fps;
+    frames[direction] = action.frames;
+  }
+  return { fps, frames };
+}
 export const NPC_WALK_PACE_RANGE = [0.25, 4] as const;
 export const NPC_WALK_STRIDE_RANGE = [0.5, 3] as const;
+/** 節點加速倍率：1＝一般速度，加速 1.1～2.0 */
+export const NPC_WALK_SPEED_MULTIPLIER_RANGE = [1, 2] as const;
 
 /** Position is the actual ground-contact anchor, not the PNG's top-left corner. */
 export type SceneNpc = {
@@ -49,6 +92,8 @@ export type SceneNpcDefinition = SceneNpc & {
   /** 待機呼吸（預設開啟） */
   breathing: boolean;
   appearanceAction?: string;
+  /** 出場動作循環播放（例如翻找待機），直到路線出發或劇情演出換成別的動作 */
+  appearanceActionLoop?: true;
   walkPath?: NpcWalkPath;
   /** 舊格式（互動區內嵌 npc）轉換而來：沿用所屬互動區的條件決定是否在場 */
   legacyRequirements?: unknown;
@@ -83,6 +128,14 @@ const ratio = (value: unknown) => finite(value) && value >= 0 && value <= 1;
 const isDirection = (value: unknown): value is NpcDirection => NPC_DIRECTIONS.includes(value as NpcDirection);
 const isActionId = (value: unknown): value is string => typeof value === "string" && /^[a-z][a-z0-9_-]*$/.test(value);
 
+function isNpcActionFrame(file: unknown, actionId: string, startFacing: NpcDirection, endFacing: NpcDirection) {
+  if (typeof file !== "string") return false;
+  if (/^characters\/actions\/[\w-]+\/[\w-]+\/[\w-]+\.png$/.test(file)) return true;
+  if (actionId !== `run-${startFacing.toLowerCase()}` || startFacing !== endFacing) return false;
+  const match = /^characters\/Run\/[\w-]+\/\d{2}_([A-Z]+)_[\w-]+\/[\w-]+_([A-Z]+)_\d{2}\.png$/.exec(file);
+  return match?.[1] === startFacing && match[2] === startFacing;
+}
+
 function normalizeNpcActions(value: unknown, sprites: Partial<Record<NpcDirection, NpcSprite>>): NpcActionAsset[] {
   if (!Array.isArray(value)) return [];
   const ids = new Set<string>();
@@ -92,8 +145,9 @@ function normalizeNpcActions(value: unknown, sprites: Partial<Record<NpcDirectio
     if (!action || !isActionId(action.id) || ids.has(action.id) || typeof action.name !== "string" || !action.name.trim() ||
         !finite(action.fps) || action.fps <= 0 || !isDirection(action.startFacing) || !sprites[action.startFacing] ||
         !isDirection(action.endFacing) || !sprites[action.endFacing] || !Array.isArray(action.frames) || action.frames.length < 2 ||
-        new Set(action.frames).size !== action.frames.length || !action.frames.every(file =>
-          typeof file === "string" && /^characters\/actions\/[\w-]+\/[\w-]+\/[\w-]+\.png$/.test(file))) continue;
+        new Set(action.frames).size !== action.frames.length) continue;
+    const { id, startFacing, endFacing } = action;
+    if (!action.frames.every(file => isNpcActionFrame(file, id, startFacing, endFacing))) continue;
     ids.add(action.id);
     actions.push({ id: action.id, name: action.name, fps: action.fps, startFacing: action.startFacing,
       endFacing: action.endFacing, frames: action.frames });
@@ -124,6 +178,15 @@ function normalizeNpcWalkPath(value: unknown): NpcWalkPath | undefined {
     const waypoint: NpcWaypoint = { x: point.x, y: point.y,
       waitSeconds: finite(point.waitSeconds) ? Math.max(0, point.waitSeconds) : 0 };
     if (isDirection(point.facing)) waypoint.facing = point.facing;
+    if (finite(point.speedMultiplier) && point.speedMultiplier > 0) {
+      const [minimum, maximum] = NPC_WALK_SPEED_MULTIPLIER_RANGE;
+      waypoint.speedMultiplier = Math.round(Math.min(maximum, Math.max(minimum, point.speedMultiplier)) * 100) / 100;
+    }
+    if (point.motion === "walk" || point.motion === "run") waypoint.motion = point.motion;
+    if (point.fadeInStart === true) waypoint.fadeInStart = true;
+    if (point.fadeInEnd === true) waypoint.fadeInEnd = true;
+    if (point.fadeOutStart === true) waypoint.fadeOutStart = true;
+    if (point.fadeOutEnd === true) waypoint.fadeOutEnd = true;
     return [waypoint];
   });
   if (!points.length) return undefined;
@@ -132,6 +195,7 @@ function normalizeNpcWalkPath(value: unknown): NpcWalkPath | undefined {
   const stride = finite(raw.stride) && raw.stride > 0
     ? Math.min(NPC_WALK_STRIDE_RANGE[1], Math.max(NPC_WALK_STRIDE_RANGE[0], raw.stride)) : 1;
   const path: NpcWalkPath = { pace, stride, start: object(raw.start), points };
+  if (raw.startByCutscene === true) path.startByCutscene = true;
   if (finite(raw.speed) && raw.speed > 0) path.speed = raw.speed;
   return path;
 }
@@ -219,6 +283,7 @@ export function collectSceneNpcs(scene: { npcs?: unknown; interactables?: readon
       facePlayer: raw.facePlayer !== false,
       breathing: raw.breathing !== false,
       ...(isActionId(raw.appearanceAction) ? { appearanceAction: raw.appearanceAction } : {}),
+      ...(isActionId(raw.appearanceAction) && raw.appearanceActionLoop === true ? { appearanceActionLoop: true as const } : {}),
       walkPath: normalizeNpcWalkPath(raw.walkPath),
     });
   }
@@ -364,6 +429,8 @@ export type NpcWalkCompileOptions = {
   fps?: number;
   /** 角色層級的走路動態（npc-walk-config）：動作播放倍數、位移速度倍數；路線的 pace／stride 再乘上去 */
   tuning?: { animationRate: number; moveRate: number };
+  /** 奔跑圖每秒格數；沒有＝角色沒有奔跑圖，節點設「奔跑」時照樣播走路 */
+  runFps?: number;
 };
 type WalkPose = { x: number; y: number; facing: NpcDirection };
 export type NpcWalkSegment = {
@@ -374,8 +441,14 @@ export type NpcWalkSegment = {
   rate: number;
   /** 這段開始時走路動畫已經播到第幾格（同一段連續走路跨轉角不會從第 1 格重來） */
   phase: number;
+  /** 這段播奔跑圖（沒有＝走路圖） */
+  motion?: "run";
   /** 停留時的面向（節點有指定面向時轉過去，否則維持走路的方向） */
   stopFacing: NpcDirection;
+  /** 淡出退場的時間窗（每一段共用同一個）：start 開始變透明，end 完全消失並退場 */
+  fade?: { start: number; end: number };
+  /** 淡入登場的時間窗（每一段共用同一個）：start 之前看不到，end 起完全顯示 */
+  fadeIn?: { start: number; end: number };
 };
 
 /**
@@ -399,7 +472,16 @@ export function compileSceneNpcWalk(npc: SceneNpcDefinition, options: NpcWalkCom
   let from: WalkPose = { x: npc.x, y: npc.y, facing: npc.facing };
   let time = 0;
   let phase = 0;
-  for (const node of path.points) {
+  // 節點加速倍率：走過設定的節點後才生效，動畫與移動同比例（像主角按 LT 加速）
+  let boost = 1;
+  // 節點動作組：走過設定「奔跑」的節點後改播奔跑圖（角色沒有奔跑圖時維持走路）
+  let motion: NpcWalkMotion = "walk";
+  const runFps = options.runFps !== undefined && Number.isFinite(options.runFps) && options.runFps > 0 ? options.runFps : undefined;
+  // 淡出退場：路線走到「FadeOut 完畢」節點為止
+  const fadeEndIndex = path.points.findIndex(point => point.fadeOutEnd);
+  const points = fadeEndIndex >= 0 ? path.points.slice(0, fadeEndIndex + 1) : path.points;
+  const segmentNodes: number[] = [];
+  for (const [nodeIndex, node] of points.entries()) {
     const routed = options.route?.(from, node) ?? null;
     const corners = [...(routed?.length ? routed : [node])];
     // 尋路的終點可能被夾到地圖邊界內；路線最後一定接回節點本身（節點在牆裡時停在最後一個可走點）
@@ -414,16 +496,25 @@ export function compileSceneNpcWalk(npc: SceneNpcDefinition, options: NpcWalkCom
       const natural = naturalSpeed(facing);
       // 位移＝自然速度 × 位移倍數 × 步伐 × 步距；動作＝動作倍數 × 步伐（步距只放大前進距離）
       const stride = path.stride ?? 1;
-      const speed = path.speed ?? (natural ?? NPC_WALK_DEFAULT_SPEED) * moveRate * path.pace * stride;
-      const rate = path.speed ? (natural ? speed / natural : 1) : animationRate * path.pace;
+      const speed = (path.speed ?? (natural ?? NPC_WALK_DEFAULT_SPEED) * moveRate * path.pace * stride) * boost;
+      const running = motion === "run" && runFps !== undefined;
+      // 奔跑：移動速度跟走路一樣，播放速度依奔跑步幅換算（觸手貼地）；不知道步幅時照走路的倍率
+      const runNatural = running && natural ? natural / fps * NPC_RUN_STRIDE_RATIO * runFps : undefined;
+      const rate = running
+        ? (runNatural ? speed / runNatural : (path.speed ? boost : animationRate * path.pace * boost))
+        : path.speed ? (natural ? speed / natural : boost) : animationRate * path.pace * boost;
       const to = { x: corner.x, y: corner.y, facing };
       const end = time + distance / speed;
-      segments.push({ from, to, start: time, end, dwellEnd: end, rate, phase, stopFacing: facing });
-      phase += (end - time) * fps * rate;
+      segments.push({ from, to, start: time, end, dwellEnd: end, rate, phase, stopFacing: facing, ...(running ? { motion: "run" as const } : {}) });
+      segmentNodes.push(nodeIndex);
+      phase += (end - time) * (running ? runFps : fps) * rate;
       from = to;
       time = end;
       leg += 1;
     }
+    if (node.speedMultiplier !== undefined) boost = node.speedMultiplier;
+    // 換動作組時從新動作的第 1 格開始
+    if (node.motion !== undefined && node.motion !== motion) { motion = node.motion; phase = 0; }
     if (!leg) continue;
     const arrived = segments.at(-1)!;
     arrived.dwellEnd = arrived.end + node.waitSeconds;
@@ -433,7 +524,54 @@ export function compileSceneNpcWalk(npc: SceneNpcDefinition, options: NpcWalkCom
     if (node.waitSeconds > 0 || node.facing) phase = 0;
     if (node.facing) from = { ...from, facing: node.facing };
   }
+  if (fadeEndIndex >= 0 && segments.length) {
+    // 完畢節點：抵達就消失，不停留
+    const last = segments.at(-1)!;
+    last.dwellEnd = last.end;
+    // 開始時間＝離開「FadeOut 開始」節點的時刻；沒設定（或設在完畢節點之後）時只在最後一段淡出
+    let startIndex = -1;
+    for (let index = fadeEndIndex - 1; index >= 0; index--) if (path.points[index].fadeOutStart) { startIndex = index; break; }
+    const firstAfterStart = segmentNodes.findIndex(node => node > startIndex);
+    const lastLeg = segmentNodes.findIndex(node => node === segmentNodes.at(-1));
+    let start = (startIndex >= 0 && firstAfterStart >= 0 ? segments[firstAfterStart] : segments[lastLeg]).start;
+    if (!(start < last.end)) start = last.start;
+    const fade = { start, end: last.end };
+    for (const segment of segments) segment.fade = fade;
+  }
+  // 淡入：開始＝離開「FadeIn 開始」節點的時刻（沒設＝出發時），完畢＝抵達「FadeIn 完畢」節點
+  const fadeInEndIndex = points.findIndex(point => point.fadeInEnd);
+  const fadeInLegs = segmentNodes.flatMap((node, index) => node === fadeInEndIndex ? [index] : []);
+  if (fadeInEndIndex >= 0 && fadeInLegs.length) {
+    let startIndex = -1;
+    for (let index = fadeInEndIndex - 1; index >= 0; index--) if (points[index].fadeInStart) { startIndex = index; break; }
+    const firstAfterStart = segmentNodes.findIndex(node => node > startIndex);
+    const end = segments[fadeInLegs.at(-1)!].end;
+    const start = startIndex >= 0 && firstAfterStart >= 0 ? segments[firstAfterStart].start : 0;
+    const fadeIn = { start: Math.min(start, end), end };
+    for (const segment of segments) segment.fadeIn = fadeIn;
+  }
   return segments;
+}
+
+/** 淡入／淡出時的不透明度（1＝完全顯示，0＝看不到）；沒有設定則一直是 1 */
+export function getSceneNpcWalkOpacity(segments: readonly NpcWalkSegment[], seconds: number) {
+  const ramp = (window: { start: number; end: number } | undefined, fallback: number) => {
+    if (!window) return fallback;
+    if (seconds <= window.start) return 0;
+    if (seconds >= window.end) return 1;
+    return (seconds - window.start) / (window.end - window.start);
+  };
+  return ramp(segments[0]?.fadeIn, 1) * (1 - ramp(segments[0]?.fade, 0));
+}
+
+/** 路線是否以淡入登場（出發前 NPC 看不到） */
+export function hasSceneNpcWalkFadeIn(path: NpcWalkPath | undefined) {
+  return Boolean(path?.points.some(point => point.fadeInEnd));
+}
+
+/** 路線是否以淡出退場結束（走完後 NPC 不在場） */
+export function hasSceneNpcWalkFadeExit(path: NpcWalkPath | undefined) {
+  return Boolean(path?.points.some(point => point.fadeOutEnd));
 }
 
 /**
@@ -456,15 +594,21 @@ export function getSceneNpcWalkEnd(segments: readonly NpcWalkSegment[]) {
   return last ? { x: last.to.x, y: last.to.y, facing: last.stopFacing, frame: null } : null;
 }
 
-export function sampleSceneNpcWalk(segments: readonly NpcWalkSegment[], seconds: number, walk: NpcWalkAsset) {
+/** 這一段要播的移動動作組（奔跑段沒有奔跑圖時退回走路圖） */
+export function getSceneNpcWalkSequenceAsset(segment: Pick<NpcWalkSegment, "motion">, walk: NpcWalkAsset, run?: NpcWalkAsset) {
+  return segment.motion === "run" && run ? run : walk;
+}
+
+export function sampleSceneNpcWalk(segments: readonly NpcWalkSegment[], seconds: number, walk: NpcWalkAsset, run?: NpcWalkAsset) {
   const segment = segments.find(item => seconds < item.dwellEnd);
   if (!segment) return getSceneNpcWalkEnd(segments);
   if (seconds >= segment.end) return { x: segment.to.x, y: segment.to.y, facing: segment.stopFacing, frame: null };
   const elapsed = Math.max(0, seconds - segment.start);
   const t = elapsed / (segment.end - segment.start);
-  const cursor = segment.phase + elapsed * walk.fps * segment.rate;
+  const asset = getSceneNpcWalkSequenceAsset(segment, walk, run);
+  const cursor = segment.phase + elapsed * asset.fps * segment.rate;
   const frame = Math.floor(cursor);
-  const frames = walk.frames[segment.to.facing];
+  const frames = asset.frames[segment.to.facing];
   return {
     x: segment.from.x + (segment.to.x - segment.from.x) * t,
     y: segment.from.y + (segment.to.y - segment.from.y) * t,

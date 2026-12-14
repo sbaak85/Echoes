@@ -113,6 +113,9 @@ public sealed class SceneNpc : ScenePoint
     public bool Breathing { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? AppearanceAction { get; set; }
+    /// <summary>出場動作循環播放（例如翻找待機），直到路線出發或劇情演出換成別的動作</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AppearanceActionLoop { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public InteractionUseRequirement? Presence { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -121,7 +124,7 @@ public sealed class SceneNpc : ScenePoint
     {
         Id = Id, Label = Label, CharacterId = CharacterId, Facing = Facing, X = X, Y = Y, Scale = Scale,
         FacePlayer = FacePlayer, Breathing = Breathing, AppearanceAction = AppearanceAction,
-        Presence = Presence?.Clone(), WalkPath = WalkPath?.Copy(),
+        AppearanceActionLoop = AppearanceActionLoop, Presence = Presence?.Clone(), WalkPath = WalkPath?.Copy(),
     };
 }
 
@@ -141,10 +144,13 @@ public sealed class SceneNpcWalkPath
     public float? Speed { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public InteractionUseRequirement? Start { get; set; }
+    /// <summary>由劇情演出的「NPC 開始走位」步驟出發（有勾時忽略 Start）</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StartByCutscene { get; set; }
     public List<SceneNpcWaypoint> Points { get; set; } = new();
     public SceneNpcWalkPath Copy() => new()
     {
-        Pace = Pace, Stride = Stride, Speed = Speed, Start = Start?.Clone(),
+        Pace = Pace, Stride = Stride, Speed = Speed, Start = Start?.Clone(), StartByCutscene = StartByCutscene,
         Points = Points.Select(point => point.Copy()).ToList(),
     };
 }
@@ -156,7 +162,38 @@ public sealed class SceneNpcWaypoint : ScenePoint
     /// <summary>停下後轉向的方向；null＝維持走路的方向</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Facing { get; set; }
-    public SceneNpcWaypoint Copy() => new() { X = X, Y = Y, WaitSeconds = WaitSeconds, Facing = Facing };
+    /// <summary>
+    /// 從這個節點開始的加速倍率（動畫與移動一起加快，腳不滑步），沿用到下一個有設定的節點；
+    /// 1＝恢復一般速度，null＝沿用前面的倍率。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public float? SpeedMultiplier { get; set; }
+    public const float MinSpeedMultiplier = 1f, MinBoostMultiplier = 1.1f, MaxSpeedMultiplier = 2f;
+    /// <summary>
+    /// 從這個節點開始改播的動作組（"walk"＝走路、"run"＝奔跑），沿用到下一個有設定的節點；null＝沿用前段（起點是走路）。
+    /// 奔跑需要角色有 run-n～run-nw 八個方向的奔跑動作；移動速度不變，只換動作。
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Motion { get; set; }
+    public static readonly (string Id, string Name)[] Motions = { ("walk", "走路"), ("run", "奔跑") };
+    public static string MotionName(string? motion) => Motions.FirstOrDefault(item => item.Id == motion).Name ?? "走路";
+    /// <summary>FadeIn 開始：離開這個節點（停留結束）時開始淡入；有淡入的路線，出發前看不到 NPC</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FadeInStart { get; set; }
+    /// <summary>FadeIn 完畢：抵達這個節點時完全顯示</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FadeInEnd { get; set; }
+    /// <summary>FadeOut 開始：離開這個節點（停留結束）時開始淡出</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FadeOutStart { get; set; }
+    /// <summary>FadeOut 完畢：抵達這個節點時完全消失並退場；之後的節點不走</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FadeOutEnd { get; set; }
+    public SceneNpcWaypoint Copy() => new()
+    {
+        X = X, Y = Y, WaitSeconds = WaitSeconds, Facing = Facing, SpeedMultiplier = SpeedMultiplier, Motion = Motion,
+        FadeInStart = FadeInStart, FadeInEnd = FadeInEnd, FadeOutStart = FadeOutStart, FadeOutEnd = FadeOutEnd,
+    };
 }
 
 /// <summary>
@@ -1125,6 +1162,10 @@ public sealed class StoryTriggerZone : ITriggerConfiguration
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float TriggerDelaySeconds { get; set; }
 
+    /// <summary>演出時間軸；有步驟時先跑演出，結束後才播 DialogueId（有填才播）。格式見 app/cutscene.ts</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public StoryCutscene? Cutscene { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? StartQuestIds { get; set; }
 
@@ -1164,6 +1205,126 @@ public sealed class StoryTriggerZone : ITriggerConfiguration
     {
         if (ItemReward is not null) EnsureItemRewards();
         if (ItemRewards is { Count: 0 }) ItemRewards = null;
+    }
+}
+
+/// <summary>
+/// 劇情觸發區的演出時間軸。每個步驟在前一個步驟開始後再等 DelaySeconds 秒開始；
+/// 勾了 Wait 的步驟，下一個步驟要等它做完才開始算。全部做完後自動解鎖、收黑邊、鏡頭回主角。
+/// </summary>
+public sealed class StoryCutscene
+{
+    public bool LockInput { get; set; } = true;
+    public bool Letterbox { get; set; } = true;
+    public bool Skippable { get; set; } = true;
+    public List<CutsceneStep> Steps { get; set; } = new();
+    public StoryCutscene Copy() => new()
+    {
+        LockInput = LockInput, Letterbox = Letterbox, Skippable = Skippable,
+        Steps = Steps.Select(step => step.Copy()).ToList(),
+    };
+}
+
+/// <summary>演出步驟；依 Type 使用不同欄位，沒用到的欄位不寫入 JSON</summary>
+public sealed class CutsceneStep
+{
+    public string Type { get; set; } = "wait";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public float DelaySeconds { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Wait { get; set; }
+    public string? NpcId { get; set; }
+    public string? ActionId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Interrupt { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Loop { get; set; }
+    public string? Facing { get; set; }
+    public string? Target { get; set; }
+    public string? PointId { get; set; }
+    public float? X { get; set; }
+    public float? Y { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Follow { get; set; }
+    public float? DurationSeconds { get; set; }
+    public float? Zoom { get; set; }
+    public float? Amplitude { get; set; }
+    public int? Count { get; set; }
+    public string? DialogueId { get; set; }
+    public string? EventName { get; set; }
+    public string? EventId { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Clear { get; set; }
+    public string? FlagId { get; set; }
+    public bool? Value { get; set; }
+    public string? QuestId { get; set; }
+    public string? ObjectiveId { get; set; }
+    public bool? Visible { get; set; }
+    public string? Text { get; set; }
+    public float? HoldSeconds { get; set; }
+
+    public CutsceneStep Copy() => (CutsceneStep)MemberwiseClone();
+
+    /// <summary>與遊戲端 app/cutscene.ts 的 CUTSCENE_STEP_TYPES 一致</summary>
+    public static readonly (string Type, string Name)[] Types =
+    {
+        ("wait", "等待"),
+        ("dialogue", "播放對話"),
+        ("cameraMove", "鏡頭移動／取景"),
+        ("cameraReturn", "鏡頭回到主角"),
+        ("cameraShake", "鏡頭震動"),
+        ("npcAction", "NPC 播放動作"),
+        ("npcWalk", "NPC 開始走位"),
+        ("npcFace", "NPC 轉向"),
+        ("npcVisible", "NPC 出現／消失"),
+        ("playerFace", "主角轉向"),
+        ("fadeToBlack", "淡出到黑畫面"),
+        ("fadeFromBlack", "從黑畫面淡入"),
+        ("flashWhite", "閃白"),
+        ("letterbox", "電影黑邊"),
+        ("subtitle", "畫面中央字幕"),
+        ("audio", "音效"),
+        ("bgm", "BGM 事件"),
+        ("setFlag", "設定劇情旗標"),
+        ("startQuest", "開始任務"),
+        ("activateObjective", "啟動任務目標"),
+    };
+
+    public static string TypeName(string type) =>
+        Types.FirstOrDefault(item => item.Type == type).Name ?? type;
+
+    /// <summary>清單上的一行說明</summary>
+    public string Describe()
+    {
+        var detail = Type switch
+        {
+            "wait" => $"{DurationSeconds ?? 1:0.##} 秒",
+            "dialogue" => DialogueId ?? "（未指定）",
+            "cameraMove" => (Target switch
+            {
+                "npc" => $"NPC {NpcId}{(Follow ? " 跟隨" : "")}",
+                "point" => PointId is { Length: > 0 } ? $"標記點 {PointId}" : $"座標 {X:0},{Y:0}",
+                _ => "主角",
+            }) + $" · {DurationSeconds ?? 1:0.##}s · ×{Zoom ?? 1:0.##}",
+            "cameraReturn" => $"{DurationSeconds ?? 1:0.##}s",
+            "cameraShake" => $"{Amplitude ?? 6:0.#}px · {DurationSeconds ?? 0.6f:0.##}s",
+            "npcAction" => $"{NpcId} · {ActionId}{(Loop ? " 循環" : "")}{(Interrupt ? " 立即" : "")}",
+            "npcWalk" or "npcFace" => $"{NpcId}{(Facing is { } facing ? $" → {facing}" : "")}",
+            "npcVisible" => $"{NpcId} {(Visible == false ? "消失" : "出現")} {DurationSeconds ?? 0:0.##}s",
+            "playerFace" => Facing ?? "",
+            "fadeToBlack" or "fadeFromBlack" => $"{DurationSeconds ?? 0.8f:0.##}s",
+            "flashWhite" => $"{DurationSeconds ?? 0.4f:0.##}s",
+            "letterbox" => $"{(Visible == false ? "收起" : "滑入")} {DurationSeconds ?? 0.5f:0.##}s",
+            "subtitle" => (Text ?? "").Split('\n')[0],
+            "audio" => EventName ?? "",
+            "bgm" => $"{EventId}{(Clear ? "（解除）" : "")}",
+            "setFlag" => $"{FlagId} = {(Value != false ? "true" : "false")}",
+            "startQuest" => QuestId ?? "",
+            "activateObjective" => ObjectiveId ?? "",
+            _ => "",
+        };
+        var timing = DelaySeconds > 0 ? $"+{DelaySeconds:0.##}s " : "";
+        return $"{timing}{TypeName(Type)}　{detail}{(Wait ? "　⏸等完成" : "")}";
     }
 }
 
@@ -1383,6 +1544,10 @@ public static class SceneJson
                 {
                     point.WaitSeconds = float.IsFinite(point.WaitSeconds) ? Math.Max(0, point.WaitSeconds) : 0;
                     if (point.Facing is not null && !SceneNpc.Directions.Contains(point.Facing)) point.Facing = null;
+                    if (point.Motion is not null && !SceneNpcWaypoint.Motions.Any(item => item.Id == point.Motion)) point.Motion = null;
+                    point.SpeedMultiplier = point.SpeedMultiplier is { } boost && float.IsFinite(boost) && boost > 0
+                        ? MathF.Round(Math.Clamp(boost, SceneNpcWaypoint.MinSpeedMultiplier, SceneNpcWaypoint.MaxSpeedMultiplier) * 100) / 100
+                        : null;
                 }
                 walk.Pace = float.IsFinite(walk.Pace) && walk.Pace > 0
                     ? Math.Clamp(walk.Pace, SceneNpcWalkPath.MinPace, SceneNpcWalkPath.MaxPace) : 1;
@@ -1707,6 +1872,12 @@ public static class SceneJson
                 : trigger.Label.Trim();
             trigger.DialogueId = trigger.DialogueId?.Trim() ?? "";
             trigger.TriggerDelaySeconds = Math.Clamp(trigger.TriggerDelaySeconds, 0, 3600);
+            if (trigger.Cutscene is { } cutscene)
+            {
+                cutscene.Steps.RemoveAll(step => CutsceneStep.Types.All(item => item.Type != step.Type));
+                foreach (var step in cutscene.Steps) step.DelaySeconds = Math.Clamp(step.DelaySeconds, 0, 600);
+                if (cutscene.Steps.Count == 0) trigger.Cutscene = null;
+            }
             trigger.StartQuestIds = trigger.StartQuestIds?
                 .Select(questId => questId.Trim())
                 .Where(questId => questId.Length > 0)

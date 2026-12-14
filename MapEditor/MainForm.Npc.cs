@@ -47,6 +47,7 @@ public sealed partial class MainForm
     private readonly Button _npcWalkApplyPaceButton = CreateButton("套用", 175, 348, 60, 64);
     private readonly Button _npcWalkStartButton = CreateButton("出發條件…", 10, 420, 259, 30);
     private readonly Button _npcWalkClearStartButton = CreateButton("清除", 275, 420, 60, 30);
+    private readonly CheckBox _npcWalkByCutsceneCheck = new() { Text = "由劇情演出出發（等觸發區的「NPC 開始走位」）", AutoSize = true };
     private readonly Label _npcWalkWarningLabel = new() { ForeColor = Color.FromArgb(255, 140, 120) };
     private bool _syncingNpcSidebar;
 
@@ -116,7 +117,15 @@ public sealed partial class MainForm
         };
         _npcWalkStartButton.Click += (_, _) => EditSelectedNpcWalkStart();
         _npcWalkClearStartButton.Click += (_, _) => _canvas.SetSelectedNpcPathStart(null);
-        _npcWalkWarningLabel.SetBounds(10, 456, SidebarContentWidth, 40);
+        _npcWalkByCutsceneCheck.SetBounds(10, 456, SidebarContentWidth, 24);
+        _npcWalkByCutsceneCheck.CheckedChanged += (_, _) =>
+        {
+            if (_syncingNpcSidebar) return;
+            _canvas.SetSelectedNpcPathStartByCutscene(_npcWalkByCutsceneCheck.Checked);
+            RefreshLayers();
+            RefreshSelectionUi();
+        };
+        _npcWalkWarningLabel.SetBounds(10, 484, SidebarContentWidth, 40);
         _npcGroup.Controls.AddRange(new Control[]
         {
             _npcSummaryLabel, percentLabel, _npcScaleInput, _npcApplyScaleButton, _npcEditButton,
@@ -124,7 +133,7 @@ public sealed partial class MainForm
             _npcBlockerLabel, _npcBlockerInput, _npcApplyBlockerButton,
             _npcWalkTitle, _npcWalkSummaryLabel, _npcWalkEditButton, _npcWalkClearButton,
             _npcWalkPaceLabel, _npcWalkPaceInput, _npcWalkStrideLabel, _npcWalkStrideInput, _npcWalkApplyPaceButton,
-            _npcWalkStartButton, _npcWalkClearStartButton, _npcWalkWarningLabel,
+            _npcWalkStartButton, _npcWalkClearStartButton, _npcWalkByCutsceneCheck, _npcWalkWarningLabel,
             _npcBindLabel, _npcBindCombo,
         });
         _npcGroup.Visible = false;
@@ -170,7 +179,7 @@ public sealed partial class MainForm
             if (npc is not null)
             {
                 _npcGroup.Text = "NPC";
-                _npcGroup.Height = 504;
+                _npcGroup.Height = 532;
                 var walk = npc.WalkPath;
                 _npcWalkSummaryLabel.Text = EditorCanvas.DescribeNpcWalk(npc);
                 _npcWalkEditButton.Text = _canvas.NpcPathAddMode ? "結束鋪設（右鍵／Esc）" : walk is null ? "鋪設節點" : "繼續鋪設節點";
@@ -178,13 +187,16 @@ public sealed partial class MainForm
                 _npcWalkPaceInput.Enabled = _npcWalkStrideInput.Enabled = _npcWalkApplyPaceButton.Enabled = walk is not null;
                 _npcWalkPaceInput.Value = (decimal)Math.Clamp(walk?.Pace ?? 1, SceneNpcWalkPath.MinPace, SceneNpcWalkPath.MaxPace);
                 _npcWalkStrideInput.Value = (decimal)Math.Clamp(walk?.Stride ?? 1, SceneNpcWalkPath.MinStride, SceneNpcWalkPath.MaxStride);
-                _npcWalkStartButton.Enabled = walk is not null;
+                _npcWalkStartButton.Enabled = walk is not null && !walk.StartByCutscene;
+                _npcWalkByCutsceneCheck.Enabled = walk is not null;
+                _npcWalkByCutsceneCheck.Checked = walk?.StartByCutscene == true;
                 _npcWalkStartButton.Text = walk is null ? "出發條件…" : $"出發條件…（{EditorCanvas.DescribeNpcWalkStart(walk)}）";
-                _npcWalkClearStartButton.Enabled = walk?.Start is not null;
+                _npcWalkClearStartButton.Enabled = walk?.Start is not null && !walk.StartByCutscene;
                 var warnings = new List<string>();
                 if (walk is not null && !_canvas.NpcHasWalkAnimation(npc))
                     warnings.Add("這個角色沒有走路動畫，遊戲中不會沿路線移動。");
                 if (_canvas.DescribeNpcPathProblems(npc) is { } problem) warnings.Add(problem + "，遊戲會停在最近的可走位置。");
+                if (walk is not null && EditorCanvas.DescribeNpcPathFadeProblem(walk) is { } fadeProblem) warnings.Add(fadeProblem);
                 if (walk?.Speed is { } speed) warnings.Add($"舊格式固定速度 {speed:0.#}：套用步伐倍率後改用步幅換算。");
                 _npcWalkWarningLabel.Text = string.Join("\n", warnings);
                 _npcBlockerInput.Value = (decimal)Math.Clamp(_canvas.Document.EffectiveNpcBlockerRadius, 0, 500);

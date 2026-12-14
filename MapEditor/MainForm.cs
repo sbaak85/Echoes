@@ -82,7 +82,9 @@ public sealed partial class MainForm : Form
         DecimalPlaces = 0,
         Value = 36,
     };
-    private readonly GroupBox _storyTriggerGroup = CreateGroup("劇情觸發區設定", 220);
+    private readonly GroupBox _storyTriggerGroup = CreateGroup("劇情觸發區設定", 282);
+    private readonly Button _storyTriggerCutsceneButton = CreateButton("演出時間軸…", 10, 202, 325, 30);
+    private readonly Label _storyTriggerCutsceneLabel = new() { AutoSize = false, ForeColor = Color.FromArgb(184, 194, 205) };
     private readonly TextBox _storyTriggerDialogueIdText = new();
     private readonly NumericUpDown _storyTriggerDelayInput = new()
     {
@@ -770,6 +772,11 @@ public sealed partial class MainForm : Form
         var storyTriggerEffectsButton = CreateButton("需求與完成效果...", 10, 166, SidebarContentWidth, 30);
         storyTriggerEffectsButton.Click += (_, _) => OpenStoryTriggerEffectEditor();
         _storyTriggerGroup.Controls.Add(storyTriggerEffectsButton);
+        _storyTriggerCutsceneButton.SetBounds(10, 202, SidebarContentWidth, 30);
+        _storyTriggerCutsceneButton.Click += (_, _) => OpenStoryTriggerCutsceneEditor();
+        _storyTriggerGroup.Controls.Add(_storyTriggerCutsceneButton);
+        _storyTriggerCutsceneLabel.SetBounds(10, 236, SidebarContentWidth, 36);
+        _storyTriggerGroup.Controls.Add(_storyTriggerCutsceneLabel);
         _storyTriggerGroup.Visible = false;
         sidebar.Controls.Add(_storyTriggerGroup);
 
@@ -1749,6 +1756,14 @@ public sealed partial class MainForm : Form
                     _storyTriggerDelayInput.Minimum,
                     _storyTriggerDelayInput.Maximum);
                 _storyTriggerOnceCheck.Checked = trigger.Once;
+                var stepCount = trigger.Cutscene?.Steps.Count ?? 0;
+                _storyTriggerCutsceneButton.Text = stepCount == 0 ? "演出時間軸…（無，只播對話）" : $"演出時間軸…（{stepCount} 個步驟）";
+                _storyTriggerCutsceneLabel.Text = stepCount == 0
+                    ? "可加入鏡頭、NPC 動作／走位、黑畫面、字幕等演出。"
+                    : trigger.DialogueId.Length > 0
+                        ? "踩到時先跑演出，演出結束後播上面的對話 ID。"
+                        : "踩到時依序執行演出步驟（沒有填對話 ID，演完不播台詞）。";
+                _storyTriggerCutsceneLabel.ForeColor = Color.FromArgb(184, 194, 205);
             }
             else if (_canvas.Selection.Kind == SceneLayerKind.MovementGuide && _canvas.Selection.Index >= 0)
             {
@@ -2470,6 +2485,32 @@ public sealed partial class MainForm : Form
         {
             SetCanvasRedraw(true);
         }
+        RefreshSelectionUi();
+    }
+
+    private void OpenStoryTriggerCutsceneEditor()
+    {
+        var trigger = _canvas.SelectedStoryTrigger;
+        if (trigger is null) return;
+        SetCanvasRedraw(false);
+        try
+        {
+            using var editor = new CutsceneEditorForm(
+                trigger.Cutscene,
+                _canvas.Document.NpcList,
+                _canvas.Document.TeleportPoints,
+                _canvas.NpcActionChoices)
+            {
+                Text = $"演出時間軸 · {trigger.Label}（{trigger.Id}）",
+            };
+            if (editor.ShowDialog(this) != DialogResult.OK) return;
+            _canvas.UpdateSelectedStoryTriggerCutscene(editor.Result);
+        }
+        finally
+        {
+            SetCanvasRedraw(true);
+        }
+        RefreshLayers();
         RefreshSelectionUi();
     }
 

@@ -7,6 +7,7 @@
     "width": 1254,
     "height": 1254
   },
+  "foregroundLayers": [],
   "world": {
     "width": 1254,
     "height": 1254
@@ -29,6 +30,13 @@
       "facing": "S",
       "x": 935,
       "y": 160
+    },
+    {
+      "id": "Scene_6 Point2",
+      "label": "Scene_6 Point2",
+      "facing": "N",
+      "x": 875,
+      "y": 1110
     }
   ],
   "navMesh": [
@@ -3400,36 +3408,36 @@
       "shape": "polygon",
       "points": [
         {
-          "x": 725,
+          "x": 15,
+          "y": 1175
+        },
+        {
+          "x": 65,
+          "y": 1125
+        },
+        {
+          "x": 180,
+          "y": 1125
+        },
+        {
+          "x": 240,
           "y": 1170
         },
         {
-          "x": 775,
-          "y": 1120
+          "x": 240,
+          "y": 1225
         },
         {
-          "x": 890,
-          "y": 1120
+          "x": 210,
+          "y": 1250
         },
         {
-          "x": 950,
-          "y": 1165
+          "x": 50,
+          "y": 1250
         },
         {
-          "x": 950,
+          "x": 15,
           "y": 1220
-        },
-        {
-          "x": 920,
-          "y": 1245
-        },
-        {
-          "x": 760,
-          "y": 1245
-        },
-        {
-          "x": 725,
-          "y": 1215
         }
       ],
       "type": "enter",
@@ -3466,8 +3474,8 @@
         }
       ],
       "interactionHintPoint": {
-        "x": 833.3933,
-        "y": 1167.2167
+        "x": 123.39331,
+        "y": 1172.2167
       },
       "activationDistance": 52,
       "dialogue": {
@@ -3672,6 +3680,114 @@
       "survivalRequirements": {
         "mode": "all"
       }
+    },
+    {
+      "interactionHintPoint": {
+        "x": 883.71576,
+        "y": 1164.9946
+      },
+      "dialogue": {
+        "characterDelaySeconds": 0.02,
+        "speakers": [
+          "Sbaak",
+          "Echo"
+        ],
+        "lines": [
+          {
+            "lineId": "",
+            "speaker": "Sbaak",
+            "text": "\u9019\u4E0B\u5B50\u61C9\u8A72\u53EF\u4EE5\u52C9\u5F37\u901A\u904E\u4E86\u2026\u2026"
+          },
+          {
+            "lineId": "",
+            "speaker": "Sbaak",
+            "text": "\u7A0D\u5FAE\u5074\u8EAB\u4E00\u9EDE\u2026\u2026\u4E0D\u8981\u88AB\u690D\u7269\u52FE\u5230\u4E86\u3002"
+          },
+          {
+            "lineId": "",
+            "speaker": "Sbaak",
+            "text": "\u5FEB\u901F\u7A7F\u904E\uFF01"
+          }
+        ]
+      },
+      "failureDialogue": {
+        "characterDelaySeconds": 0.02,
+        "speakers": [
+          "Sbaak",
+          "Echo"
+        ],
+        "lines": [
+          {
+            "lineId": "scene-exit-002-failure-line-001",
+            "speaker": "Sbaak",
+            "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
+          }
+        ]
+      },
+      "skipSuccessDialogue": false,
+      "id": "scene-exit-002",
+      "label": "\u5730\u5716\u51FA\u5165\u53E3 2",
+      "type": "exit",
+      "area": [
+        {
+          "x": 720,
+          "y": 1140
+        },
+        {
+          "x": 1005,
+          "y": 1140
+        },
+        {
+          "x": 1040,
+          "y": 1110
+        },
+        {
+          "x": 1150,
+          "y": 1200
+        },
+        {
+          "x": 1150,
+          "y": 1245
+        },
+        {
+          "x": 610,
+          "y": 1245
+        },
+        {
+          "x": 610,
+          "y": 1190
+        },
+        {
+          "x": 690,
+          "y": 1115
+        }
+      ],
+      "targetSceneId": "Scene_9",
+      "targetEntryPointId": "Scene_9 Point1",
+      "triggerMode": "manual",
+      "transitionMode": "blackout",
+      "transferMode": "teleport",
+      "cameraFocus": "player",
+      "survivalRequirements": {
+        "mode": "all"
+      },
+      "useRequirements": [
+        {
+          "dialogueId": "",
+          "kind": "questStage",
+          "scope": "both",
+          "itemId": "",
+          "questId": "QUEST_CH04_MAIN_001",
+          "stageId": "QUEST_CH04_MAIN_001_STAGE_04",
+          "stageMode": "UnlockUntilCondition",
+          "objectiveId": "QUEST_CH04_MAIN_001_OBJ_07",
+          "objectiveState": "unlocked",
+          "disableQuestId": "",
+          "disableStageId": "",
+          "quantity": 1,
+          "chapter": 1
+        }
+      ]
     }
   ]
 }

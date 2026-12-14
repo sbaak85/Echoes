@@ -7,6 +7,7 @@
     "width": 1254,
     "height": 1254
   },
+  "foregroundLayers": [],
   "world": {
     "width": 1254,
     "height": 1254
@@ -1477,6 +1478,59 @@
           "questId": "",
           "stageId": "",
           "stageMode": "CurrentStageOnly",
+          "disableQuestId": "",
+          "disableStageId": "",
+          "quantity": 1,
+          "chapter": 1
+        }
+      ]
+    },
+    {
+      "id": "story-trigger-003",
+      "label": "\u5287\u60C5\u89F8\u767C\u5340 3",
+      "points": [
+        {
+          "x": 1245,
+          "y": 1055
+        },
+        {
+          "x": 1015,
+          "y": 1240
+        },
+        {
+          "x": 920,
+          "y": 1170
+        },
+        {
+          "x": 1150,
+          "y": 990
+        }
+      ],
+      "once": true,
+      "dialogueId": "chapter04-section-10",
+      "triggerDelaySeconds": 0.5,
+      "survivalRequirements": {
+        "mode": "all"
+      },
+      "survivalEffects": {
+        "stamina": 0,
+        "hunger": 0,
+        "thirst": 0,
+        "spirit": 0,
+        "timeMinutes": 0
+      },
+      "interactionLimitMode": "once",
+      "useRequirements": [
+        {
+          "dialogueId": "",
+          "kind": "questStage",
+          "scope": "both",
+          "itemId": "",
+          "questId": "QUEST_CH04_MAIN_001",
+          "stageId": "QUEST_CH04_MAIN_001_STAGE_03",
+          "stageMode": "CurrentStageOnly",
+          "objectiveId": "QUEST_CH04_MAIN_001_OBJ_16",
+          "objectiveState": "unlocked",
           "disableQuestId": "",
           "disableStageId": "",
           "quantity": 1,

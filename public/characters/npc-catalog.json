@@ -1392,6 +1392,190 @@
             "characters/actions/Echo_570x720/look-turn/Echo_LookTurn_NW_SE_51.png",
             "characters/actions/Echo_570x720/look-turn/Echo_LookTurn_NW_SE_52.png"
           ]
+        },
+        {
+          "id": "run-n",
+          "name": "奔跑（上）",
+          "fps": 26,
+          "startFacing": "N",
+          "endFacing": "N",
+          "frames": [
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_01.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_02.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_03.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_04.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_05.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_06.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_07.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_08.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_09.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_10.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_11.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_12.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_13.png",
+            "characters/Run/Echo_570x720/01_N_Back/Echo_N_14.png"
+          ]
+        },
+        {
+          "id": "run-ne",
+          "name": "奔跑（右上）",
+          "fps": 26,
+          "startFacing": "NE",
+          "endFacing": "NE",
+          "frames": [
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_01.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_02.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_03.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_04.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_05.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_06.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_07.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_08.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_09.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_10.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_11.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_12.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_13.png",
+            "characters/Run/Echo_570x720/02_NE_BackRight/Echo_NE_14.png"
+          ]
+        },
+        {
+          "id": "run-e",
+          "name": "奔跑（右）",
+          "fps": 26,
+          "startFacing": "E",
+          "endFacing": "E",
+          "frames": [
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_01.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_02.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_03.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_04.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_05.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_06.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_07.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_08.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_09.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_10.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_11.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_12.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_13.png",
+            "characters/Run/Echo_570x720/03_E_Right/Echo_E_14.png"
+          ]
+        },
+        {
+          "id": "run-se",
+          "name": "奔跑（右下）",
+          "fps": 26,
+          "startFacing": "SE",
+          "endFacing": "SE",
+          "frames": [
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_01.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_02.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_03.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_04.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_05.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_06.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_07.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_08.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_09.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_10.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_11.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_12.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_13.png",
+            "characters/Run/Echo_570x720/04_SE_FrontRight/Echo_SE_14.png"
+          ]
+        },
+        {
+          "id": "run-s",
+          "name": "奔跑（下）",
+          "fps": 26,
+          "startFacing": "S",
+          "endFacing": "S",
+          "frames": [
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_01.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_02.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_03.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_04.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_05.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_06.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_07.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_08.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_09.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_10.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_11.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_12.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_13.png",
+            "characters/Run/Echo_570x720/05_S_Front/Echo_S_14.png"
+          ]
+        },
+        {
+          "id": "run-sw",
+          "name": "奔跑（左下）",
+          "fps": 26,
+          "startFacing": "SW",
+          "endFacing": "SW",
+          "frames": [
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_01.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_02.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_03.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_04.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_05.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_06.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_07.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_08.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_09.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_10.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_11.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_12.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_13.png",
+            "characters/Run/Echo_570x720/06_SW_FrontLeft/Echo_SW_14.png"
+          ]
+        },
+        {
+          "id": "run-w",
+          "name": "奔跑（左）",
+          "fps": 26,
+          "startFacing": "W",
+          "endFacing": "W",
+          "frames": [
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_01.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_02.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_03.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_04.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_05.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_06.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_07.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_08.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_09.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_10.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_11.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_12.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_13.png",
+            "characters/Run/Echo_570x720/07_W_Left/Echo_W_14.png"
+          ]
+        },
+        {
+          "id": "run-nw",
+          "name": "奔跑（左上）",
+          "fps": 26,
+          "startFacing": "NW",
+          "endFacing": "NW",
+          "frames": [
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_01.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_02.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_03.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_04.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_05.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_06.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_07.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_08.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_09.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_10.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_11.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_12.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_13.png",
+            "characters/Run/Echo_570x720/08_NW_BackLeft/Echo_NW_14.png"
+          ]
         }
       ]
     }

@@ -72,6 +72,9 @@ Version 1 fields:
     The clip plays once on appearance, starting in its authored direction.
     The NPC faces the ending direction after playback and then follows its
     route if configured. A saved route that already departed takes precedence.
+    `appearanceActionLoop: true` (「編輯 NPC…」→「循環播放」) repeats the clip as
+    an idle loop until the route departs or a story-trigger cutscene queues
+    another action; the loop always finishes its current cycle first.
   - For a character with walking sprites (currently `echo`), an optional
     `walkPath` scripts a one-time story walk, for example
     `{ "pace": 1, "start": { ...questStage requirement... }, "points": [{ "x": 430, "y": 510, "waitSeconds": 0.5, "facing": "NW" }, { "x": 500, "y": 580 }] }`.
@@ -101,14 +104,57 @@ Version 1 fields:
       when a pace is applied.
     - `start` is optional (same `questStage` shape as `presence`). Without it the
       walk starts as soon as the NPC is present; with it, when the activation
-      Stage/OBJ is reached. The walk is paused while the scene is transitioning,
+      Stage/OBJ is reached. `startByCutscene: true` (sidebar 「由劇情演出出發」)
+      ignores `start` and waits for a story-trigger cutscene's `npcWalk` step. The walk is paused while the scene is transitioning,
       a dialogue/UI is open, or the player stands in the way; the NPC turns in
       place before setting off if its idle facing is more than 45° away.
     - Once started, the story flag `npc-walk:<sceneId>:<npcId>` is saved; on later
       loads the NPC is placed at the end of its path, facing its final direction.
     - `waitSeconds` (default 0) idles at the node. `facing` (optional) turns the
       NPC to that direction at the node; otherwise it keeps the last walking
-      direction. MapEditor validates the field (clamps pace/wait, drops invalid
+      direction.
+    - `speedMultiplier` (optional, 1–2) speeds up the walk from that node
+      onward, like the player's Shift/LT boost: walk cycle and movement scale
+      together, so the feet stay planted. It applies to every following leg
+      until another node sets a value; `1` returns to normal speed. Setting a
+      rising value on successive nodes gives a gradual speed-up. MapEditor: right-click a node →
+      「從這裡開始加速」 (沿用前段速度／恢復一般速度／×1.1～×2.0／自訂…); the map
+      label shows 「加速 ×1.4」 or 「恢復 ×1」. There is no run animation; this
+      only plays the walk cycle faster.
+    - `motion` (optional, `"walk"` / `"run"`) switches the animation set from
+      that node onward, until another node sets a value (the path starts as
+      `walk`). `run` plays the character's 8-direction run cycle, which needs
+      catalog actions `run-n` … `run-nw` (Echo: `characters/Run/Echo_570x720/`,
+      14 frames at 26 fps, registered in `npc-roster.json` with
+      `"source": "run"`). Movement speed is unchanged (use `speedMultiplier` to
+      speed up); the run playback rate is derived from the walk stride ×
+      `NPC_RUN_STRIDE_RATIO` (6, measured from the run frames) so the tentacles
+      roughly stay planted. Switching restarts the new cycle at frame 1. A
+      character without run frames keeps walking. MapEditor: node right-click →
+      「從這裡開始改播動作」 (沿用前段動作／走路／奔跑); the map label shows
+      「改播奔跑」／「改播走路」. The run frames have no per-frame contact-shadow
+      samples, so running uses the generic ground shadow.
+    - `fadeOutStart` / `fadeOutEnd` (optional, `true` only) script a fade-out
+      exit. The NPC starts fading when it leaves the 「FadeOut 開始」 node
+      (after that node's wait) and is fully transparent on arriving at the
+      「FadeOut 完畢」 node, where it leaves the stage: no drawing, interaction
+      or blocker circle. Nodes after the end node are not walked and the end
+      node's wait is ignored. Without a start node only the final leg fades.
+      Because the walk flag is saved on departure, a faded-out NPC stays gone
+      on later loads and scene visits; 重播走位 clears the flag and brings it
+      back. MapEditor: node right-click → 「FadeOut 開始」／「FadeOut 完畢」
+      (one of each per path, toggled), labelled 「淡出開始」／「淡出完畢·退場」,
+      with sidebar warnings for a missing end node or ignored trailing nodes.
+    - `fadeInStart` / `fadeInEnd` (optional, `true` only) are the mirror image:
+      a path with a 「FadeIn 完畢」 node keeps the NPC invisible until the fade
+      begins (also before departure), starts fading in when leaving the
+      「FadeIn 開始」 node (or at departure without one), and is fully visible on
+      arriving at the end node. While fully invisible the NPC is not drawn,
+      cannot be talked to and has no blocker circle, but it is still present,
+      so the start condition works as usual. An appearance action on such an
+      NPC plays while it is invisible. Fade-in and fade-out are independent
+      (one node may end the fade-in and start the fade-out); opacity is their
+      product. Labels: 「淡入開始」／「淡入完畢」. MapEditor validates the field (clamps pace/wait, drops invalid
       facing, rejects non-finite coordinates) and preserves it when saving.
   - `presence` is optional. Without it the NPC is always present. With it, the
     NPC appears when the requirement's activation Stage/OBJ is reached and leaves
@@ -149,6 +195,42 @@ Version 1 fields:
   activation `width`, and `bidirectional`. While the player touches the guide
   corridor, movement input is projected onto the nearest segment and gently
   corrected toward its center line.
+- `storyTriggers[].cutscene` (optional): a story-trigger cutscene timeline,
+  edited in MapEditor with the story-trigger sidebar button 「演出時間軸…」 and
+  run by `app/cutscene.ts`. The timeline runs first; when it ends (or is
+  skipped) the trigger's own `dialogueId` plays, if set (use `dialogue` steps
+  for lines in the middle of the timeline). The trigger completes (quests,
+  rewards, once flag) after both.
+  `{ "lockInput": true, "letterbox": true, "skippable": true, "steps": [ ... ] }`
+  - `lockInput` locks player input, `letterbox` slides cinematic bars in/out,
+    `skippable` allows the usual hold-to-skip (Esc / gamepad / touch). All
+    default to `true`. When the timeline ends the input unlocks, the bars
+    retract and the camera eases back to the player.
+  - Each step is `{ "type", "delaySeconds", "wait", ...fields }`. A step starts
+    `delaySeconds` after the previous step *starts*; if the previous step has
+    `wait: true`, after it *finishes*. Steps without `wait` run in parallel.
+  - Step types and fields:
+    `wait` (`durationSeconds`) · `dialogue` (`dialogueId`) ·
+    `cameraMove` (`target`: `player`/`npc`/`point`, `npcId` + `follow`,
+    `pointId` = a teleport point ID or `x`/`y`, `durationSeconds`, `zoom` 1–2.5) ·
+    `cameraReturn` (`durationSeconds`) · `cameraShake` (`amplitude` px,
+    `durationSeconds`, `count`) · `npcAction` (`npcId`, `actionId`, `loop`,
+    `interrupt`; without `interrupt` a looping clip finishes its cycle first) ·
+    `npcWalk` (`npcId`; finishes when the walk ends or the NPC fades out) ·
+    `npcFace` (`npcId`, `facing`) · `npcVisible` (`npcId`, `visible`,
+    `durationSeconds` fade; hiding saves `npc-hidden:<sceneId>:<npcId>`) ·
+    `playerFace` (`facing`) · `fadeToBlack` / `fadeFromBlack` / `flashWhite`
+    (`durationSeconds`) · `letterbox` (`visible`, `durationSeconds`) ·
+    `subtitle` (`text`, `durationSeconds` fade, `holdSeconds`) ·
+    `audio` (`eventName`) · `bgm` (`eventId`, `clear`) ·
+    `setFlag` (`flagId`, `value`) · `startQuest` (`questId`) ·
+    `activateObjective` (`objectiveId`).
+  - During a cutscene NPC walks and actions keep running even though input is
+    locked, a dialogue is open or the screen is black; only the options menu
+    pauses them. The camera stays within the map bounds.
+  - Skipping applies results instead of playing them: NPC walks jump to their
+    end (a fade-out walk removes the NPC), actions finish, flags/quests are
+    set, camera/screen effects are dropped and dialogues are not replayed.
 - `worldLayout`: world-space placement used by MapEditor map-page navigation.
   Pages whose bounds touch are exposed through the four canvas arrows. The
   editor writes a newly created page immediately beside the current page while

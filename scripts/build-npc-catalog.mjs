@@ -16,6 +16,7 @@ const root = new URL('../', import.meta.url);
 const IDLE_DIR = 'characters/idle';
 const PLAYER_FOLDER = 'Transparent_570x720';
 const DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const RUN_ACTION_PREFIX = 'run-';
 const ID_PATTERN = /^[a-z][a-z0-9_-]*$/;
 
 // 可見身體範圍＝不透明度 ≥ 128 的外框
@@ -100,18 +101,28 @@ function walkingFrames(folder, idleFiles) {
   }));
 }
 
-function characterActions(folder, definitions, sprites) {
+function characterActions(folder, definitions, sprites, idleFiles) {
   const ids = new Set();
-  return definitions.map(({ id, name, fps, frameCount, startFacing, endFacing }) => {
+  return definitions.map(({ id, name, fps, frameCount, startFacing, endFacing, source }) => {
     if (!ID_PATTERN.test(id) || ids.has(id) || typeof name !== 'string' || !name.trim() ||
         !Number.isFinite(fps) || fps <= 0 || !Number.isInteger(frameCount) || frameCount < 2 ||
         !Object.hasOwn(sprites, startFacing) || !Object.hasOwn(sprites, endFacing)) {
       throw new Error(`Invalid NPC action: ${folder}/${id}`);
     }
     ids.add(id);
-    const base = `characters/actions/${folder}/${id}`;
+    let base = `characters/actions/${folder}/${id}`;
+    let framePattern = /^[\w-]+_(\d+)\.png$/;
+    if (source === 'run') {
+      if (!/^[\w-]+$/.test(folder) || id !== RUN_ACTION_PREFIX + startFacing.toLowerCase() || endFacing !== startFacing) {
+        throw new Error(`Invalid NPC run action: ${folder}/${id}`);
+      }
+      base = `characters/Run/${folder}/${idleFiles[startFacing].slice(0, -4)}`;
+      framePattern = new RegExp(`^[\\w-]+_${startFacing}_(\\d{2})\\.png$`);
+    } else if (source !== undefined) {
+      throw new Error(`Unknown NPC action source: ${folder}/${id}`);
+    }
     const files = readdirSync(new URL(`public/${base}/`, root))
-      .map(name => ({ name, number: Number(name.match(/^[\w-]+_(\d+)\.png$/)?.[1]) }))
+      .map(name => ({ name, number: Number(name.match(framePattern)?.[1]) }))
       .filter(frame => Number.isInteger(frame.number)).sort((a, b) => a.number - b.number);
     if (files.length !== frameCount || files.some((frame, index) => frame.number !== index + 1)) {
       throw new Error(`Incomplete NPC action sequence: ${base}`);
@@ -166,7 +177,7 @@ const characters = folders.map(folder => {
     if (walk) sprite.bootAnchors = null;
     return [direction, sprite];
   }));
-  const actions = entry?.actions ? characterActions(folder, entry.actions, sprites) : [];
+  const actions = entry?.actions ? characterActions(folder, entry.actions, sprites, files) : [];
   return { id, name, folder, sprites, ...(walk ? { walk: { fps: 26, frames: walk } } : {}),
     ...(actions.length ? { actions } : {}) };
 });

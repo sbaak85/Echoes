@@ -30,6 +30,7 @@ import {
   getSceneNpcActionRenderData, getSceneNpcAppearanceAction, getSceneNpcRenderData, getSceneNpcWalkEnd,
   isPointOnNpcBody, isSceneNpcPresent, remapSceneNpcWalkElapsed,
   isSceneNpcVisible, normalizeNpcCatalog, sampleNpcAction, sampleSceneNpcWalk, stepFacing,
+  getSceneNpcWalkOpacity, hasSceneNpcWalkFadeExit, hasSceneNpcWalkFadeIn, getNpcRunAsset, getSceneNpcWalkSequenceAsset,
   type NpcActionAsset, type NpcDirection, type NpcWalkAsset, type NpcWalkSegment, type SceneNpc, type SceneNpcDefinition,
 } from "./scene-npcs";
 import { drawCharacterGroundShadow } from "./character-ground-shadow";
@@ -102,6 +103,7 @@ import {
 import mapTest01Scene from "../public/maps/map_test01.scene.json";
 import mapTest02Scene from "../public/maps/map_test02.scene.json";
 import mapScene06BScene from "../public/maps/map_scene_06B.scene.json";
+import mapTest09Scene from "../public/maps/map_test09.scene.json";
 import shipInteriorScene from "../public/maps/ship_interior.scene.json";
 import shipInteriorEffects from "../public/effects/ship_interior.effects.json";
 import chapter02AtmosphereEntryParams from "../public/effects/chapter02_atmosphere_entry.json";
@@ -272,6 +274,7 @@ import {
   capChapter02CountdownAfterCircuit,
   shouldPlayChapter02CircuitDialogue,
 } from "./chapter02-circuit-failure.ts";
+import { CutsceneRunner, easeCutsceneCamera, getCutsceneStepDefaultDuration, normalizeCutscene, type Cutscene, type CutsceneStep } from "./cutscene.ts";
 import { CHAPTER02_CIRCUIT_SHAKE, CHAPTER02_CIRCUIT_SHAKE_FADE_PORTION, CHAPTER02_SHAKE_AUDIO_EVENTS, CHAPTER02_SHAKE_FLAG, CHAPTER02_SHAKE_LEVELS, CHAPTER02_SHAKE_STRONG_FLAG, LoopingCameraShake, RepeatingCameraShake, ScriptedCameraShake } from "./camera-shake.ts";
 import { NAV_TERMINAL_INTERACTION_ID, NAV_TERMINAL_MESSAGE_CHANNEL } from "./nav-terminal-minigame.ts";
 import { STAR_CARDS_INTERACTION_ID, STAR_CARDS_REPLAY_INTERACTION_ID, STAR_CARDS_TUTORIAL_STARTED_FLAG, STAR_CARDS_QUEST_ID, STAR_CARDS_OBJECTIVE_ID, STAR_CARDS_INTRO_DIALOGUE_ID, STAR_CARDS_INTRO_PLAYED_FLAG, shouldStartStarCardsTutorial, completeStarCardsQuestMatch, getStarCardsPostMatchDialogueId, getStarCardsInteractionPlan } from "./star-cards-quest-flow.ts";
@@ -838,6 +841,8 @@ type StoryTriggerZone = {
   once?: boolean;
   dialogueId: string;
   triggerDelaySeconds?: number;
+  /** 演出時間軸（鏡頭、NPC、畫面、對話等步驟）；有步驟時取代 dialogueId，格式見 app/cutscene.ts */
+  cutscene?: unknown;
   startQuestIds?: string[];
   activateObjectiveIds?: string[];
   survivalRequirements?: SurvivalRequirements;
@@ -934,7 +939,7 @@ type SceneFile = {
 type SceneConnection = NonNullable<SceneFile["connections"]>[number];
 
 const SCENE_REGISTRY = new Map<string, SceneFile>(
-  [mapTest01Scene, mapTest02Scene, mapScene06BScene, shipInteriorScene].map((scene) => {
+  [mapTest01Scene, mapTest02Scene, mapScene06BScene, mapTest09Scene, shipInteriorScene].map((scene) => {
     const typedScene = (scene.sceneId === "ship_interior"
       ? { ...scene, worldLayout: { x: 0, y: 0, layer: -2 } }
       : scene) as SceneFile;
@@ -3764,6 +3769,23 @@ function getCollisionSlidePosition(
   return null;
 }
 
+/** 劇情演出在遊戲迴圈這一側的操作（鏡頭、NPC、主角、遊戲時間計時）；由遊戲迴圈的 effect 提供 */
+type CutsceneWorldApi = {
+  prepare: (cutscene: Cutscene) => void;
+  wait: (seconds: number) => Promise<void>;
+  cameraMove: (step: CutsceneStep, instant: boolean) => Promise<void>;
+  cameraReturn: (durationSeconds: number, instant: boolean) => Promise<void>;
+  endCamera: (instant: boolean) => void;
+  npcAction: (step: CutsceneStep, instant: boolean) => Promise<void>;
+  settleNpcAction: (npcId: string) => void;
+  npcWalk: (npcId: string, instant: boolean) => Promise<void>;
+  settleNpcWalk: (npcId: string) => void;
+  npcFace: (npcId: string, facing: NpcDirection) => void;
+  npcVisible: (npcId: string, visible: boolean, durationSeconds: number, instant: boolean) => Promise<void>;
+  settleNpcVisible: (npcId: string) => void;
+  playerFace: (facing: Direction) => void;
+};
+
 function getSceneZoom(viewportWidth: number, viewportHeight: number) {
   // 窄螢幕手機：地圖也依螢幕短邊等比縮小，與 412 寬手機看到的範圍比例一致（見 getPhoneDensityFactor）
   const baseZoom = clamp(
@@ -3773,8 +3795,11 @@ function getSceneZoom(viewportWidth: number, viewportHeight: number) {
   ) * getPhoneDensityFactor();
   // 全螢幕等非 16:9 畫面可能比地圖還寬／高：放大到可視範圍不超過地圖，
   // 避免露出地圖外的空白或相鄰場景（一般 16:9 舞台不受影響）
-  return Math.max(baseZoom, viewportWidth / WORLD.width, viewportHeight / WORLD.height);
+  return Math.max(baseZoom, viewportWidth / WORLD.width, viewportHeight / WORLD.height) * cutsceneZoomFactor;
 }
+
+/** 劇情演出的鏡頭縮放倍率（1＝一般）；由演出的「鏡頭移動」步驟在遊戲迴圈中漸變，所有座標換算一起套用 */
+let cutsceneZoomFactor = 1;
 
 /** 攝影機焦點：腳底往上多少比例的角色高度（0 = 腳底、0.5 = 身體中間）。手機畫面較矮，角色需更置中 */
 const CAMERA_FOCUS_HEIGHT_RATIO_DESKTOP = 0.25;
@@ -4258,6 +4283,15 @@ export function MovementLab() {
   const storyReadyEmittedRef = useRef(false);
   const storyInputLockedRef = useRef(false);
   const storyFlowActiveRef = useRef(false);
+  // 劇情觸發區的演出時間軸（app/cutscene.ts）
+  const cutsceneRunnerRef = useRef<CutsceneRunner | null>(null);
+  if (!cutsceneRunnerRef.current) cutsceneRunnerRef.current = new CutsceneRunner();
+  const cutsceneActiveRef = useRef(false);
+  const cutsceneWorldRef = useRef<CutsceneWorldApi | null>(null);
+  const cutsceneShakeRef = useRef<ScriptedCameraShake | null>(null);
+  if (!cutsceneShakeRef.current) cutsceneShakeRef.current = new ScriptedCameraShake({ amplitudeX: 6, amplitudeY: 6, durationSeconds: 0.6, count: 6 }, 0.4);
+  const [cutsceneLetterbox, setCutsceneLetterbox] = useState({ visible: false, durationMs: 500 });
+  const [cutsceneFlash, setCutsceneFlash] = useState<{ sequence: number; durationMs: number } | null>(null);
   const pendingChapterStartRef = useRef<{
     chapter: number;
     blackAlreadyVisible: boolean;
@@ -8769,7 +8803,7 @@ export function MovementLab() {
     });
     events.on("storyZoneEntered", async ({ zoneId }) => {
       const zone = SCENE_STORY_TRIGGERS.find((item) => item.id === zoneId);
-      if (!zone || storyFlowActiveRef.current) return;
+      if (!zone || storyFlowActiveRef.current || cutsceneActiveRef.current) return;
       const completionId = `story-zone:${SCENE_DATA.sceneId}:${zone.id}`;
       if (
         zone.once &&
@@ -8777,15 +8811,24 @@ export function MovementLab() {
       ) {
         return;
       }
-      const result = await dialogueManager.playRegistered(
+      // 有演出時間軸：先跑演出（或被跳過），再播觸發區設定的對話 ID（有填才播）；沒有演出時照舊只播對話
+      const cutscene = normalizeCutscene(zone.cutscene);
+      const playZoneDialogue = async () => (await dialogueManager.playRegistered(
         zone.dialogueId,
         {
           id: completionId,
           label: zone.label,
           type: "dialogue",
         },
-      );
-      if (!result.completed || !completeStoryTriggerRef.current(zone)) return;
+      )).completed;
+      let completed: boolean;
+      if (cutscene) {
+        completed = (await runStoryCutscene(cutscene, completionId)) !== null;
+        if (completed && zone.dialogueId.trim()) completed = await playZoneDialogue();
+      } else {
+        completed = await playZoneDialogue();
+      }
+      if (!completed || !completeStoryTriggerRef.current(zone)) return;
       const questManager = questRuntimeManagerRef.current;
       if (questManager) {
         questGameEventSequenceRef.current += 1;
@@ -8813,6 +8856,152 @@ export function MovementLab() {
       currentChapter: storyProgressRef.current.currentChapter,
     });
   }, [storyReady]);
+
+  /** 執行劇情觸發區的演出時間軸；已有演出在跑時回傳 null */
+  const runStoryCutscene = async (cutscene: Cutscene, cutsceneId: string) => {
+    const runner = cutsceneRunnerRef.current!;
+    if (runner.isRunning) return null;
+    const world = () => cutsceneWorldRef.current;
+    const wait = (seconds: number) =>
+      world()?.wait(seconds) ?? new Promise<void>((resolve) => window.setTimeout(resolve, seconds * 1000));
+    const durationOf = (step: CutsceneStep) => step.durationSeconds ?? getCutsceneStepDefaultDuration(step.type);
+    const execute = async (step: CutsceneStep, instant: boolean): Promise<void> => {
+      const seconds = durationOf(step);
+      switch (step.type) {
+        case "wait":
+          if (!instant) await wait(seconds);
+          return;
+        case "dialogue":
+          // 跳過時不補播對話
+          if (instant || !step.dialogueId) return;
+          await dialogueManager.playRegistered(step.dialogueId, {
+            id: `cutscene:${cutsceneId}:${step.dialogueId}`, label: step.dialogueId, type: "dialogue",
+          });
+          return;
+        case "cameraMove":
+          if (!instant) await world()?.cameraMove(step, false);
+          return;
+        case "cameraReturn":
+          if (!instant) await world()?.cameraReturn(seconds, false);
+          return;
+        case "cameraShake":
+          if (instant) return;
+          cutsceneShakeRef.current?.requestWith({
+            amplitudeX: step.amplitude ?? 6, amplitudeY: step.amplitude ?? 6,
+            durationSeconds: Math.max(0.05, seconds), count: step.count ?? Math.max(1, Math.round(seconds * 10)),
+          });
+          await wait(seconds);
+          return;
+        case "npcAction":
+          await world()?.npcAction(step, instant);
+          return;
+        case "npcWalk":
+          if (step.npcId) await world()?.npcWalk(step.npcId, instant);
+          return;
+        case "npcFace":
+          if (step.npcId && step.facing) world()?.npcFace(step.npcId, step.facing);
+          return;
+        case "npcVisible":
+          if (step.npcId) await world()?.npcVisible(step.npcId, step.visible !== false, seconds, instant);
+          return;
+        case "playerFace":
+          if (step.facing) world()?.playerFace(step.facing);
+          return;
+        case "fadeToBlack":
+        case "fadeFromBlack":
+          // 跳過時黑幕由跳過流程接手
+          if (instant || storySkipBlackoutGuardRef.current) return;
+          fadeBlackScreen(step.type === "fadeToBlack" ? 255 : 0, seconds * 1000);
+          await wait(seconds);
+          return;
+        case "flashWhite":
+          if (instant) return;
+          setCutsceneFlash({ sequence: Date.now(), durationMs: seconds * 1000 });
+          await wait(seconds);
+          return;
+        case "letterbox":
+          setCutsceneLetterbox({ visible: step.visible !== false, durationMs: instant ? 0 : seconds * 1000 });
+          if (!instant) await wait(seconds);
+          return;
+        case "subtitle": {
+          if (instant || !step.text) return;
+          const fadeMs = seconds * 1000;
+          const holdMs = (step.holdSeconds ?? 2) * 1000;
+          const sequence = Date.now();
+          setStoryCenteredText({ lines: step.text.split("\n"), fadeInMs: fadeMs, holdMs, fadeOutMs: fadeMs, sequence });
+          await wait((fadeMs * 2 + holdMs) / 1000);
+          setStoryCenteredText((current) => current?.sequence === sequence ? null : current);
+          return;
+        }
+        case "audio":
+          if (!instant && step.eventName && step.eventName in AUDIO_EVENT_CONFIG) playOneShotAudio(step.eventName as AudioEventName);
+          return;
+        case "bgm":
+          if (!step.eventId) return;
+          if (step.clear) bgmDirectorRef.current?.clearEvent(step.eventId);
+          else bgmDirectorRef.current?.triggerEvent(step.eventId);
+          return;
+        case "setFlag":
+          if (step.flagId) setStoryFlag(step.flagId, step.value !== false);
+          return;
+        case "startQuest": {
+          const manager = questRuntimeManagerRef.current;
+          if (!manager || !step.questId) return;
+          const clock = getGameClock(survivalStateRef.current.gameMinutes);
+          manager.requestQuestStart(step.questId, clock.day, clock.hour * 60 + clock.minute);
+          saveQuestSaveData(manager.exportSave());
+          return;
+        }
+        case "activateObjective": {
+          const manager = questRuntimeManagerRef.current;
+          if (!manager || !step.objectiveId) return;
+          if (manager.activateObjective(step.objectiveId)) saveQuestSaveData(manager.exportSave());
+          return;
+        }
+      }
+    };
+    return runner.run(cutscene, {
+      wait,
+      begin: () => {
+        cutsceneActiveRef.current = true;
+        // 可跳過的演出沿用劇情長按跳過（storyFlowActive 開著時才接受長按）
+        if (cutscene.skippable) {
+          storyFlowActiveRef.current = true;
+          setStoryFlowActive(true);
+        }
+        if (cutscene.lockInput) {
+          storyInputLockedRef.current = true;
+          setStoryInputLocked(true);
+          setInventoryPanelOpen(false);
+        }
+        if (cutscene.letterbox) setCutsceneLetterbox({ visible: true, durationMs: 500 });
+        world()?.prepare(cutscene);
+      },
+      execute: (step, context) => execute(step, context.instant),
+      settle: (step) => {
+        if (!step.npcId) return;
+        if (step.type === "npcWalk") world()?.settleNpcWalk(step.npcId);
+        else if (step.type === "npcAction") world()?.settleNpcAction(step.npcId);
+        else if (step.type === "npcVisible") world()?.settleNpcVisible(step.npcId);
+      },
+      finish: (_, skipped) => {
+        cutsceneActiveRef.current = false;
+        setCutsceneLetterbox({ visible: false, durationMs: skipped ? 0 : 500 });
+        world()?.endCamera(skipped);
+        // 跳過時由跳過流程在黑幕退場後解除鎖定
+        if (skipped) return;
+        if (cutscene.lockInput) {
+          storyInputLockedRef.current = false;
+          setStoryInputLocked(false);
+        }
+        if (cutscene.skippable) {
+          storyFlowActiveRef.current = false;
+          setStoryFlowActive(false);
+          cancelStorySkipHold();
+        }
+      },
+    });
+  };
 
   const cancelStorySkipHold = (suppressClick = false) => {
     const hold = storySkipHoldRef.current;
@@ -8872,6 +9061,7 @@ export function MovementLab() {
       setDialogueHistoryView(null);
       dialogueManager.cancelCurrent();
     } finally {
+      cutsceneRunnerRef.current?.skip();
       chapterFlowManager.requestSkip();
     }
   };
@@ -10596,7 +10786,23 @@ export function MovementLab() {
       action: NpcActionAsset;
       elapsed: number;
       pose: ReturnType<typeof sampleNpcAction>;
+      /** 循環播放（出場動作循環、演出的循環動作） */
+      loop?: boolean;
+      /** 演出排在目前循環這一輪播完後接著播的動作 */
+      next?: { action: NpcActionAsset; loop: boolean };
     }>();
+    // 劇情演出：等 NPC 動作／走位做完的通知、演出要求出發的路線、演出的顯示／隱藏漸變
+    const npcActionWaiters = new Map<string, Array<() => void>>();
+    const npcWalkWaiters = new Map<string, Array<() => void>>();
+    const npcWalkCutsceneRequests = new Set<string>();
+    const npcVisibilityFades = new Map<string, { from: number; to: number; elapsed: number; duration: number; done: Array<() => void> }>();
+    const getNpcHiddenFlag = (npcId: string, sceneId = SCENE_DATA.sceneId) => `npc-hidden:${sceneId}:${npcId}`;
+    const resolveWaiters = (waiters: Map<string, Array<() => void>>, npcId: string) => {
+      const list = waiters.get(npcId);
+      if (!list) return;
+      waiters.delete(npcId);
+      for (const resolve of list) resolve();
+    };
     // NPC 移動路線（劇情走位）：只處理目前場景的 NPC。離開場景時清掉，回來時已出發的 NPC 直接站在終點
     const npcWalkStates = new Map<SceneNpcDefinition, {
       segments: NpcWalkSegment[];
@@ -10616,6 +10822,14 @@ export function MovementLab() {
     const isSceneNpcOnStage = (npc: SceneNpcDefinition, sceneId = SCENE_DATA.sceneId) => {
       // 第二章任務 6 OBJ_02 完成當下，船艙的 4 名 NPC 完全離場
       if (sceneId === RED_ALERT_SCENE_ID && hasChapter02CrewDeparted(npc.id, crewDepartureQuery)) return false;
+      // 劇情演出的「NPC 消失」：旗標記住，讀檔後也不出現（淡出進行中仍在場）
+      if (storyProgressRef.current.storyFlags[getNpcHiddenFlag(npc.id, sceneId)] === true &&
+          !(sceneId === SCENE_DATA.sceneId && npcVisibilityFades.has(npc.id))) return false;
+      // 移動路線以淡出退場結束：已出發且（不在走或已走完）＝已退場；讀檔或回到場景也不再出現（重播走位會清掉旗標）
+      if (hasSceneNpcWalkFadeExit(npc.walkPath) && storyProgressRef.current.storyFlags[`npc-walk:${sceneId}:${npc.id}`] === true) {
+        const walking = sceneId === SCENE_DATA.sceneId ? npcWalkStates.get(npc) : undefined;
+        if (!walking || walking.elapsed >= (walking.segments[0]?.fade?.end ?? 0)) return false;
+      }
       let requirements = npcPresenceRequirements.get(npc);
       if (!requirements) {
         requirements = normalizeInteractionUseRequirements(
@@ -10654,6 +10868,17 @@ export function MovementLab() {
       );
       return placement ? { ...npc, x: placement.x, y: placement.y, facing: placement.facing as SceneNpcDefinition["facing"] } : npc;
     };
+    /**
+     * 路線淡入／淡出的不透明度：走位中照時間軸；淡入路線還沒出發時看不到（0）。
+     * 0 的 NPC 不畫、不能對話、不擋路（仍算在場，出發條件照常判斷）。
+     */
+    const getSceneNpcFadeOpacity = (npc: SceneNpcDefinition, sceneId = SCENE_DATA.sceneId) => {
+      const fade = sceneId === SCENE_DATA.sceneId ? npcVisibilityFades.get(npc.id) : undefined;
+      const cutsceneOpacity = fade ? fade.from + (fade.to - fade.from) * Math.min(1, fade.duration > 0 ? fade.elapsed / fade.duration : 1) : 1;
+      const state = sceneId === SCENE_DATA.sceneId ? npcWalkStates.get(npc) : undefined;
+      if (state) return getSceneNpcWalkOpacity(state.segments, state.elapsed) * cutsceneOpacity;
+      return hasSceneNpcWalkFadeIn(npc.walkPath) && storyProgressRef.current.storyFlags[`npc-walk:${sceneId}:${npc.id}`] !== true ? 0 : cutsceneOpacity;
+    };
     const getSceneNpcPlacement = (scene: SceneFile, npc: SceneNpcDefinition): SceneNpcDefinition => {
       const placed = placeSceneNpc(scene, npc);
       if (placed !== npc) return placed;
@@ -10664,6 +10889,8 @@ export function MovementLab() {
     };
     /** 出發條件：沒設定＝出場就出發；有設定時與出場條件相同的判斷（啟用條件成立） */
     const isNpcWalkStartReady = (npc: SceneNpcDefinition) => {
+      // 由劇情演出出發：等演出的「NPC 開始走位」步驟
+      if (npc.walkPath?.startByCutscene) return npcWalkCutsceneRequests.has(npc.id);
       const start = npc.walkPath?.start;
       if (!start) return true;
       let requirements = npcWalkStartRequirements.get(npc);
@@ -10686,6 +10913,8 @@ export function MovementLab() {
         tuning: npc.characterId === "echo" ? echoWalkTuningRef.current : getNpcWalkTuning(npc.characterId),
         route: (from, to) => findNpcRoute(from, to, radius),
         gait: (facing) => getWalkGait(walk.frames[facing]),
+        // 節點設「奔跑」時改播奔跑圖（角色有 run-n～run-nw 八方向奔跑動作才有）
+        runFps: getNpcRunAsset(NPC_CATALOG.characters[npc.characterId])?.fps,
         pixelScale: (facing) => {
           const sprite = NPC_CATALOG.characters[npc.characterId]?.sprites[facing];
           return sprite ? getNpcBodyHeight(NPC_CATALOG, facing, npc.scale, sizeRef.current) / sprite.bodyHeight : NaN;
@@ -10725,10 +10954,12 @@ export function MovementLab() {
       // 只開著選項（調整走路動態時）路線照走，邊調邊看；對話、劇情鎖定或其他介面仍會暫停
       const tuningInOptions = optionsOpenRef.current && !dialoguePlaybackRef.current && !storyInputLockedRef.current &&
         !restartConfirmationOpenRef.current && !saveDataDialogRef.current;
+      // 劇情演出進行中：鎖操作、對話、黑畫面都不暫停 NPC（演出本來就要 NPC 在這些時候動），只有選單會暫停
+      const cutsceneDriving = cutsceneActiveRef.current && !optionsOpenRef.current;
       const paused = document.hidden || !portableSaveHydratedRef.current || sceneTransitioningRef.current ||
-        blackScreenOpacityRef.current > 0 || (isWorldInteractionBlockedByUi() && !tuningInOptions);
+        (!cutsceneDriving && (blackScreenOpacityRef.current > 0 || (isWorldInteractionBlockedByUi() && !tuningInOptions)));
       for (const npc of getSceneNpcs(SCENE_DATA).npcs.values()) {
-        if (!npc.walkPath && !npc.appearanceAction) continue;
+        if (!npc.walkPath && !npc.appearanceAction && !npcActionStates.has(npc)) continue;
         if (!isSceneNpcOnStage(npc) || placeSceneNpc(SCENE_DATA, npc) !== npc) {
           npcActionStates.delete(npc);
           continue;
@@ -10743,7 +10974,22 @@ export function MovementLab() {
           action.elapsed += deltaTime;
           action.pose = sampleNpcAction(action.action, action.elapsed);
           if (action.pose) continue;
+          // 這一輪播完：演出排了下一個動作就接著播；循環動作在出發（或演出要求出發）前重播
+          if (action.next) {
+            action.action = action.next.action;
+            action.loop = action.next.loop;
+            action.next = undefined;
+            action.elapsed = 0;
+            action.pose = sampleNpcAction(action.action, 0);
+            continue;
+          }
+          if (action.loop && !departed && !npcWalkCutsceneRequests.has(npc.id)) {
+            action.elapsed = 0;
+            action.pose = sampleNpcAction(action.action, 0);
+            continue;
+          }
           npcRuntimeFacing.set(`${SCENE_DATA.sceneId}:${npc.id}`, { facing: action.action.endFacing, lastStepAt: 0 });
+          resolveWaiters(npcActionWaiters, npc.id);
         } else if (!action && !departed) {
           const configured = getSceneNpcAppearanceAction(npc, NPC_CATALOG);
           if (configured) {
@@ -10751,7 +10997,9 @@ export function MovementLab() {
             const ready = getNpcSequenceLoadState(configured.frames, sprite?.width, sprite?.height);
             if (ready === undefined || (ready && paused)) continue;
             if (ready) {
-              npcActionStates.set(npc, { action: configured, elapsed: 0, pose: sampleNpcAction(configured, 0) });
+              npcActionStates.set(npc, {
+                action: configured, elapsed: 0, pose: sampleNpcAction(configured, 0), loop: npc.appearanceActionLoop === true,
+              });
               continue;
             }
           }
@@ -10769,14 +11017,17 @@ export function MovementLab() {
           npcWalkStates.set(npc, state);
           if (departed) continue;
           // 路線會用到的走路方向一次預載，轉角時不會停下來等圖
-          for (const facing of new Set(segments.map(segment => segment.to.facing))) getNpcSequenceLoadState(walk.frames[facing]);
+          const runAsset = getNpcRunAsset(character);
+          for (const segment of segments) getNpcSequenceLoadState(getSceneNpcWalkSequenceAsset(segment, walk, runAsset).frames[segment.to.facing]);
           setStoryFlag(flag, true);
+          npcWalkCutsceneRequests.delete(npc.id);
         }
         if (paused) { state.frame = null; continue; }
         const total = state.segments.at(-1)?.dwellEnd ?? 0;
         if (state.elapsed >= total) { state.frame = null; continue; }
         const nextTime = Math.min(total, state.elapsed + deltaTime);
-        const pose = sampleSceneNpcWalk(state.segments, nextTime, walk);
+        const run = getNpcRunAsset(character);
+        const pose = sampleSceneNpcWalk(state.segments, nextTime, walk, run);
         if (!pose) continue;
         const current = state.pose ?? { x: npc.x, y: npc.y, facing: npc.facing, frame: null };
         if (pose.frame) {
@@ -10796,7 +11047,10 @@ export function MovementLab() {
             continue;
           }
         }
-        const ready = pose.frame ? getNpcSequenceLoadState(walk.frames[pose.facing]) : false;
+        const poseSegment = state.segments.find(segment => nextTime < segment.dwellEnd);
+        const ready = pose.frame
+          ? getNpcSequenceLoadState(getSceneNpcWalkSequenceAsset(poseSegment ?? {}, walk, run).frames[pose.facing])
+          : false;
         if (ready === undefined) {
           state.frame = null;
           continue;
@@ -10806,6 +11060,240 @@ export function MovementLab() {
         state.frame = ready ? pose.frame : null;
       }
     };
+    // ── 劇情演出（劇情觸發區 cutscene）：遊戲迴圈這一側 ──
+    // 計時用遊戲時間（選單開著時不前進）；鏡頭覆寫在 update 的鏡頭區塊套用
+    const cutsceneTimers: Array<{ remaining: number; resolve: () => void }> = [];
+    type CutsceneCameraState = {
+      /** 目前要對準的世界座標（已含角色焦點高度）；null＝目標不見了，停在最後位置 */
+      focus: () => Point | null;
+      last: Point | null;
+      from: Point;
+      elapsed: number;
+      duration: number;
+      zoomFrom: number;
+      zoomTo: number;
+      /** 回到主角：轉場結束後交還一般跟隨 */
+      releasing: boolean;
+      done: Array<() => void>;
+    };
+    let cutsceneCamera: CutsceneCameraState | null = null;
+    const findCutsceneNpc = (npcId: string | undefined) =>
+      npcId ? getSceneNpcs(SCENE_DATA).npcs.get(npcId) ?? null : null;
+    const getNpcCameraFocus = (npc: SceneNpcDefinition): Point => {
+      const placed = getSceneNpcPlacement(SCENE_DATA, npc);
+      return { x: placed.x, y: getCameraFocusY(placed.y) };
+    };
+    const setCutsceneCamera = (focus: () => Point | null, durationSeconds: number, zoomTo: number, releasing: boolean) =>
+      new Promise<void>((resolve) => {
+        const previous = cutsceneCamera;
+        if (previous) for (const done of previous.done) done();
+        cutsceneCamera = {
+          focus, last: null, from: { x: camera.x, y: camera.y }, elapsed: 0, duration: Math.max(0, durationSeconds),
+          zoomFrom: cutsceneZoomFactor, zoomTo, releasing, done: [resolve],
+        };
+      });
+    /** 每幀：推進演出鏡頭，回傳要放的鏡頭位置；沒有演出鏡頭時回傳 null（一般跟隨主角） */
+    const advanceCutsceneCamera = (deltaTime: number): Point | null => {
+      const state = cutsceneCamera;
+      if (!state) return null;
+      if (!optionsOpenRef.current) state.elapsed += deltaTime;
+      const progress = state.duration > 0 ? Math.min(1, state.elapsed / state.duration) : 1;
+      const eased = easeCutsceneCamera(progress);
+      cutsceneZoomFactor = state.zoomFrom + (state.zoomTo - state.zoomFrom) * eased;
+      const zoom = getSceneZoom(viewportWidth, viewportHeight);
+      const focus = state.focus() ?? state.last ?? { x: camera.x, y: camera.y };
+      state.last = focus;
+      const target = {
+        x: getCameraCoordinate(focus.x, viewportWidth, WORLD.width, zoom),
+        y: getCameraCoordinate(focus.y, viewportHeight, WORLD.height, zoom),
+      };
+      const position = progress < 1
+        ? { x: state.from.x + (target.x - state.from.x) * eased, y: state.from.y + (target.y - state.from.y) * eased }
+        : target;
+      if (progress >= 1) {
+        const done = state.done;
+        state.done = [];
+        for (const resolve of done) resolve();
+        if (state.releasing && cutsceneCamera === state) cutsceneCamera = null;
+      }
+      return position;
+    };
+    /** 每幀：演出計時、NPC 顯示漸變、走位完成通知 */
+    const updateCutsceneWorld = (deltaTime: number) => {
+      if (optionsOpenRef.current || document.hidden) return;
+      for (let index = cutsceneTimers.length - 1; index >= 0; index--) {
+        const timer = cutsceneTimers[index];
+        timer.remaining -= deltaTime;
+        if (timer.remaining > 0) continue;
+        cutsceneTimers.splice(index, 1);
+        timer.resolve();
+      }
+      for (const [npcId, fade] of npcVisibilityFades) {
+        fade.elapsed += deltaTime;
+        if (fade.elapsed < fade.duration) continue;
+        npcVisibilityFades.delete(npcId);
+        if (fade.to <= 0) setStoryFlag(getNpcHiddenFlag(npcId), true);
+        for (const resolve of fade.done) resolve();
+      }
+      for (const npcId of [...npcWalkWaiters.keys()]) {
+        const npc = findCutsceneNpc(npcId);
+        if (!npc) { resolveWaiters(npcWalkWaiters, npcId); continue; }
+        if (npcWalkCutsceneRequests.has(npcId) && isSceneNpcOnStage(npc)) continue;
+        const state = npcWalkStates.get(npc);
+        const total = state?.segments.at(-1)?.dwellEnd ?? 0;
+        if (!state || state.elapsed >= total || !isSceneNpcOnStage(npc)) resolveWaiters(npcWalkWaiters, npcId);
+      }
+    };
+    const finishNpcActionInstantly = (npc: SceneNpcDefinition, action: NpcActionAsset) => {
+      npcActionStates.set(npc, { action, elapsed: Number.MAX_SAFE_INTEGER, pose: null });
+      npcRuntimeFacing.set(`${SCENE_DATA.sceneId}:${npc.id}`, { facing: action.endFacing, lastStepAt: 0 });
+      resolveWaiters(npcActionWaiters, npc.id);
+    };
+    cutsceneWorldRef.current = {
+      prepare: (cutscene) => {
+        // 演出會用到的動作圖先預載，播的時候不會停下來等圖
+        for (const step of cutscene.steps) {
+          if (step.type !== "npcAction") continue;
+          const npc = findCutsceneNpc(step.npcId);
+          const character = npc ? NPC_CATALOG.characters[npc.characterId] : undefined;
+          const action = character?.actions?.find((item) => item.id === step.actionId);
+          const sprite = action ? character?.sprites[action.startFacing] : undefined;
+          if (action) getNpcSequenceLoadState(action.frames, sprite?.width, sprite?.height);
+        }
+      },
+      wait: (seconds) => new Promise<void>((resolve) => {
+        if (seconds <= 0) resolve(); else cutsceneTimers.push({ remaining: seconds, resolve });
+      }),
+      cameraMove: (step, instant) => {
+        const zoom = step.zoom ?? 1;
+        const duration = instant ? 0 : step.durationSeconds ?? 1;
+        if (step.target === "npc") {
+          const npc = findCutsceneNpc(step.npcId);
+          if (!npc) { console.warn(`[Cutscene] 找不到 NPC ${step.npcId}`); return Promise.resolve(); }
+          const fixed = getNpcCameraFocus(npc);
+          return setCutsceneCamera(() => {
+            if (!step.follow) return fixed;
+            return isSceneNpcOnStage(npc) ? getNpcCameraFocus(npc) : null;
+          }, duration, zoom, false);
+        }
+        if (step.target === "point") {
+          const marker = step.pointId ? SCENE_TELEPORT_POINTS.find((point) => point.id === step.pointId) : undefined;
+          if (step.pointId && !marker) console.warn(`[Cutscene] 找不到標記點 ${step.pointId}`);
+          const point = marker ? { x: marker.x, y: marker.y } : { x: step.x ?? player.x, y: step.y ?? player.y };
+          return setCutsceneCamera(() => point, duration, zoom, false);
+        }
+        return setCutsceneCamera(() => ({ x: player.x, y: getCameraFocusY(player.y) }), duration, zoom, false);
+      },
+      cameraReturn: (durationSeconds, instant) =>
+        setCutsceneCamera(() => ({ x: player.x, y: getCameraFocusY(player.y) }), instant ? 0 : durationSeconds, 1, true),
+      endCamera: (instant) => {
+        if (instant || !cutsceneCamera) {
+          if (cutsceneCamera) for (const resolve of cutsceneCamera.done) resolve();
+          cutsceneCamera = null;
+          cutsceneZoomFactor = 1;
+          return;
+        }
+        if (!cutsceneCamera.releasing) {
+          void setCutsceneCamera(() => ({ x: player.x, y: getCameraFocusY(player.y) }), 0.8, 1, true);
+        }
+      },
+      npcAction: (step, instant) => {
+        const npc = findCutsceneNpc(step.npcId);
+        const action = npc ? NPC_CATALOG.characters[npc.characterId]?.actions?.find((item) => item.id === step.actionId) : undefined;
+        if (!npc || !action) {
+          console.warn(`[Cutscene] NPC ${step.npcId} 沒有動作 ${step.actionId}`);
+          return Promise.resolve();
+        }
+        if (instant) {
+          if (step.loop) npcActionStates.set(npc, { action, elapsed: 0, pose: sampleNpcAction(action, 0), loop: true });
+          else finishNpcActionInstantly(npc, action);
+          return Promise.resolve();
+        }
+        const loop = step.loop === true;
+        const current = npcActionStates.get(npc);
+        if (current?.pose && current.loop && !step.interrupt) {
+          // 目前是循環動作（例如翻找待機）：等這一輪播完再接，動作不會中途跳格
+          current.next = { action, loop };
+        } else {
+          npcActionStates.set(npc, { action, elapsed: 0, pose: sampleNpcAction(action, 0), loop });
+        }
+        if (loop) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          const list = npcActionWaiters.get(npc.id) ?? [];
+          list.push(resolve);
+          npcActionWaiters.set(npc.id, list);
+        });
+      },
+      settleNpcAction: (npcId) => {
+        const npc = findCutsceneNpc(npcId);
+        const state = npc ? npcActionStates.get(npc) : undefined;
+        if (!npc || !state) { resolveWaiters(npcActionWaiters, npcId); return; }
+        finishNpcActionInstantly(npc, state.next?.action ?? state.action);
+      },
+      npcWalk: (npcId, instant) => {
+        const npc = findCutsceneNpc(npcId);
+        if (!npc?.walkPath || !NPC_CATALOG.characters[npc.characterId]?.walk) {
+          console.warn(`[Cutscene] NPC ${npcId} 沒有移動路線或走路動畫`);
+          return Promise.resolve();
+        }
+        if (storyProgressRef.current.storyFlags[getNpcWalkFlag(npc)] === true && !npcWalkStates.has(npc)) return Promise.resolve();
+        if (instant) {
+          cutsceneWorldRef.current?.settleNpcWalk(npcId);
+          return Promise.resolve();
+        }
+        if (!npcWalkStates.has(npc)) npcWalkCutsceneRequests.add(npc.id);
+        return new Promise<void>((resolve) => {
+          const list = npcWalkWaiters.get(npc.id) ?? [];
+          list.push(resolve);
+          npcWalkWaiters.set(npc.id, list);
+        });
+      },
+      settleNpcWalk: (npcId) => {
+        // 直接到終點：記下已出發，下一幀以終點狀態重建（淡出退場的路線＝直接消失）
+        const npc = findCutsceneNpc(npcId);
+        npcWalkCutsceneRequests.delete(npcId);
+        if (npc?.walkPath) {
+          setStoryFlag(getNpcWalkFlag(npc), true);
+          npcWalkStates.delete(npc);
+          npcActionStates.delete(npc);
+        }
+        resolveWaiters(npcWalkWaiters, npcId);
+      },
+      npcFace: (npcId, facing) => {
+        const npc = findCutsceneNpc(npcId);
+        if (!npc) return;
+        const action = npcActionStates.get(npc);
+        if (action && !action.pose) npcActionStates.delete(npc);
+        npcRuntimeFacing.set(`${SCENE_DATA.sceneId}:${npc.id}`, { facing, lastStepAt: 0 });
+      },
+      npcVisible: (npcId, visible, durationSeconds, instant) => {
+        const npc = findCutsceneNpc(npcId);
+        if (!npc) return Promise.resolve();
+        const previous = npcVisibilityFades.get(npcId);
+        if (previous) { npcVisibilityFades.delete(npcId); for (const resolve of previous.done) resolve(); }
+        if (instant || durationSeconds <= 0) {
+          setStoryFlag(getNpcHiddenFlag(npcId), !visible);
+          return Promise.resolve();
+        }
+        if (visible) setStoryFlag(getNpcHiddenFlag(npcId), false);
+        return new Promise<void>((resolve) => {
+          npcVisibilityFades.set(npcId, {
+            from: visible ? 0 : 1, to: visible ? 1 : 0, elapsed: 0, duration: durationSeconds, done: [resolve],
+          });
+        });
+      },
+      settleNpcVisible: (npcId) => {
+        const fade = npcVisibilityFades.get(npcId);
+        if (!fade) return;
+        npcVisibilityFades.delete(npcId);
+        setStoryFlag(getNpcHiddenFlag(npcId), fade.to <= 0);
+        for (const resolve of fade.done) resolve();
+      },
+      playerFace: (facing) => {
+        playerFacingRef.current = facing;
+      },
+    };
+
     const getBoundSceneNpc = (interactable: SceneInteractable) => {
       const { npcs, bindings } = getSceneNpcs(SCENE_DATA);
       const npcId = bindings.get(interactable.id);
@@ -10814,12 +11302,12 @@ export function MovementLab() {
     // 對話對象不在場時，這段對話也不能互動（角色圖片載入失敗不影響，只看出場條件）
     const isNpcPresent = (interactable: SceneInteractable) => {
       const npc = getBoundSceneNpc(interactable);
-      return !npc || isSceneNpcOnStage(npc);
+      return !npc || (isSceneNpcOnStage(npc) && getSceneNpcFadeOpacity(npc) > 0);
     };
     // 點擊判定：點到在場 NPC 的身體也算點到綁定它的對話（實際觸發哪一段仍由對話條件決定）
     const isPointOnBoundNpcBody = (point: Point, interactable: SceneInteractable) => {
       const boundNpc = getBoundSceneNpc(interactable);
-      if (!boundNpc || !isSceneNpcOnStage(boundNpc)) return false;
+      if (!boundNpc || !isSceneNpcOnStage(boundNpc) || getSceneNpcFadeOpacity(boundNpc) <= 0) return false;
       const npc = getSceneNpcPlacement(SCENE_DATA, boundNpc);
       const facing = npcRuntimeFacing.get(`${SCENE_DATA.sceneId}:${npc.id}`)?.facing ?? npc.facing;
       const action = npcActionStates.get(boundNpc);
@@ -14755,6 +15243,9 @@ export function MovementLab() {
           const image = getNpcImage(spriteFile);
           if (!image?.complete || image.naturalWidth !== render.sprite.width || image.naturalHeight !== render.sprite.height) continue;
           const walkPose = walkState && walkFrame ? walkState.pose : null;
+          // 淡出退場中：角色與影子一起變透明
+          const opacity = getSceneNpcFadeOpacity(sceneNpc, scene.sceneId);
+          if (opacity <= 0) continue;
           const contactShadow = getEchoShadowPose(spriteFile, walkPose && "frameBlend" in walkPose ? walkPose.frameBlend : 0);
           const pad = 8;
           actors.push({
@@ -14764,6 +15255,8 @@ export function MovementLab() {
               top: render.body.top + offset.y - pad, bottom: y + render.bodyHeight * 0.05,
             },
             draw: () => {
+              context.save();
+              context.globalAlpha *= opacity;
               if (!contactShadow) drawCharacterGroundShadow(context, {
                 footX: x,
                 footY: y,
@@ -14789,6 +15282,7 @@ export function MovementLab() {
                 drawEchoContactShadow(context, contactShadow, render.left + offset.x, render.top + offset.y, render.pixelScale);
               }
               context.drawImage(image, render.left + offset.x, render.top + offset.y, render.width, render.height);
+              context.restore();
               context.restore();
             },
           });
@@ -14842,6 +15336,9 @@ export function MovementLab() {
       const settings = !shipEmergencySuspendedRef.current && inEmergencyScene && flags[CHAPTER02_SHAKE_FLAG] === true
         ? (flags[CHAPTER02_SHAKE_STRONG_FLAG] === true ? CHAPTER02_SHAKE_LEVELS.strong : CHAPTER02_SHAKE_LEVELS.normal)
         : null;
+      // 劇情演出的鏡頭震動：任何場景都能用，優先於其他震動
+      const cutsceneShakeOffset = cutsceneShakeRef.current!.offset(time);
+      if (cutsceneShakeOffset.active) return cutsceneShakeOffset;
       // 指定震動進行中以它為主；結束後循環震動重新隨機等一段間隔才接著震
       let scripted = { x: 0, y: 0, active: false };
       for (const shake of scriptedCameraShakes) {
@@ -14971,7 +15468,7 @@ export function MovementLab() {
       const radius = getNpcBlockerRadius(SCENE_DATA, sizeRef.current * 0.14);
       const blockers = radius > 0
         ? [...getSceneNpcs(SCENE_DATA).npcs.values()]
-          .filter((npc) => isSceneNpcOnStage(npc))
+          .filter((npc) => isSceneNpcOnStage(npc) && getSceneNpcFadeOpacity(npc) > 0)
           .map((npc) => getSceneNpcPlacement(SCENE_DATA, npc))
           // 腳底是圈的下緣（圓心在腳底上方一個半徑）
           .map((npc) => ({ id: npc.id, x: npc.x, y: npc.y - radius, radius }))
@@ -18348,9 +18845,16 @@ export function MovementLab() {
         WORLD.height,
         zoom,
       );
-      const cameraFollow = 1 - Math.exp(-8 * deltaTime);
-      camera.x += (desiredCameraX - camera.x) * cameraFollow;
-      camera.y += (desiredCameraY - camera.y) * cameraFollow;
+      // 劇情演出的鏡頭（對準 NPC／標記點、回到主角）優先；沒有時一般跟隨主角
+      const cutsceneCameraPosition = advanceCutsceneCamera(deltaTime);
+      if (cutsceneCameraPosition) {
+        camera.x = cutsceneCameraPosition.x;
+        camera.y = cutsceneCameraPosition.y;
+      } else {
+        const cameraFollow = 1 - Math.exp(-8 * deltaTime);
+        camera.x += (desiredCameraX - camera.x) * cameraFollow;
+        camera.y += (desiredCameraY - camera.y) * cameraFollow;
+      }
     };
 
     const render = (time: number) => {
@@ -18487,6 +18991,7 @@ export function MovementLab() {
       const deltaTime = Math.min(survivalDeltaSeconds, 0.033);
       lastTime = time;
       updateSceneNpcWalks(deltaTime);
+      updateCutsceneWorld(deltaTime);
       update(deltaTime, survivalDeltaSeconds);
       // Returning through an inner page does not close the outer menu. Start the
       // delay only once all blocking UI is gone, and recheck it at timer expiry.
@@ -18557,6 +19062,16 @@ export function MovementLab() {
       sceneConnectionTransferRequestRef.current = () => false;
       canActivateStoryTriggerRef.current = () => false;
       completeStoryTriggerRef.current = () => false;
+      cutsceneWorldRef.current = null;
+      cutsceneZoomFactor = 1;
+      // 遊戲迴圈重建時，進行中的演出步驟不能永遠等下去
+      for (const timer of cutsceneTimers.splice(0)) timer.resolve();
+      for (const npcId of [...npcActionWaiters.keys()]) resolveWaiters(npcActionWaiters, npcId);
+      for (const npcId of [...npcWalkWaiters.keys()]) resolveWaiters(npcWalkWaiters, npcId);
+      for (const fade of npcVisibilityFades.values()) for (const resolve of fade.done) resolve();
+      npcVisibilityFades.clear();
+      if (cutsceneCamera) for (const resolve of cutsceneCamera.done) resolve();
+      cutsceneCamera = null;
       requestStoryTriggerContactCheckRef.current = () => {};
       if (playerTeleportHandlerRef.current === teleportPlayerWithTransition) {
         playerTeleportHandlerRef.current = () => false;
@@ -19254,6 +19769,24 @@ export function MovementLab() {
         />
       ) : null}
 
+      {/* 劇情演出：電影黑邊（在黑畫面與對話框之下）、閃白 */}
+      <div
+        className={`cutscene-letterbox${cutsceneLetterbox.visible ? " is-visible" : ""}`}
+        style={{ "--cutscene-letterbox-ms": `${cutsceneLetterbox.durationMs}ms` } as CSSProperties}
+        aria-hidden="true"
+      >
+        <i />
+        <i />
+      </div>
+      {cutsceneFlash ? (
+        <div
+          key={cutsceneFlash.sequence}
+          className="cutscene-flash"
+          style={{ "--cutscene-flash-ms": `${cutsceneFlash.durationMs}ms` } as CSSProperties}
+          onAnimationEnd={() => setCutsceneFlash((current) => current?.sequence === cutsceneFlash.sequence ? null : current)}
+          aria-hidden="true"
+        />
+      ) : null}
       <BlackScreenOverlay
         ref={blackScreenOverlayRef}
         virtualCursorControlsEnabled={virtualCursorControlsEnabled}

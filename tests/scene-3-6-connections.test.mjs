@@ -6,6 +6,7 @@ const readScene = name => JSON.parse(readFileSync(new URL(`../public/maps/${name
 const scene3 = readScene("map_test01.scene.json");
 const scene6 = readScene("map_scene_06B.scene.json");
 const scene2 = readScene("map_test02.scene.json");
+const scene9 = readScene("map_test09.scene.json");
 const runtime = readFileSync(new URL("../app/movement-lab.tsx", import.meta.url), "utf8");
 
 function inside(point, polygon) {
@@ -18,23 +19,31 @@ function inside(point, polygon) {
   return result;
 }
 
-test("Scene 6 is registered alongside Scene 3 and Scene 2 with its background asset", () => {
+test("Scene 6 and Scene 9 are registered alongside Scene 3 and Scene 2 with their background assets", () => {
   assert.match(runtime, /import mapScene06BScene from "\.\.\/public\/maps\/map_scene_06B\.scene\.json"/);
-  assert.match(runtime, /\[mapTest01Scene, mapTest02Scene, mapScene06BScene\]\.map/);
-  assert.equal(new Set([scene3.sceneId, scene2.sceneId, scene6.sceneId]).size, 3);
-  assert.equal(existsSync(new URL(`../public/maps/${scene6.image.file}`, import.meta.url)), true);
+  assert.match(runtime, /import mapTest09Scene from "\.\.\/public\/maps\/map_test09\.scene\.json"/);
+  const registry = /new Map<string, SceneFile>\(\s*\[([^\]]*)\]\.map/.exec(runtime);
+  assert.ok(registry, "SCENE_REGISTRY scene list not found");
+  const registered = registry[1].split(",").map(name => name.trim()).filter(Boolean);
+  for (const name of ["mapTest01Scene", "mapTest02Scene", "mapScene06BScene", "mapTest09Scene"]) {
+    assert.ok(registered.includes(name), `${name} missing from SCENE_REGISTRY`);
+  }
+  assert.equal(new Set([scene3.sceneId, scene2.sceneId, scene6.sceneId, scene9.sceneId]).size, 4);
+  for (const scene of [scene6, scene9]) {
+    assert.equal(existsSync(new URL(`../public/maps/${scene.image.file}`, import.meta.url)), true);
+  }
 });
 
-for (const [source, target, entryId, triggerMode, transferMode] of [
-  [scene3, scene6, "entry-scene6-from-scene3", "choice", "pathfind"],
-  [scene6, scene3, "entry-scene3-from-scene6", "auto", "teleport"],
+for (const [source, target, entryId, triggerMode, transitionMode, transferMode] of [
+  [scene3, scene6, "entry-scene6-from-scene3", "manual", "blackout", "pathfind"],
+  [scene6, scene3, "entry-scene3-from-scene6", "auto", "seamless", "teleport"],
 ]) {
   test(`${source.sceneId} -> ${target.sceneId} resolves the correct walkable entry`, () => {
     const exit = source.connections.find(c => c.targetSceneId === target.sceneId);
     assert.ok(exit);
     assert.equal(exit.targetEntryPointId, entryId);
     assert.equal(exit.triggerMode, triggerMode);
-    assert.equal(exit.transitionMode, "seamless");
+    assert.equal(exit.transitionMode, transitionMode);
     assert.equal(exit.transferMode, transferMode);
     const entry = target.entryPoints.find(p => p.id === exit.targetEntryPointId);
     assert.ok(entry);

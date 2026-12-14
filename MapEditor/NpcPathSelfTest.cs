@@ -102,7 +102,85 @@ public sealed partial class EditorCanvas
         SceneJson.Validate(invalid);
         Check(invalid.NpcList[0].WalkPath is { Pace: 1, Stride: 1 } walk &&walk.Points.All(point => point.Facing is null || point.Facing != "UP"),
             "Invalid pace/facing were not normalized.");
+        // 從這裡開始加速：節點選單有加速子選單；倍率沿用到下一個設定、限制 1～2、可清除；存檔 roundtrip
+        Check(_npcPathPointMenu.Items.Contains(_npcPathSpeedMenu) &&
+              _npcPathSpeedMenu.DropDownItems.OfType<ToolStripMenuItem>().Count(item => item.Text.StartsWith("×")) == 10,
+            "Node menu lacks the ×1.1–×2.0 speed items.");
+        SetNpcPathPointSpeed(0, 1.3f);
+        SetNpcPathPointSpeed(2, 9f);
+        Check(SelectedNpc.WalkPath.Points[0].SpeedMultiplier == 1.3f && SelectedNpc.WalkPath.Points[2].SpeedMultiplier == SceneNpcWaypoint.MaxSpeedMultiplier,
+            "Speed multiplier was not set/clamped.");
+        Check(EffectiveNpcPathSpeed(SelectedNpc.WalkPath, -1) == 1f && EffectiveNpcPathSpeed(SelectedNpc.WalkPath, 1) == 1.3f &&
+              EffectiveNpcPathSpeed(SelectedNpc.WalkPath, 2) == 2f, "Speed inheritance is wrong.");
+        _npcPathSelectedPoint = 1; RefreshNpcPathPointMenu();
+        Check(_npcPathSpeedMenu.Text.Contains("沿用前段 ×1.3"), "Speed menu summary is stale: " + _npcPathSpeedMenu.Text);
+        Check(DescribeNpcWalk(SelectedNpc).Contains("加速 ×1.3～×2.0"), "Walk summary lacks boost: " + DescribeNpcWalk(SelectedNpc));
+        var boostJson = SceneJson.Serialize(_document);
+        Check(boostJson.Contains("\"speedMultiplier\": 1.3", StringComparison.Ordinal) &&
+              boostJson.Contains("\"speedMultiplier\": 2", StringComparison.Ordinal), "speedMultiplier JSON is wrong.");
+        var boostReloaded = SceneJson.Deserialize(boostJson.Replace("\"speedMultiplier\": 2", "\"speedMultiplier\": 0.4"));
+        SceneJson.Validate(boostReloaded);
+        Check(boostReloaded.NpcList[0].WalkPath!.Points[2].SpeedMultiplier == SceneNpcWaypoint.MinSpeedMultiplier, "speedMultiplier was not normalized.");
+        // 從這裡開始改播動作：沿用到下一個設定、可清除；不認得的值正規化掉；存檔 roundtrip
+        Check(_npcPathPointMenu.Items.Contains(_npcPathMotionMenu), "Node menu lacks the motion menu.");
+        SetNpcPathPointMotion(1, "run");
+        SetNpcPathPointMotion(2, "fly");
+        Check(SelectedNpc.WalkPath.Points[1].Motion == "run" && SelectedNpc.WalkPath.Points[2].Motion is null, "Motion was not set/rejected.");
+        Check(EffectiveNpcPathMotion(SelectedNpc.WalkPath, 0) == "walk" && EffectiveNpcPathMotion(SelectedNpc.WalkPath, 2) == "run",
+            "Motion inheritance is wrong.");
+        _npcPathSelectedPoint = 2; RefreshNpcPathPointMenu();
+        Check(_npcPathMotionMenu.Text.Contains("沿用前段：奔跑"), "Motion menu summary is stale: " + _npcPathMotionMenu.Text);
+        var motionJson = SceneJson.Serialize(_document);
+        Check(motionJson.Contains("\"motion\": \"run\"", StringComparison.Ordinal), "motion JSON is wrong.");
+        var motionReloaded = SceneJson.Deserialize(motionJson.Replace("\"motion\": \"run\"", "\"motion\": \"fly\""));
+        SceneJson.Validate(motionReloaded);
+        Check(motionReloaded.NpcList[0].WalkPath!.Points[1].Motion is null, "Unknown motion was not normalized.");
+        Check(SelectedNpc.WalkPath.Points[1].Copy().Motion == "run", "Waypoint copy drops motion.");
+        SetNpcPathPointMotion(1, null);
+        Check(SelectedNpc.WalkPath.Points[1].Motion is null, "Motion was not cleared.");
+        // 淡出退場：開始／完畢各只有一個，同一節點不能兼任；警告；存檔 roundtrip
+        Check(_npcPathPointMenu.Items.Contains(_npcPathFadeStartItem) && _npcPathPointMenu.Items.Contains(_npcPathFadeEndItem),
+            "Node menu lacks the FadeOut items.");
+        ToggleNpcPathFade(0, start: true);
+        Check(DescribeNpcPathFadeProblem(SelectedNpc.WalkPath)?.Contains("沒有「FadeOut 完畢」") == true, "Missing fade end was not warned.");
+        ToggleNpcPathFade(1, start: false);
+        Check(DescribeNpcPathFadeProblem(SelectedNpc.WalkPath)?.Contains("之後的 1 個節點不會走") == true, "Ignored nodes after fade end were not warned.");
+        ToggleNpcPathFade(2, start: false);
+        Check(!SelectedNpc.WalkPath.Points[1].FadeOutEnd && SelectedNpc.WalkPath.Points[2].FadeOutEnd &&
+              DescribeNpcPathFadeProblem(SelectedNpc.WalkPath) is null, "Fade end did not move to the new node.");
+        ToggleNpcPathFade(2, start: true);
+        Check(SelectedNpc.WalkPath.Points[2] is { FadeOutStart: true, FadeOutEnd: false } && !SelectedNpc.WalkPath.Points[0].FadeOutStart,
+            "A node became both fade start and end, or the old start stayed.");
+        ToggleNpcPathFade(0, start: true); ToggleNpcPathFade(2, start: false);
+        _npcPathSelectedPoint = 0; RefreshNpcPathPointMenu();
+        Check(_npcPathFadeStartItem.Checked && !_npcPathFadeEndItem.Checked, "Fade menu check state is stale.");
+        // 淡入：與淡出各自獨立（同一節點可同時是淡入完畢與淡出開始），同組開始／完畢不能同節點
+        Check(_npcPathPointMenu.Items.Contains(_npcPathFadeInStartItem) && _npcPathPointMenu.Items.Contains(_npcPathFadeInEndItem),
+            "Node menu lacks the FadeIn items.");
+        ToggleNpcPathFade(1, start: true, fadeIn: true);
+        Check(DescribeNpcPathFadeProblem(SelectedNpc.WalkPath)?.Contains("沒有「FadeIn 完畢」") == true, "Missing fade-in end was not warned.");
+        ToggleNpcPathFade(1, start: false, fadeIn: true);
+        Check(SelectedNpc.WalkPath.Points[1] is { FadeInStart: false, FadeInEnd: true }, "Fade-in start/end shared a node.");
+        ToggleNpcPathFade(0, start: false, fadeIn: true);
+        Check(SelectedNpc.WalkPath.Points[0] is { FadeInEnd: true, FadeOutStart: true } && !SelectedNpc.WalkPath.Points[1].FadeInEnd &&
+              DescribeNpcPathFadeProblem(SelectedNpc.WalkPath) is null, "Fade-in end did not move or conflicted with fade-out start.");
+        _npcPathSelectedPoint = 0; RefreshNpcPathPointMenu();
+        Check(_npcPathFadeInEndItem.Checked && !_npcPathFadeInStartItem.Checked, "Fade-in menu check state is stale.");
+        var fadeJson = SceneJson.Serialize(_document);
+        Check(fadeJson.Contains("\"fadeInEnd\": true", StringComparison.Ordinal) && !fadeJson.Contains("\"fadeInStart\"", StringComparison.Ordinal),
+            "Fade-in JSON is wrong.");
+        Check(fadeJson.Contains("\"fadeOutStart\": true", StringComparison.Ordinal) && fadeJson.Contains("\"fadeOutEnd\": true", StringComparison.Ordinal) &&
+              !fadeJson.Contains("\"fadeOutStart\": false", StringComparison.Ordinal), "Fade JSON is wrong.");
+        var fadeReloaded = SceneJson.Deserialize(fadeJson);
+        SceneJson.Validate(fadeReloaded);
+        Check(SceneJson.Serialize(fadeReloaded) == fadeJson, "Fade flags do not roundtrip.");
         NpcSelfTest.Screenshot(this, Path.Combine(output, "npc-path-edited.png"));
+        ToggleNpcPathFade(0, start: true); ToggleNpcPathFade(2, start: false); ToggleNpcPathFade(0, start: false, fadeIn: true);
+        Check(SelectedNpc.WalkPath.Points.All(point => !point.FadeOutStart && !point.FadeOutEnd && !point.FadeInStart && !point.FadeInEnd),
+            "Fade flags were not cleared.");
+        SetNpcPathPointSpeed(2, null);
+        Check(SelectedNpc.WalkPath.Points[2].SpeedMultiplier is null && !SceneJson.Serialize(_document).Contains("\"speedMultiplier\": 2", StringComparison.Ordinal),
+            "Clearing the speed multiplier failed.");
 
         // 選別的東西會結束鋪設；清除路線可 Undo
         BeginNpcPathAdd();
@@ -113,7 +191,49 @@ public sealed partial class EditorCanvas
         Check(SelectedNpc!.WalkPath is null, "Clear path failed.");
         Undo(); SelectNpc(0);
         Check(SelectedNpc!.WalkPath is { Points.Count: 3 }, "Undo did not restore the path.");
-        checks.Add("PASS: NPC walk path — add mode by click, collision/NavMesh warnings, node drag, wait/facing menu, insert/delete/undo, pace clamp, start condition, JSON roundtrip and normalization.");
+
+        // 由劇情演出出發、出場動作循環、劇情觸發區的演出時間軸（編輯視窗新增步驟 → JSON 來回）
+        SetSelectedNpcPathStartByCutscene(true);
+        Check(SelectedNpc!.WalkPath!.StartByCutscene && DescribeNpcWalkStart(SelectedNpc.WalkPath) == "由劇情演出出發",
+            "Start-by-cutscene was not set.");
+        var cutsceneNpc = SelectedNpc;
+        cutsceneNpc.AppearanceAction = "rummage";
+        cutsceneNpc.AppearanceActionLoop = true;
+        _document.StoryTriggers.Add(new StoryTriggerZone
+        {
+            Id = "cutscene-trigger", InteractionLimitMode = "once", Points = new() { new(100, 300), new(200, 300), new(150, 380) },
+        });
+        SelectLayer(new LayerSelection(SceneLayerKind.StoryTrigger, _document.StoryTriggers.Count - 1));
+        using (var cutsceneForm = new CutsceneEditorForm(null, _document.NpcList, _document.TeleportPoints, NpcActionChoices))
+        {
+            cutsceneForm.CreateControl();
+            cutsceneForm.AddStep("cameraMove");
+            cutsceneForm.AddStep("npcAction");
+            cutsceneForm.AddStep("npcWalk");
+            cutsceneForm.AddStep("cameraReturn");
+            var built = cutsceneForm.Result;
+            Check(built is { Steps.Count: 4 } && built.Steps[0].Target == "npc" && built.Steps[0].NpcId == cutsceneNpc.Id &&
+                  built.Steps[1].ActionId == NpcActionChoices(cutsceneNpc).FirstOrDefault().Id && built.Steps[2].Wait,
+                $"Cutscene editor did not build the expected steps: {string.Join(" | ", built?.Steps.Select(step => step.Describe()) ?? Array.Empty<string>())}");
+            UpdateSelectedStoryTriggerCutscene(built);
+        }
+        var cutsceneJson = SceneJson.Serialize(_document);
+        Check(cutsceneJson.Contains("\"startByCutscene\": true", StringComparison.Ordinal) &&
+              cutsceneJson.Contains("\"appearanceActionLoop\": true", StringComparison.Ordinal) &&
+              cutsceneJson.Contains("\"type\": \"npcWalk\"", StringComparison.Ordinal) &&
+              cutsceneJson.Contains("\"lockInput\": true", StringComparison.Ordinal) &&
+              !cutsceneJson.Contains("\"interrupt\": false", StringComparison.Ordinal), "Cutscene JSON is wrong.");
+        var cutsceneReloaded = SceneJson.Deserialize(cutsceneJson);
+        SceneJson.Validate(cutsceneReloaded);
+        Check(SceneJson.Serialize(cutsceneReloaded) == cutsceneJson, "Cutscene JSON does not roundtrip.");
+        UpdateSelectedStoryTriggerCutscene(new StoryCutscene());
+        Check(SelectedStoryTrigger?.Cutscene is null, "An empty cutscene was not removed.");
+        _document.StoryTriggers.RemoveAt(_document.StoryTriggers.Count - 1);
+        SelectNpc(0);
+        SetSelectedNpcPathStartByCutscene(false);
+        SelectedNpc!.AppearanceAction = null;
+        SelectedNpc.AppearanceActionLoop = false;
+        checks.Add("PASS: NPC walk path — add mode by click, collision/NavMesh warnings, node drag, wait/facing menu, insert/delete/undo, per-node speed multiplier, per-node walk/run motion, fade-in/fade-out nodes, pace clamp, start condition, start-by-cutscene, appearance loop, story-trigger cutscene editor, JSON roundtrip and normalization.");
     }
 }
 

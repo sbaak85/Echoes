@@ -16,6 +16,12 @@ public sealed partial class EditorCanvas
     private readonly ContextMenuStrip _npcPathPointMenu = new();
     private readonly ToolStripMenuItem _npcPathWaitMenu = new("停留秒數");
     private readonly ToolStripMenuItem _npcPathFacingMenu = new("停下面向");
+    private readonly ToolStripMenuItem _npcPathSpeedMenu = new("從這裡開始加速");
+    private readonly ToolStripMenuItem _npcPathMotionMenu = new("從這裡開始改播動作");
+    private readonly ToolStripMenuItem _npcPathFadeInStartItem = new("FadeIn 開始（離開這裡時開始淡入）");
+    private readonly ToolStripMenuItem _npcPathFadeInEndItem = new("FadeIn 完畢（抵達時完全顯示）");
+    private readonly ToolStripMenuItem _npcPathFadeStartItem = new("FadeOut 開始（離開這裡時開始淡出）");
+    private readonly ToolStripMenuItem _npcPathFadeEndItem = new("FadeOut 完畢（抵達時完全消失並退場）");
     private readonly ToolStripMenuItem _npcPathInsertItem = new("在下一個節點之前插入節點");
     private readonly ToolStripMenuItem _npcPathDeleteItem = new("刪除節點");
     private readonly ToolStripMenuItem _npcPathEditItem = new("鋪設移動路線節點（點地圖新增）");
@@ -53,9 +59,54 @@ public sealed partial class EditorCanvas
             item.Click += (_, _) => SetNpcPathPoint(_npcPathSelectedPoint, facing: direction);
             _npcPathFacingMenu.DropDownItems.Add(item);
         }
+        // 加速：從這個節點之後的路段生效，沿用到下一個有設定的節點；每個節點可設不同倍率做出漸進加速
+        var inherit = new ToolStripMenuItem("沿用前段速度（不設定）") { Tag = 0f };
+        inherit.Click += (_, _) => SetNpcPathPointSpeed(_npcPathSelectedPoint, null);
+        _npcPathSpeedMenu.DropDownItems.Add(inherit);
+        var normal = new ToolStripMenuItem("恢復一般速度（×1.0）") { Tag = 1f };
+        normal.Click += (_, _) => SetNpcPathPointSpeed(_npcPathSelectedPoint, 1f);
+        _npcPathSpeedMenu.DropDownItems.Add(normal);
+        _npcPathSpeedMenu.DropDownItems.Add(new ToolStripSeparator());
+        for (var step = 11; step <= 20; step++)
+        {
+            var multiplier = step / 10f;
+            var item = new ToolStripMenuItem($"×{multiplier:0.0}") { Tag = multiplier };
+            item.Click += (_, _) => SetNpcPathPointSpeed(_npcPathSelectedPoint, (float)item.Tag!);
+            _npcPathSpeedMenu.DropDownItems.Add(item);
+        }
+        var customSpeed = new ToolStripMenuItem("自訂…");
+        customSpeed.Click += (_, _) =>
+        {
+            if (SelectedNpc?.WalkPath is not { } path || NpcPathSelectedPoint < 0) return;
+            var current = path.Points[_npcPathSelectedPoint].SpeedMultiplier ?? EffectiveNpcPathSpeed(path, _npcPathSelectedPoint);
+            var value = PromptNumber("從這裡開始加速", "加速倍率（1.1～2.0，1＝一般速度）：",
+                Math.Max(current, SceneNpcWaypoint.MinBoostMultiplier), SceneNpcWaypoint.MinSpeedMultiplier, SceneNpcWaypoint.MaxSpeedMultiplier, 2, 0.05m);
+            if (value is { } multiplier) SetNpcPathPointSpeed(_npcPathSelectedPoint, multiplier);
+        };
+        _npcPathSpeedMenu.DropDownItems.Add(customSpeed);
+        // 動作組：從這個節點之後改播走路或奔跑，沿用到下一個有設定的節點
+        var inheritMotion = new ToolStripMenuItem("沿用前段動作（不設定）") { Tag = "" };
+        inheritMotion.Click += (_, _) => SetNpcPathPointMotion(_npcPathSelectedPoint, null);
+        _npcPathMotionMenu.DropDownItems.Add(inheritMotion);
+        _npcPathMotionMenu.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var (id, name) in SceneNpcWaypoint.Motions)
+        {
+            var item = new ToolStripMenuItem(id == "walk" ? "走路" : "奔跑") { Tag = id };
+            item.Click += (_, _) => SetNpcPathPointMotion(_npcPathSelectedPoint, (string)item.Tag!);
+            _npcPathMotionMenu.DropDownItems.Add(item);
+        }
         _npcPathInsertItem.Click += (_, _) => InsertNpcPathPointAfter(_npcPathSelectedPoint);
         _npcPathDeleteItem.Click += (_, _) => DeleteNpcPathPoint(_npcPathSelectedPoint);
-        _npcPathPointMenu.Items.AddRange(new ToolStripItem[] { _npcPathWaitMenu, _npcPathFacingMenu, _npcPathInsertItem, _npcPathDeleteItem });
+        _npcPathFadeInStartItem.Click += (_, _) => ToggleNpcPathFade(_npcPathSelectedPoint, start: true, fadeIn: true);
+        _npcPathFadeInEndItem.Click += (_, _) => ToggleNpcPathFade(_npcPathSelectedPoint, start: false, fadeIn: true);
+        _npcPathFadeStartItem.Click += (_, _) => ToggleNpcPathFade(_npcPathSelectedPoint, start: true);
+        _npcPathFadeEndItem.Click += (_, _) => ToggleNpcPathFade(_npcPathSelectedPoint, start: false);
+        _npcPathPointMenu.Items.AddRange(new ToolStripItem[]
+        {
+            _npcPathWaitMenu, _npcPathFacingMenu, _npcPathSpeedMenu, _npcPathMotionMenu, new ToolStripSeparator(),
+            _npcPathFadeInStartItem, _npcPathFadeInEndItem, _npcPathFadeStartItem, _npcPathFadeEndItem,
+            new ToolStripSeparator(), _npcPathInsertItem, _npcPathDeleteItem,
+        });
         _npcPathPointMenu.Opening += (_, _) => RefreshNpcPathPointMenu();
 
         // NPC 右鍵選單加入「鋪設移動路線節點」
@@ -74,6 +125,140 @@ public sealed partial class EditorCanvas
         foreach (ToolStripMenuItem item in _npcPathFacingMenu.DropDownItems)
             item.Checked = (string)item.Tag! == (point.Facing ?? "");
         _npcPathInsertItem.Text = _npcPathSelectedPoint < path.Points.Count - 1 ? "在下一個節點之前插入節點" : "在此之後延伸一個節點";
+        var speed = point.SpeedMultiplier;
+        var inherited = EffectiveNpcPathSpeed(path, _npcPathSelectedPoint - 1);
+        _npcPathSpeedMenu.Text = speed is { } value
+            ? (value <= 1.0001f ? "從這裡開始加速（恢復一般速度）" : $"從這裡開始加速（×{value:0.0#}）")
+            : $"從這裡開始加速（沿用前段 ×{inherited:0.0#}）";
+        foreach (var item in _npcPathSpeedMenu.DropDownItems.OfType<ToolStripMenuItem>())
+            item.Checked = item.Tag is float tag && (tag == 0f ? speed is null : speed is { } current && Math.Abs(current - tag) < 0.001f);
+        var motion = point.Motion;
+        var hasRun = NpcHasRunAnimation(SelectedNpc);
+        _npcPathMotionMenu.Text = motion is not null
+            ? $"從這裡開始改播動作（{SceneNpcWaypoint.MotionName(motion)}）"
+            : $"從這裡開始改播動作（沿用前段：{SceneNpcWaypoint.MotionName(EffectiveNpcPathMotion(path, _npcPathSelectedPoint - 1))}）";
+        foreach (var item in _npcPathMotionMenu.DropDownItems.OfType<ToolStripMenuItem>())
+        {
+            var tag = (string)item.Tag!;
+            item.Checked = tag == (motion ?? "");
+            if (tag == "run")
+            {
+                item.Enabled = hasRun || motion == "run";
+                item.Text = hasRun ? "奔跑" : "奔跑（這個角色沒有奔跑圖）";
+            }
+        }
+        _npcPathFadeInStartItem.Checked = point.FadeInStart;
+        _npcPathFadeInEndItem.Checked = point.FadeInEnd;
+        _npcPathFadeStartItem.Checked = point.FadeOutStart;
+        _npcPathFadeEndItem.Checked = point.FadeOutEnd;
+    }
+
+    /// <summary>
+    /// 切換淡入／淡出節點：一條路線的淡入、淡出各只有一個「開始」與一個「完畢」，設到別的節點時原本的自動取消；
+    /// 同一個節點不能同時是同一組的開始與完畢。
+    /// </summary>
+    public void ToggleNpcPathFade(int index, bool start, bool fadeIn = false)
+    {
+        if (SelectedNpc?.WalkPath is not { } path || index < 0 || index >= path.Points.Count) return;
+        var point = path.Points[index];
+        bool Get(SceneNpcWaypoint p, bool isStart) => fadeIn ? (isStart ? p.FadeInStart : p.FadeInEnd) : (isStart ? p.FadeOutStart : p.FadeOutEnd);
+        void Set(SceneNpcWaypoint p, bool isStart, bool value)
+        {
+            if (fadeIn) { if (isStart) p.FadeInStart = value; else p.FadeInEnd = value; }
+            else { if (isStart) p.FadeOutStart = value; else p.FadeOutEnd = value; }
+        }
+        var enable = !Get(point, start);
+        PerformMutation(() =>
+        {
+            foreach (var other in path.Points) Set(other, start, false);
+            Set(point, start, enable);
+            if (enable) Set(point, !start, false);
+        });
+        _npcPathSelectedPoint = index;
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        var name = $"Fade{(fadeIn ? "In" : "Out")} {(start ? "開始" : "完畢")}";
+        StatusChanged?.Invoke(this, !enable
+            ? $"已取消第 {index + 1} 個節點的 {name}。"
+            : $"第 {index + 1} 個節點：{name}（" + (fadeIn
+                ? start ? "離開這個節點時開始淡入；出發前看不到 NPC）。" : "抵達時完全顯示）。"
+                : start ? "離開這個節點時開始淡出）。" : "抵達時完全消失並退場，之後的節點不走）。"));
+    }
+
+    /// <summary>淡入／淡出設定的問題（側欄警告），沒有則 null</summary>
+    public static string? DescribeNpcPathFadeProblem(SceneNpcWalkPath path)
+    {
+        var problems = new List<string>();
+        var inEnd = path.Points.FindIndex(point => point.FadeInEnd);
+        var inStart = path.Points.FindIndex(point => point.FadeInStart);
+        var end = path.Points.FindIndex(point => point.FadeOutEnd);
+        var start = path.Points.FindIndex(point => point.FadeOutStart);
+        if (inEnd < 0 && inStart >= 0) problems.Add("有「FadeIn 開始」但沒有「FadeIn 完畢」節點，遊戲中不會淡入。");
+        else if (inEnd >= 0 && inStart > inEnd) problems.Add($"「FadeIn 開始」在完畢節點之後，遊戲會從出發就開始淡入。");
+        if (inEnd >= 0 && end >= 0 && inEnd > end) problems.Add("「FadeIn 完畢」在 FadeOut 完畢之後，走不到，遊戲中不會淡入。");
+        if (end < 0 && start >= 0) problems.Add("有「FadeOut 開始」但沒有「FadeOut 完畢」節點，遊戲中不會淡出。");
+        else if (end >= 0 && start > end) problems.Add($"「FadeOut 開始」在完畢節點之後，遊戲會只在第 {end + 1} 個節點前的最後一段淡出。");
+        if (end >= 0 && end < path.Points.Count - 1) problems.Add($"第 {end + 1} 個節點 FadeOut 完畢後就退場，之後的 {path.Points.Count - end - 1} 個節點不會走。");
+        return problems.Count == 0 ? null : string.Join("\n", problems);
+    }
+
+    /// <summary>走過第 index 個節點之後的速度倍率（index＜0＝起點，一般速度）</summary>
+    public static float EffectiveNpcPathSpeed(SceneNpcWalkPath path, int index)
+    {
+        var speed = 1f;
+        for (var i = 0; i <= index && i < path.Points.Count; i++)
+            if (path.Points[i].SpeedMultiplier is { } value) speed = value;
+        return speed;
+    }
+
+    /// <summary>走過第 index 個節點之後播的動作組（index＜0＝起點，走路）</summary>
+    public static string EffectiveNpcPathMotion(SceneNpcWalkPath path, int index)
+    {
+        var motion = "walk";
+        for (var i = 0; i <= index && i < path.Points.Count; i++)
+            if (path.Points[i].Motion is { } value) motion = value;
+        return motion;
+    }
+
+    /// <summary>角色有沒有 8 方向奔跑圖（catalog 裡 run-n～run-nw 動作都在）</summary>
+    public bool NpcHasRunAnimation(SceneNpc? npc)
+    {
+        var actions = npc is null ? null : _npcCatalog?.Find(npc.CharacterId)?.Actions;
+        return actions is not null && SceneNpc.Directions.All(direction =>
+            actions.Any(action => action.Id == "run-" + direction.ToLowerInvariant()));
+    }
+
+    /// <summary>設定節點之後改播的動作組；null＝沿用前段，"walk"／"run"</summary>
+    public void SetNpcPathPointMotion(int index, string? motion)
+    {
+        if (SelectedNpc?.WalkPath is not { } path || index < 0 || index >= path.Points.Count) return;
+        if (motion is not null && !SceneNpcWaypoint.Motions.Any(item => item.Id == motion)) return;
+        var point = path.Points[index];
+        if (point.Motion == motion) return;
+        PerformMutation(() => point.Motion = motion);
+        _npcPathSelectedPoint = index;
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        StatusChanged?.Invoke(this, motion is null
+            ? $"第 {index + 1} 個節點：沿用前段動作（{SceneNpcWaypoint.MotionName(EffectiveNpcPathMotion(path, index))}）。"
+            : $"第 {index + 1} 個節點之後的路段改播「{SceneNpcWaypoint.MotionName(motion)}」（移動速度不變，沿用到下一個有設定的節點）。" +
+              (motion == "run" && !NpcHasRunAnimation(SelectedNpc) ? "這個角色沒有奔跑圖，遊戲中仍會播走路。" : ""));
+    }
+
+    /// <summary>設定節點加速倍率；null＝沿用前段速度，1＝恢復一般速度，1.1～2.0＝加速</summary>
+    public void SetNpcPathPointSpeed(int index, float? multiplier)
+    {
+        if (SelectedNpc?.WalkPath is not { } path || index < 0 || index >= path.Points.Count) return;
+        if (multiplier is { } value && !float.IsFinite(value)) return;
+        var next = multiplier is { } raw
+            ? MathF.Round(Math.Clamp(raw, SceneNpcWaypoint.MinSpeedMultiplier, SceneNpcWaypoint.MaxSpeedMultiplier) * 100) / 100
+            : (float?)null;
+        var point = path.Points[index];
+        if (point.SpeedMultiplier == next) return;
+        PerformMutation(() => point.SpeedMultiplier = next);
+        _npcPathSelectedPoint = index;
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        StatusChanged?.Invoke(this, next is null
+            ? $"第 {index + 1} 個節點：沿用前段速度（×{EffectiveNpcPathSpeed(path, index):0.0#}）。"
+            : $"第 {index + 1} 個節點之後的路段：{(next <= 1.0001f ? "恢復一般速度" : $"加速 ×{next:0.0#}")}（動畫與移動一起變快，沿用到下一個有設定的節點）。");
     }
 
     /// <summary>開始鋪設：之後在地圖上左鍵點擊依序新增節點</summary>
@@ -185,9 +370,31 @@ public sealed partial class EditorCanvas
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>路線改由劇情演出的「NPC 開始走位」步驟出發（勾選時忽略出發條件）</summary>
+    public void SetSelectedNpcPathStartByCutscene(bool value)
+    {
+        if (SelectedNpc?.WalkPath is not { } path || path.StartByCutscene == value) return;
+        PerformMutation(() => path.StartByCutscene = value);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>NPC 角色可播的動作（演出時間軸的動作選單）</summary>
+    public IReadOnlyList<(string Id, string Name)> NpcActionChoices(SceneNpc npc) =>
+        _npcCatalog?.Find(npc.CharacterId)?.Actions.Select(action => (action.Id, action.Name)).ToList()
+        ?? new List<(string Id, string Name)>();
+
+    /// <summary>設定選取劇情觸發區的演出時間軸；null＝沒有演出（只播對話）</summary>
+    public void UpdateSelectedStoryTriggerCutscene(StoryCutscene? cutscene)
+    {
+        if (SelectedStoryTrigger is not { } trigger) return;
+        PerformMutation(() => trigger.Cutscene = cutscene is { Steps.Count: > 0 } ? cutscene.Copy() : null);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public bool NpcHasWalkAnimation(SceneNpc npc) => _npcCatalog?.Find(npc.CharacterId)?.Walk is not null;
 
     public static string DescribeNpcWalkStart(SceneNpcWalkPath path) =>
+        path.StartByCutscene ? "由劇情演出出發" :
         path.Start is null ? "出場就出發" : DescribeNpcPresence(new SceneNpc { Presence = path.Start }).Replace(" 起", " 起出發");
 
     /// <summary>側欄摘要：節點數、直線總長、停留總秒數</summary>
@@ -204,7 +411,10 @@ public sealed partial class EditorCanvas
         var wait = path.Points.Sum(point => point.WaitSeconds);
         var pace = path.Speed is { } speed ? $"固定速度 {speed:0.#}"
             : Math.Abs(path.Stride - 1) < 0.001f ? $"步伐 ×{path.Pace:0.##}" : $"步伐 ×{path.Pace:0.##} 步距 ×{path.Stride:0.##}";
-        return $"{path.Points.Count} 個節點 · 直線約 {length:0} px · 停留 {wait:0.#} 秒 · {pace}";
+        var boosts = path.Points.Where(point => point.SpeedMultiplier is > 1.0001f).Select(point => point.SpeedMultiplier!.Value).ToList();
+        var boost = boosts.Count == 0 ? "" : boosts.Count == 1 ? $" · 加速 ×{boosts[0]:0.0#}" : $" · 加速 ×{boosts.Min():0.0#}～×{boosts.Max():0.0#}";
+        var run = path.Points.Any(point => point.Motion == "run") ? " · 含奔跑段" : "";
+        return $"{path.Points.Count} 個節點 · 直線約 {length:0} px · 停留 {wait:0.#} 秒 · {pace}{boost}{run}";
     }
 
     /// <summary>第一個有問題的節點（不在 NavMesh 或在碰撞裡），沒有則 null</summary>
@@ -343,6 +553,12 @@ public sealed partial class EditorCanvas
             var notes = new List<string>();
             if (waypoint.WaitSeconds > 0) notes.Add($"停 {waypoint.WaitSeconds:0.#}s");
             if (waypoint.Facing is not null) notes.Add($"朝 {waypoint.Facing}");
+            if (waypoint.SpeedMultiplier is { } boost) notes.Add(boost <= 1.0001f ? "恢復 ×1" : $"加速 ×{boost:0.0#}");
+            if (waypoint.Motion is { } motion) notes.Add($"改播{SceneNpcWaypoint.MotionName(motion)}");
+            if (waypoint.FadeInStart) notes.Add("淡入開始");
+            if (waypoint.FadeInEnd) notes.Add("淡入完畢");
+            if (waypoint.FadeOutStart) notes.Add("淡出開始");
+            if (waypoint.FadeOutEnd) notes.Add("淡出完畢·退場");
             if (notes.Count == 0) continue;
             var text = string.Join(" · ", notes);
             var textSize = graphics.MeasureString(text, font);
@@ -363,7 +579,7 @@ public sealed partial class EditorCanvas
             point.X + MathF.Cos(angle) * length, point.Y + MathF.Sin(angle) * length);
     }
 
-    private static float? PromptNumber(string title, string message, float value, float minimum, float maximum, int decimals)
+    private static float? PromptNumber(string title, string message, float value, float minimum, float maximum, int decimals, decimal increment = 0.5m)
     {
         using var form = new Form
         {
@@ -374,7 +590,7 @@ public sealed partial class EditorCanvas
         var text = new Label { Text = message, AutoSize = false, Bounds = new Rectangle(12, 12, 276, 22) };
         var input = new NumericUpDown
         {
-            Minimum = (decimal)minimum, Maximum = (decimal)maximum, DecimalPlaces = decimals, Increment = 0.5m,
+            Minimum = (decimal)minimum, Maximum = (decimal)maximum, DecimalPlaces = decimals, Increment = increment,
             Value = (decimal)Math.Clamp(value, minimum, maximum), Bounds = new Rectangle(12, 38, 120, 28),
         };
         var ok = new Button { Text = "確定", DialogResult = DialogResult.OK, Bounds = new Rectangle(126, 74, 78, 28) };

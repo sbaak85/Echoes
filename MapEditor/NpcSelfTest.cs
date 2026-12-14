@@ -53,10 +53,18 @@ internal static class NpcSelfTest
                 }
                 dialog.SetPercent(137.5m);
                 dialog.SelectCharacter("echo");
-                Require(dialog.AppearanceActionChoiceCount == 2, "Echo's two appearance actions are missing.");
-                foreach (var action in catalog.Find("echo")!.Actions)
+                var echoActions = catalog.Find("echo")!.Actions;
+                Require(dialog.AppearanceActionChoiceCount == 2 + NpcCatalog.Directions.Count, "Echo's appearance action choices are incomplete.");
+                foreach (var facing in NpcCatalog.Directions)
                 {
-                    Require(action.Frames.Count == 52 && action.Fps == 26 && action.StartFacing == "NW", "Echo action sequence is incomplete.");
+                    var run = echoActions.Single(action => action.Id == $"run-{facing.ToLowerInvariant()}");
+                    Require(run.Frames.Count == 14 && run.Fps == 26 && run.StartFacing == facing && run.EndFacing == facing,
+                        $"Echo's {facing} run sequence is incomplete.");
+                }
+                foreach (var action in echoActions)
+                {
+                    if (action.Id is "rummage" or "look-turn")
+                        Require(action.Frames.Count == 52 && action.Fps == 26 && action.StartFacing == "NW", "Echo action sequence is incomplete.");
                     dialog.SelectAppearanceAction(action.Id);
                     Require(dialog.Result.AppearanceAction == action.Id, "The appearance selection did not reach the NPC draft.");
                 }

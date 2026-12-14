@@ -10,7 +10,15 @@
       "folder": "Echo_570x720", "id": "echo", "name": "迴聲", "walkFolder": "Echo_570x720", "anchor": "upper",
       "actions": [
         { "id": "rummage", "name": "探頭翻找", "fps": 26, "frameCount": 52, "startFacing": "NW", "endFacing": "NW" },
-        { "id": "look-turn", "name": "回望", "fps": 26, "frameCount": 52, "startFacing": "NW", "endFacing": "SE" }
+        { "id": "look-turn", "name": "回望", "fps": 26, "frameCount": 52, "startFacing": "NW", "endFacing": "SE" },
+        { "id": "run-n", "name": "奔跑（上）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "N", "endFacing": "N" },
+        { "id": "run-ne", "name": "奔跑（右上）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "NE", "endFacing": "NE" },
+        { "id": "run-e", "name": "奔跑（右）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "E", "endFacing": "E" },
+        { "id": "run-se", "name": "奔跑（右下）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "SE", "endFacing": "SE" },
+        { "id": "run-s", "name": "奔跑（下）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "S", "endFacing": "S" },
+        { "id": "run-sw", "name": "奔跑（左下）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "SW", "endFacing": "SW" },
+        { "id": "run-w", "name": "奔跑（左）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "W", "endFacing": "W" },
+        { "id": "run-nw", "name": "奔跑（左上）", "source": "run", "fps": 26, "frameCount": 14, "startFacing": "NW", "endFacing": "NW" }
       ]
     }
   ]

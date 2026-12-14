@@ -13,6 +13,7 @@ internal sealed class NpcEditorForm : Form
     private readonly NumericUpDown _percent = new() { Minimum = 10, Maximum = 500, DecimalPlaces = 1, Increment = 5, Width = 110 };
     private readonly Label _previewCaption = new() { AutoSize = true, ForeColor = Color.WhiteSmoke };
     private readonly ComboBox _appearanceAction = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly CheckBox _appearanceLoop = new() { Text = "循環播放（待機動作，直到出發或演出接手）", AutoSize = true };
     private bool _loadingActions;
     private sealed record ActionChoice(string? Id, string Name)
     {
@@ -88,9 +89,14 @@ internal sealed class NpcEditorForm : Form
         {
             if (!_loadingActions && _appearanceAction.SelectedItem is ActionChoice choice)
                 _draft.AppearanceAction = choice.Id;
+            _appearanceLoop.Enabled = _draft.AppearanceAction is not null;
+            if (_draft.AppearanceAction is null) _appearanceLoop.Checked = false;
         };
         actionRow.Controls.Add(_appearanceAction);
         settings.Controls.Add(actionRow);
+        _appearanceLoop.Checked = _draft.AppearanceActionLoop;
+        _appearanceLoop.CheckedChanged += (_, _) => _draft.AppearanceActionLoop = _appearanceLoop.Checked && _draft.AppearanceAction is not null;
+        settings.Controls.Add(_appearanceLoop);
         settings.Controls.Add(_previewCaption);
         settings.Controls.Add(new Label { Text = "腳底位置保持不變。\n新增後可直接拖曳，或拖動右上角縮放。", AutoSize = true, Margin = new Padding(0, 8, 0, 0), ForeColor = Color.FromArgb(184, 194, 205) });
         body.Controls.Add(settings, 1, 0); layout.Controls.Add(body, 0, 2);
@@ -122,6 +128,8 @@ internal sealed class NpcEditorForm : Form
             if (index < 0) _draft.AppearanceAction = null;
             _appearanceAction.SelectedIndex = index + 1;
             _appearanceAction.Enabled = actions.Count > 0;
+            _appearanceLoop.Enabled = _draft.AppearanceAction is not null;
+            if (_draft.AppearanceAction is null) { _draft.AppearanceActionLoop = false; _appearanceLoop.Checked = false; }
         }
         finally { _loadingActions = false; }
     }
@@ -133,6 +141,7 @@ internal sealed class NpcEditorForm : Form
                 _appearanceAction.SelectedIndex = index;
     }
     internal void SetPercent(decimal value) => _percent.Value = value;
+    internal void SetAppearanceLoop(bool value) => _appearanceLoop.Checked = value;
     private void UpdateChoices()
     {
         foreach (var (id, button) in _characters) button.BackColor = id == _draft.CharacterId ? Color.FromArgb(49, 92, 111) : Color.FromArgb(43, 48, 57);
