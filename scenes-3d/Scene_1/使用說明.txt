@@ -1,0 +1,14 @@
+迴聲　Scene_1　星眠樹巢（重建版）
+
+依 design/Scene_1-重建設計圖.png 重建的獨立 Three.js 場景，沿用 Codex 版 Scene_1 的模組架構與素材，地形、神木、樹洞、樹根、樹冠、金色垂串、乾草窩與石燈為重建內容。尚未接入遊戲。
+
+重建
+在此資料夾執行 node build.cjs，產生單一離線檔 Scene_1.html（約 25 MB，已被 .gitignore 排除）。
+地形改動後先執行 node textures.cjs 重新產生 assets/meadow.jpg 與 ground-relief.jpg（需要 sharp）。
+node preview.cjs 啟動本機預覽。
+
+主要檔案
+layout.cjs：逐格高度圖、三段階梯、地表路徑。
+src/sacred.js：神木（辮狀樹幹、樹洞、乾草窩）、盤根與垂根、樹冠葉叢、金色垂串（點精靈）、螢光。
+src/garden.js：植被、螢光花叢、兩座小石燈。
+src/pool.js：水池與瀑布。
