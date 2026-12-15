@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.obj text eol=lf
+*.target text eol=lf
+*.mjs -text
+*.css -text
+*.html -text

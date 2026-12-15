@@ -1,0 +1,23 @@
+{
+  "height": 98,
+  "head": 108,
+  "muscle": 0,
+  "neck": 106,
+  "shoulders": 69,
+  "chest": 103,
+  "vshape": 79,
+  "waist": 161,
+  "torsoLen": 82,
+  "armLength": 80,
+  "arm": 98,
+  "wrist": 147,
+  "hips": 128,
+  "legLength": 88,
+  "thigh": 108,
+  "knee": 100,
+  "calf": 109,
+  "sleeve": 93,
+  "pants": 82,
+  "belt": 153,
+  "feet": 109
+}

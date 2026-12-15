@@ -1,0 +1,8 @@
+*.glb
+*.zip
+Sbaak-*.html
+before-*/
+mh-body.mjs
+mh-limbs.mjs
+mh-mesh.mjs
+mh-portable.mjs

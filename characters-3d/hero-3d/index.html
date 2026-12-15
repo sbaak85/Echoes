@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>遠星迴聲　新角色素模 · Three.js 程式建模</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color-scheme:dark;font-family:system-ui,"Microsoft JhengHei",sans-serif;color:#ece7da}
+body{min-width:280px;height:100dvh;margin:0;overflow:hidden;background:radial-gradient(ellipse 50% 72% at 42% 42%,#3a464b 0%,#1c272d 56%,#0c141a 100%)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,nav,footer,#stats,#status{position:absolute;z-index:2}
+header{top:4vh;left:3.5vw;pointer-events:none}
+header strong{font:500 12px/1.4 system-ui;letter-spacing:.22em;color:#ccae79}
+h1{margin:6px 0 2px;font-family:Georgia,serif;font-weight:400;font-size:clamp(28px,3.6vw,54px);letter-spacing:-.03em;line-height:1.08}
+header p{margin:6px 1px;font-size:12px;letter-spacing:.18em;color:#a9b6bb}
+#stats{left:3.5vw;top:calc(4vh + 112px);font:12px/1.75 monospace;color:#9fb3b9;pointer-events:none;letter-spacing:.03em}
+#stats b{color:#edcd95;font-weight:500}
+nav{top:4vh;right:clamp(12px,2.4vw,46px);display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+button{appearance:none;cursor:pointer;font:500 13px/1.2 inherit;font-family:inherit;letter-spacing:.05em;color:#bac7cc;padding:9px 14px;border:1px solid #84959e45;background:#0e181dd4;border-radius:6px;touch-action:manipulation}
+button:focus,button:focus-visible,input:focus,input:focus-visible{outline:none;box-shadow:none}
+button[aria-pressed=true]{color:#f3d39a;background:#423723cf;border-color:#bd9d63}
+body[data-mode=pointer] button:not(:disabled):hover{color:#fff;border-color:#ddc18b}
+body[data-mode=directional],body[data-mode=directional] *{cursor:none!important}
+[data-selected=true]{outline:2px solid #8fe1ea!important;outline-offset:2px}
+footer{bottom:max(2.4vh,12px);width:100%;text-align:center;pointer-events:none}
+footer div{display:inline-flex;gap:3px;padding:4px;background:#091319dd;border:1px solid #92abb143;border-radius:10px;pointer-events:auto}
+footer button{min-width:70px;border-color:transparent;background:none;white-space:nowrap}
+footer p{margin:9px 0 0;font-size:12px;letter-spacing:.1em;color:#91a5ad}
+#status{inset:45% 0 auto 0;text-align:center;color:#dfc9a1;pointer-events:none}
+#panel{position:absolute;z-index:3;right:clamp(12px,2.4vw,46px);top:calc(4vh + 50px);width:clamp(270px,22vw,318px);max-height:calc(100dvh - 4vh - 150px);overflow:auto;scrollbar-width:thin;scrollbar-color:#51626a transparent;padding:12px 15px;background:linear-gradient(145deg,#1c2b31fa,#0d171dfa);border:1px solid #61717888;border-radius:12px;box-shadow:0 12px 36px #0003;font-size:12px}
+#panel .title{display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;font-size:15px;letter-spacing:.12em}
+#ratio{font:500 14px monospace;color:#edcd95;letter-spacing:.03em}
+#panel h2{margin:9px 0 2px;padding-top:8px;border-top:1px solid #9fbdcb26;font-size:12px;font-weight:500;letter-spacing:.14em;color:#ccae79}
+#panel label{display:grid;grid-template-columns:62px minmax(40px,1fr) 46px;gap:7px;align-items:center;padding:3px 0;color:#b4c5cd}
+#panel label span:first-child{white-space:nowrap}
+#panel input{appearance:none;margin:0;padding:0;border:0;background:transparent;font:12px monospace;color:#ebf2f3;min-width:0}
+#panel input[type=range]{width:100%;height:22px;cursor:pointer;background:linear-gradient(#d9e6ea,#d9e6ea) var(--mark) 50%/1px 9px no-repeat,linear-gradient(to right,#bda273 var(--fill),#45585f var(--fill)) center/100% 3px no-repeat}
+#panel input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#f4dbb3;border:1px solid #8b7654;box-shadow:0 1px 4px #0008}
+#panel .num{display:flex;align-items:center;justify-content:center;height:23px;border-radius:4px;background:#0b151a;border:1px solid #54717b66;font-size:11px}
+#panel input[type=number]{width:28px;text-align:center;appearance:textfield}
+#panel input::-webkit-inner-spin-button,#panel input::-webkit-outer-spin-button{appearance:none;margin:0}
+#panel .changed input{color:#f3d299}
+#panel[data-view=reference] #sliders,#panel[data-view=average] #sliders{opacity:.6}
+#panel input:disabled,#panel button:disabled{cursor:default}
+#panel .compare{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:4px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid #9fbdcb26}
+#panel .compare span{color:#9bb2b8;font-size:11px;letter-spacing:.1em;padding-right:2px}
+#panel .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:6px}
+#panel .row button,#panel .compare button{padding:6px 2px;font-size:12px;white-space:nowrap}
+#panel .files{display:flex;gap:5px;align-items:center;margin-top:7px}
+#panel .files button{padding:6px 9px;font-size:12px;flex:none}
+#info{margin-right:auto;font-size:11px;color:#9bb2b8}
+@media(max-width:900px){#stats{display:none}nav{max-width:72%}}
+@media(max-width:680px){
+  header p{display:none}
+  nav{top:14px;right:10px;gap:4px;max-width:calc(100% - 120px)}
+  nav button{padding:6px 8px;font-size:12px}
+  #panel{left:10px;right:10px;width:auto;top:auto;bottom:86px;max-height:34dvh}
+  footer button{min-width:0;padding:9px 12px}
+  footer p{display:none}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body data-mode="pointer">
+<header><strong>遠星迴聲　新角色試作</strong><h1>素模 · 第一階段</h1><p>MakeHuman 基礎網格（CC0）＋ Three.js 連身工作服</p></header>
+<div id="stats" aria-live="polite"></div>
+<nav aria-label="檢視">
+<button id="face" aria-pressed="false">臉部特寫</button>
+<button id="wire" aria-pressed="false">線框</button>
+<button id="bones" aria-pressed="false">骨架</button>
+<button id="reset">重設視角</button>
+<button id="edit" aria-controls="panel" aria-pressed="true">身形調整</button>
+</nav>
+<aside id="panel" aria-label="身形調整">
+<div class="title">身形比例<output id="ratio"></output></div>
+<div id="sliders"></div>
+<div class="compare" role="group" aria-label="對照"><span>對照</span><button data-view="mine" aria-pressed="true">我的設定</button><button data-view="reference" aria-pressed="false">參考體型</button><button data-view="average" aria-pressed="false">一般男性</button></div>
+<div class="row"><button id="applyRef">套用參考</button><button id="undo">復原</button><button id="defaults">全部重設</button></div>
+<div class="files"><span id="info" role="status">100% 為參考體型</span><button id="import">匯入</button><button id="export">匯出</button></div>
+<input type="file" accept=".json,application/json" id="presetFile" hidden>
+</aside>
+<div id="status" role="status">正在建立角色</div>
+<footer><div role="group" aria-label="動作">
+<button data-clip="Idle" aria-pressed="true">待機</button>
+<button data-clip="Walk" aria-pressed="false">行走</button>
+<button id="pause">暫停</button>
+</div><p>拖曳旋轉　·　滾輪或雙指縮放　·　C 鍵／手把 Y 切換參考對照</p></footer>
+<script type="module" src="./main.mjs"></script>
+</body>
+</html>

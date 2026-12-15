@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>遠星迴聲　Sbaak · 伊薩卡號工程工作服</title>
+<style>
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root { color-scheme:dark; font-family:system-ui,"Microsoft JhengHei",sans-serif; color:#ede8da; }
+body { min-width:280px; height:100dvh; margin:0; overflow:hidden; background:radial-gradient(ellipse 47% 71% at 50% 40%,#344044 0%,#1a252b 55%,#0c141a 100%); }
+canvas { position:absolute; inset:0; width:100%;height:100%;touch-action:none; cursor:grab; }
+canvas:active {cursor:grabbing}
+header, nav,footer,#status {position:absolute;z-index:2}
+header {top:4.5vh;left:4vw;pointer-events:none}
+header strong {font:500 12px/1.4 system-ui;letter-spacing:.22em;color:#ccae79}
+h1 {margin:7px 0 1px; font-family:Georgia,serif; font-weight:400; font-size:clamp(30px,4.2vw,62px);letter-spacing:-.045em;line-height:1.08}
+header p {margin:8px 1px;font-size:13px;letter-spacing:.19em;color:#a9b6bb}
+nav {top:4.5vh;right:4vw;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:49%}
+button { appearance:none;cursor:pointer; font-weight:500;font-size:14px;font-family:inherit; letter-spacing:.05em; color:#bac7cc; padding:10px 16px; border:1px solid #84959e45; background:#0e181dd4; border-radius:6px;touch-action:manipulation; }
+button:focus,button:focus-visible {outline:none;box-shadow:none}
+button[aria-pressed=true] { color:#f3d39a;background:#423723cf;border-color:#bd9d63 }
+body[data-mode=pointer] button:hover {color:#fff;border-color:#ddc18b}
+body[data-mode=directional],body[data-mode=directional] * { cursor:none!important }
+button[data-selected=true] {outline:2px solid #8fe1ea;outline-offset:3px}
+footer {bottom:max(2.6vh,14px);width:100%;text-align:center;pointer-events:none }
+footer div { display:inline-flex;gap:3px;align-items:center;padding:4px;background:#091319dd;border:1px solid #92abb143;border-radius:10px;pointer-events:auto }
+footer button {min-width:74px; padding:11px 18px; font-size:14px;border-color:transparent;background:none;white-space:nowrap}
+#clay {display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#clay::before {content:"";width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 32% 24%,#fff,#adb7be 45%,#49535b 78%,#84909b)}
+footer p {margin:10px 0 0; font-size:12px;letter-spacing:.1em; color:#91a5ad}
+#status {inset:45% 0 auto 0;text-align:center;color:#dfc9a1;pointer-events:none }
+#ref {position:absolute;left:3%;bottom:17%;height:57%;width:23%;display:none;pointer-events:none}
+#ref.show {display:flex;align-items:center;justify-content:center;flex-direction:column}
+#ref img {max-width:149%;height:95%;object-fit:contain}
+#ref span {font-size:12px;letter-spacing:.15em;color:#b3c3c9}
+@media(min-width:681px) and (max-width:900px){nav button{padding-inline:clamp(5px,calc(5vw - 29px),16px)}}
+@media(max-width:680px){
+header {top:18px;left:16px}
+header strong {font-size:10px}
+header p {font-size:11px}
+nav {top:18px;right:12px;gap:4px;max-width:57%}
+button {padding:8px 10px;font-size:12px}
+footer button {min-width:0;padding:10px clamp(4px,calc(8vw - 23px),15px);font-size:13px}
+#clay {gap:4px}
+footer p {font-size:11px}
+#ref {height:34%;width:23%;bottom:20%}
+}
+@media(max-height:550px){footer p,header p{display:none}footer{bottom:7px}footer button{padding:7px 10px}nav,header{top:12px}}
+@media(max-width:420px){footer button{padding-inline:clamp(3px,calc(7vw - 18px),10px)}#clay::before{display:none}}
+@media(max-width:315px){footer div{gap:1px;padding:2px}footer button{font-size:12px;letter-spacing:0;padding-inline:2px}}
+#editor .gear{display:flex;align-items:center;gap:5px;margin:0 0 10px}
+#editor .gear button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 1px;white-space:nowrap}
+#editor .gear button::before{content:"";width:20px;height:12px;border-radius:10px;background:radial-gradient(circle at 6px center,#a1aeb4 3px,transparent 4px),#384a52}
+#editor .gear button[aria-pressed=true]::before{background:radial-gradient(circle at 14px center,#ffe2ac 3px,transparent 4px),#986637}
+</style>
+<link rel="stylesheet" href="./editor.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body data-mode="pointer">
+<header><strong>遠星迴聲</strong><h1>Sbaak</h1><p>工程連身服</p></header>
+<nav aria-label="檢視與材質">
+<button id="face" aria-pressed="false">臉部</button>
+<button id="bones" aria-pressed="false">骨架</button>
+<button id="clay" aria-pressed="false">素模</button>
+<button id="compare" aria-pressed="false">原畫對照</button>
+<button id="reset">重設視角</button>
+<button id="edit" aria-controls="editor" aria-pressed="true">比例調整</button>
+</nav>
+<aside id="editor" aria-label="比例調整">
+<div class="title">身形比例<output id="ratio"></output></div>
+<div class="gear" role="group" aria-label="顯示裝備">
+<button disabled data-gear="pack" aria-pressed="true" title="背包與肩帶">背包</button>
+<button disabled data-gear="knees" aria-pressed="true">護膝</button>
+<button disabled data-gear="legs" aria-pressed="true">綁腿</button>
+</div>
+<div id="parts"></div>
+<div class="compare" role="group" aria-label="對照"><span>對照</span><button data-view="mine" aria-pressed="true">我的設定</button><button data-view="reference" aria-pressed="false">參考體型</button><button data-view="original" aria-pressed="false">原始</button></div>
+<div class="tools"><button id="applyRef">套用參考</button><button id="undo">復原</button><button id="defaults">全部重設</button></div>
+<div class="files"><span id="info" role="status">重設可還原工作裝預設值</span><button id="import">匯入</button><button id="export">匯出</button></div>
+<input type="file" accept=".json,application/json" id="presetFile" hidden>
+</aside>
+<aside id="ref"><img src="front.png" alt="主角正面 2D 原畫"><span>2D 原畫</span></aside>
+<div id="status" role="status">正在載入角色</div>
+<footer><div role="group" aria-label="角色動作">
+<button data-clip="Idle" aria-pressed="true">待機</button>
+<button data-clip="Walk" aria-pressed="false">行走</button>
+<button data-clip="Run" aria-pressed="false">奔跑</button>
+<button data-clip="Operate" aria-pressed="false">操作面板</button>
+<button id="pause">暫停</button>
+</div><p>拖曳旋轉　·　滾輪或雙指縮放　·　C 鍵／手把 Y 切換參考對照</p></footer>
+<script type="module" src="./work-viewer.mjs"></script>
+</body>
+</html>
