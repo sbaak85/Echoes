@@ -1,0 +1,5 @@
+html,body{margin:0;background:#05090b;overflow:hidden}
+canvas{display:block;touch-action:none;outline:none;user-select:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#hint{position:fixed;left:16px;bottom:14px;display:flex;flex-direction:column;gap:3px;padding:9px 13px;border-radius:10px;background:#0a1418cc;border:1px solid #2c4a4e;color:#a9c4c4;font:12px/1.5 "Microsoft JhengHei",system-ui,sans-serif;pointer-events:none}
+#hint b{color:#f0dfb0;font-size:14px;letter-spacing:2px}
