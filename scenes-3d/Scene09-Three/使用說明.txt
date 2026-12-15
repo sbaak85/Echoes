@@ -1,15 +1,28 @@
 迴聲　水簾遺跡　｜　Scene 09
 
-右下「固定視角」或 R 鍵會還原此預覽的預設中心、方向及縮放，並循環切換 35°、40°、45°、50°。數字顯示當前俯角。可繼續自由旋轉，雙擊空地回到原始構圖。
+一般預覽的右下「固定視角」或 R 鍵會還原此預覽的預設中心、方向及縮放，並循環切換 35°、40°、45°、50°。數字顯示當前俯角。可繼續自由旋轉，雙擊空地回到原始構圖。
 
 開啟 Scene09.html 即可離線觀看，使用支援 WebGL 2 的桌面瀏覽器並開啟硬體加速。用滑鼠左鍵拖曳旋轉、右鍵拖曳平移，滾輪縮放。雙擊恢復地圖視角。
 
-Scene09.glb 是靜態地形與植被，含靜止水面貼圖。使用其他 3D 軟體開啟時，請自行配置環境光與主光。瀑布、水花、漂霧、葉片擺動及發光效果由 Three.js 預覽負責。此版本依照平面參考圖估算高度與被遮住的幾何，沒有遊戲碰撞與行走資料。
+Scene09.glb 是靜態地形與植被，含靜止水面貼圖。使用其他 3D 軟體開啟時，請自行配置環境光與主光。瀑布、水花、漂霧、葉片擺動及發光效果由 Three.js 預覽負責。GLB 不含試玩用的碰撞與行走資料。
 
-模型原始碼位於 src。scene.js 負責材質及光線，stone.js 負責地形、階梯和門，plants.js 控制植被，water.js 負責流水和粒子，camera.js 負責鏡頭與動畫。
-在本目錄執行 node build.cjs 可重建 HTML，不需下載套件。export.cjs 使用 Playwright 和本機 Chrome 輸出 GLB。
+模型原始碼位於 src。scene.js 負責材質及光線，stone.js 負責地形、階梯和門框，plants.js 控制植被，water.js 負責流水和粒子，camera.js 負責鏡頭與動畫。
+請保留完整專案結構，在專案根目錄執行 pnpm install --frozen-lockfile 安裝相依套件。本目錄執行 node build.cjs 會用 TypeScript 打包 app/game-pointer-visuals.ts。export.cjs 使用 Playwright 和本機 Chrome 輸出 GLB。
 assets 內含內建 ImageGen 產出的兩張材質圖集與提示詞。vendor 內含 Three.js r180、OrbitControls 及 MIT 授權。
 
 環境音
 第一次點擊或拖曳場景會啟動聲音，也可直接點右下角「開啟環境音」。按 M 或點同一按鈕可靜音或恢復。鏡頭旋轉、平移和縮放會改變水聲的方向與遠近。分頁隱藏時會淡出。
 src/ambience.js 使用 Web Audio 合成瀑布、水泡、溪流、風與遠處的鳥鳴。src/sound-control.js 和 src/sound.css 負責播放及控制。音效已內嵌於 HTML，不需要連線。GLB 本身為靜態場景。
+
+石門造型預覽（在 Scene09.html 網址末端加上以下片段）
+#gate    版本 A  星印石門，左右各 8 個鏡像刻文，共 16 個。預設場景保留這版。
+#gate-b  版本 B  階梯石門，方折刻文與青綠菱形封印。
+#gate-c  版本 C  月蝕拱門，弧形刻文與星軌。
+近景會淡化門前水簾，B、C 另外降低水花亮度以便看清底部。全景用 #scene-a、#scene-b、#scene-c。
+版本 A 的來源在 src/sanctuary.js，版本 B、C 及切換邏輯在 src/sanctuary-variants.js。
+
+膠囊踩磚試玩
+建置完成後在本目錄執行 node preview.cjs，開啟 http://127.0.0.1:3179/Scene09.html#tiles 。
+從樓梯底部出發，左鍵點地或按住移動，也可使用 WASD、方向鍵或手把左搖桿。右鍵旋轉、中鍵平移，R 重新挑戰。
+踩中 8 個不同的有效字會開門。途中踩錯會熄滅所有刻印並取消自動行走，膠囊留在原地。
+做法、配置與測試請見 ../../docs/daily-summaries/2026-12-15-四場景更新與Scene09石門謎題做法.md

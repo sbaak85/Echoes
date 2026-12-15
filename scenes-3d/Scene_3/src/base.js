@@ -97,7 +97,8 @@ const commonShader=(m,wind=false)=>{
 const iso=(u,v,h=0)=>[(u-768)/128+(v-768+h*70.654)/80,(768-u)/128+(v-768+h*70.654)/80]
 const camera=new T.OrthographicCamera(-9,9,9,-9,.1,165)
 const controls=new OrbitControls(camera,view)
-camera.position.set(28,28*sqrt(2)*.625/sqrt(1-.625**2),28)
+// Opening view: 40° above the ground plane (also the home that double-click restores).
+camera.position.set(28,28*sqrt(2)*Math.tan(40*pi/180),28)
 controls.enableDamping=true;controls.dampingFactor=.135;controls.minZoom=.56;controls.maxZoom=6.6
 controls.minPolarAngle=.185;controls.maxPolarAngle=1.415;controls.zoomToCursor=true;controls.maxTargetRadius=20
 controls.update();controls.saveState()

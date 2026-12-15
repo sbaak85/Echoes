@@ -45,9 +45,10 @@ function claim(mode,target=navButton){
  if(mode==='keyboard')target.focus({preventScroll:true})
 }
 function stepTool(mode,direction){
- const current=tools.indexOf(navButton)
- const index=owner===mode?(current+direction+tools.length)%tools.length:direction>0?1:0
- claim(mode,tools[index])
+ const available=tools.filter(b=>!b.disabled&&!b.closest('[hidden]'))
+ const current=available.indexOf(navButton)
+ const index=owner===mode&&current>=0?(current+direction+available.length)%available.length:direction>0?1:0
+ claim(mode,available[index])
 }
 window.addEventListener('pointermove',e=>{
  if(e.pointerType!=='mouse')return
@@ -60,6 +61,7 @@ window.addEventListener('pointerdown',e=>{
 },true)
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return
+ if(location.hash==='#tiles'&&!window.objectEditor?.editing&&e.code.startsWith('Arrow'))return
  if(!['Tab','Enter','Space','KeyM','KeyR','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))return
  e.preventDefault()
  if(e.repeat)return
@@ -67,7 +69,8 @@ window.addEventListener('keydown',e=>{
   stepTool('keyboard',e.shiftKey||e.code==='ArrowLeft'||e.code==='ArrowUp'?-1:1)
   return
  }
- claim('keyboard',e.code==='KeyM'?soundButton:e.code==='KeyR'?presetButton:navButton)
+ const restart=tools.find(b=>!b.disabled&&b.getAttribute('aria-keyshortcuts')==='R')
+ claim('keyboard',e.code==='KeyM'?soundButton:e.code==='KeyR'?restart||presetButton:navButton)
  navButton.click()
 })
 document.body.dataset.mode=owner

@@ -1,7 +1,7 @@
 const surfaces=stoneMaps.map((map,i)=>new Batch(commonShader(std(0xffffff,{map,vertexColors:true,bumpMap:map,bumpScale:[.027,.055,.024,.018][i],side:T.DoubleSide})),ruins,['Weathered paving','Basalt pillars','Moss cushions','Verdigris'][i]))
 
 // Irregular chamfered prismatic bedrock. All y coordinates are the top elevation.
-function slab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1){
+function slab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1,carving=null){
  const a=w*.5,b=d*.5,cut=min(w,d)*rough
  const top=surfaces[kind],side=surfaces[wall],sx=r(0,2),sz=r(0,2),wide=min(w,d), bevel=min(.035,h*.14,wide*.102)
  const seam=[[a-cut,b],[-a+cut,b],[-a,b-cut],[-a,-b+cut],[-a+cut,-b],[a-cut,-b],[a,-b+cut],[a,b-cut]]
@@ -25,9 +25,10 @@ function slab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1){
   baseRing.push([x+u*(1+r(-.065,.09)),y-h,z+v*(1+r(-.07,.1))])
   top.v(rr,[sx+(rr[0]-x)*.62,sz+(rr[2]-z)*.62],base.clone().multiplyScalar(r(.68,1)))
  }
+ if(carving)carvePaver(carving,x,y,z,rim,sx,sz,base)
  for(let j=0;j<cnt;j++){
   let k=(j+1)%cnt
-  top.tri(center,center+1+k,center+1+j)
+  if(!carving)top.tri(center,center+1+k,center+1+j)
   let q=r(.03,1.04),len=Math.hypot(lip[k][0]-lip[j][0],lip[k][2]-lip[j][2])
   if(kind===2||w*d<.045||kind===1&&h>14){
     side.quad(side.v(lip[j],[q,sz],shadow),side.v(lip[k],[q+len*.71,sz],shadow),side.v(baseRing[k],[q+len*.71,sz-h*.4],shadow),side.v(baseRing[j],[q,sz-h*.4],shadow))
@@ -52,12 +53,14 @@ function patch(x,y,z,size){
  }
  if(r()<.67)plants(x,y+.01,z,r(.08,.23),2)
 }
-function road(x1,x2,z1,z2,y,detail=true){
+const walkSurfaces=[]
+function road(x1,x2,z1,z2,y,detail=true,inscriptions=null){
+ walkSurfaces.push({x1,x2,z1,z2,y})
  const w=x2-x1,d=z2-z1,nx=max(1,Math.round(w/.94)),nz=max(1,Math.round(d/.94))
  slab((x1+x2)/2,(z1+z2)/2,w-.025,d-.025,y-.043,y+11,2,.02,.78,1)
  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
   const x=x1+w*(i+.5)/nx,z=z1+d*(j+.5)/nz
-  slab(x,z,w/nx+.019,d/nz+.019,y+r(-.013,.013),r(.24,.39),0,.074,.93)
+  slab(x,z,w/nx+.019,d/nz+.019,y+r(-.013,.013),r(.24,.39),0,.074,.93,1,inscriptions?.[j][i])
  }
  const cliff=(x,z,l,fx,fz)=>{
   const n=Math.ceil(l/.46)
@@ -79,7 +82,8 @@ function stair(x,z,y){
  const cross=2.05,shift=.54,rise=.114
  const line=(a,b,u,v,level,flag=0)=>{
    const mid=x+(a+b)*.5,t=z+(u+v)*.5,top=y-level*rise
-   slab(mid,t,b-a+.003,v-u+.006,top,.245,flag,.139,flag===0?1.22:.9,flag?1:0)
+   walkSurfaces.push({x1:x+a,x2:x+b,z1:z+u,z2:z+v,y:top})
+  slab(mid,t,b-a+.003,v-u+.006,top,.245,flag,.139,flag===0?1.22:.9,flag?1:0)
    slab(mid,t,b-a-.012,v-u-.012,top-.18,top+11.8,1,.09)
  }
  line(0,.39,0,cross,0)
@@ -100,7 +104,7 @@ function stair(x,z,y){
  vine(x+.29,y-.04,z+cross+.03,1.54,1)
  vine(x+1.21,y-.46,z+cross+.03,1.86,1)
 }
-road(3.1,5.27,-1.76,7.33,0)
+road(...paverBounds,true,paverRows)
 road(-.33,3.1,1.27,2.99,0,false)
 road(2.82,3.1,-1.76,.29,0,false)
 stair(1,-1.76,.912)
@@ -145,36 +149,7 @@ for(const [x,z,h,w] of boulders){
  rock(x+.15*w,y-.14,z+.37*w,w*.74,w*.67,9)
  patch(x,y,z,w*.34)
 }
-// Carved double doors and relief meanders
-const dark=std(0x172737,{map:stoneMaps[3]}),brass=std(0xffbd55,{emissive:0x814008,metalness:.47,roughness:.32}),trim=std(0x998568,{map:stoneMaps[0]}),blue=std(0x70a8b5,{map:stoneMaps[3],bumpMap:stoneMaps[3],bumpScale:.016})
-const boxGeom=new T.BoxGeometry()
-function box(x,y,z,w,h,d,m){
- let o=mesh(boxGeom,m,relic,'Carved gate');o.scale.set(w,h,d);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o
-}
-box(-.918,1.49,2.4,.13,3.58,2.18,dark)
-for(let side of [-1,1]){
- let z=2.4+side*.438
- box(-.814,1.23,z,.17,2.98,.845,blue)
- for(let i=0;i<6;i++)slab(-.79,2.4+side*.996,.54,.255,.545*(i+1)-.18,.54,3,.096,1,3)
- for(let h of [.61,2.025]){
-  box(-.718,h,z,.04,.748,.688,dark)
-  box(-.687,h,z,.043,.635,.597,blue)
-  for(let n=0;n<2;n++){
-   let t=.244-n*.121
-   for(let m of [-1,1]){
-    box(-.653,h+t*m,z,.04,.031,t*2+.034,trim)
-    box(-.653,h,z+t*m,.04,t*2,.03,trim)
-   }
-  }
-  box(-.65,h,z,.062,.103,.103,brass)
- }
- let hand=2.4+side*.192
- box(-.66,1.44,hand,.106,.091,.076,brass)
- let ring=mesh(new T.TorusGeometry(.106,.018,10,36),brass,relic,'Ring');ring.position.set(-.584,1.344,hand);ring.rotation.y=pi/2
-}
+// Preserve the original courses and their random stream around the sanctuary.
+for(const side of [-1,1])for(let i=0;i<6;i++)
+ slab(-.79,2.4+side*.996,.54,.255,.545*(i+1)-.18,.54,3,.096,1,3)
 for(let j=0;j<3;j++)slab(-.84,2.4,.576,[2.44,2.24,2.52][j],[2.722,3.11,3.266][j],[.17,.38,.15][j],3,.08,1.15,3)
-for(let j=-3;j<=3;j++){
- box(-.541,2.92,2.4+j*.3,.064,.24,.242,dark)
- box(-.505,2.92,2.4+j*.3,.024,.157,.16,trim)
- box(-.48,2.92,2.4+j*.3,.03,.085,.09,blue)
-}

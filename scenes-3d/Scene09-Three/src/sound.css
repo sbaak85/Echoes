@@ -12,3 +12,4 @@
 #previewTools button.selected,body[data-mode=mouse] #previewTools button:hover{border-color:#81e8ff;color:white;background:#104555}
 body[data-mode=pad] *,body[data-mode=keyboard] *,body[data-mode=touch] *{cursor:none!important}
 @media(prefers-reduced-motion:reduce){#ambience[aria-pressed=true] b{animation:none}}
+body[data-mode=virtual] *,body[data-mode=walk] *{cursor:none!important}

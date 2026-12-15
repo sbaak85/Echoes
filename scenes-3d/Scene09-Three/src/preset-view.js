@@ -2,7 +2,8 @@
 // orbit (including the fruit portrait), never the user's current orbit.
 function installPresetView(button){
  const angles=[35,40,45,50]
- let next=0
+ // The page opens at 40°, so the first press continues to 45°.
+ let next=2
  button.type='button'
  button.setAttribute('aria-keyshortcuts','R')
  button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><circle cx="12" cy="12" r="2"/></svg><span>固定視角</span><b></b>'

@@ -121,4 +121,4 @@ for(const [x,z] of [[-7.91,2.41],[-8.01,4.38],[-6,-7.26],[-4.49,3.41],[-3.61,-1.
   patch(u,.015,v,r(.08,.19));plants(u,.023,v,r(.21,.54),pick([2,2,2,0,1]))
  }
 }
-for(const surface of surfaces)surface.flush()
+const originalPlants=foliage.length,originalTrails=trails.length

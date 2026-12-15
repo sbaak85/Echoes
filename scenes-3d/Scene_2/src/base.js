@@ -63,7 +63,7 @@ const commonShader=(m,wind=false)=>{
    float d=sin(p.z*1.17+p.x*2.21)*cos(p.x*1.34-p.z*.53+p.y);
    float a=.45*sin(.67*p.z+1.8*p.x+.33*p.y)+.3*sin(p.x*.9-p.z*2.88+d*1.3)+.18*cos(p.x*6.7-p.z*5.1+3.*d);
    float gap=1.-smoothstep(-7.8,-2.49,p.y+.61*d);
-   float edge=smoothstep(13.8,20.,length(p.xz));
+   float edge=smoothstep(13.8,20.,length(p.xz)-4.6*smoothstep(12.8,17.5,p.x));
    float blue=smoothstep(15.,24.,-p.x-p.z);
    float shaft=sin(2.3*p.x+.9*p.z+.74*d)*sin(2.68*p.z-.97*p.x);
    float wide=.52+.33*shaft+.37*a;
@@ -97,15 +97,16 @@ const commonShader=(m,wind=false)=>{
 const iso=(u,v,h=0)=>[(u-768)/128+(v-889+h*70.654)/80,(768-u)/128+(v-889+h*70.654)/80]
 const camera=new T.OrthographicCamera(-9,9,9,-9,.1,165)
 const controls=new OrbitControls(camera,view)
-controls.target.set(0,1.47,0)
-camera.position.set(28,1.47+28*sqrt(2)*.625/sqrt(1-.625**2),28)
+controls.target.set(1.95,.42,-1.95)
+// Opening view: 40° above the ground plane (also the home that double-click restores).
+camera.position.copy(controls.target).add(vec(28,28*sqrt(2)*Math.tan(40*pi/180),28))
 controls.enableDamping=true;controls.dampingFactor=.135;controls.minZoom=.56;controls.maxZoom=6.6
 controls.minPolarAngle=.185;controls.maxPolarAngle=1.415;controls.zoomToCursor=true;controls.maxTargetRadius=19
 controls.update();controls.saveState()
 const onFrame=[]
 function home(){controls.enableDamping=false;controls.update();controls.reset();controls.enableDamping=true}
 function fit(){
- let w=innerWidth,h=innerHeight,aspect=w/h,f=max(8.98,8.88/aspect)
+ let w=innerWidth,h=innerHeight,aspect=w/h,f=max(10.45,14.85/aspect)
  renderer.setPixelRatio(min(2,max(1.28,devicePixelRatio),sqrt(4350000/(w*h))))
  renderer.setSize(w,h)
  scene.traverse(o=>{for(let v of o.material?.userData?.viewport||[])renderer.getDrawingBufferSize(v)})

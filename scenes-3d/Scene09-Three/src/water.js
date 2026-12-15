@@ -1,5 +1,6 @@
+const veilStudy={value:0},sprayStudy={value:1}
 const waterNoise=`
-uniform float t;
+uniform float t,study;
 varying vec2 flow;
 varying vec3 pos;
 float hash(vec2 p){
@@ -19,7 +20,7 @@ const colors=`
 `
 function water(g,vert,frag,alpha,name){
  let mat=new T.ShaderMaterial({
-  uniforms:{t:time},side:T.DoubleSide,transparent:alpha,depthWrite:!alpha,
+  uniforms:{t:time,study:veilStudy},side:T.DoubleSide,transparent:alpha,depthWrite:!alpha,
   vertexShader:waterNoise+'void main(){flow=uv;pos=position;'+vert+' gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);}',
   fragmentShader:waterNoise+'void main(){'+frag+colors+'}'})
  let obj=mesh(g,mat,river,name);obj.renderOrder=alpha?2:0;return obj
@@ -99,6 +100,7 @@ function cascade(x,y,z,width,height,reach,turn=false){
  float lace=abs(sin(79.*s+2.6*a+1.92*b+v*4.8));
  lum+=vec3(.36,.67,1.)*(1.-smoothstep(.00,.119,lace))*(.36+.66*b);
  lum=mix(lum,vec3(.001,.023,.076),smoothstep(1.98,5.7,-pos.y));
+ ${turn?'':'alpha*=1.-.96*study*smoothstep(.045,.215,u)*(1.-smoothstep(.76,.94,u));'}
  gl_FragColor=vec4(lum,alpha);
  `,true,'Veil')
 }
@@ -120,12 +122,12 @@ for(let [x,z,h,w] of boulders)spray(x,waterY(x,z),z,w*1.54,26,.215,true)
 function particles(pts,motes=false){
  let geo=new T.BufferGeometry()
  for(const [k,idx,sz] of [['position',0,3],['vel',3,3],['phase',6,3]])geo.setAttribute(k,new T.Float32BufferAttribute(pts.flatMap(e=>e.slice(idx,idx+sz)),sz))
- const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:time,tex:{value:soft},sc:{value:1}},vertexShader:`
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{t:time,sprayAmount:motes?{value:1}:sprayStudy,tex:{value:soft},sc:{value:1}},vertexShader:`
  uniform float t,sc;attribute vec3 vel;attribute vec3 phase;varying float life;
  void main(){float k=fract(t*phase.y+phase.x);life=sin(k*3.1415926);
  vec3 p=position+${motes?'vec3(.12*sin(t+phase.x*32.),k*.54,.13*cos(t*.77+phase.y*54.))':'vec3(vel.x*k,vel.z*2.12*k*(1.-k),vel.y*k)'};
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);gl_PointSize=max(1.,phase.z*sc*(.65+life));}`,
- fragmentShader:`uniform sampler2D tex;varying float life;void main(){gl_FragColor=vec4(${motes?'vec3(.5,1.,.81)':'vec3(.42,.81,1.)'},texture2D(tex,gl_PointCoord).a*life*.97);}`})
+ fragmentShader:`uniform sampler2D tex;uniform float sprayAmount;varying float life;void main(){gl_FragColor=vec4(${motes?'vec3(.5,1.,.81)':'vec3(.42,.81,1.)'},texture2D(tex,gl_PointCoord).a*life*.97*sprayAmount);}`})
  let o=new T.Points(geo,m);air.add(o);o.renderOrder=6;o.frustumCulled=false
  return m.uniforms.sc
 }

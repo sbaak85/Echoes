@@ -13,7 +13,7 @@ const ruins=group('01 • Island | 島體'),jungle=group('02 • Forest | 樹林
 function mesh(g,m,parent=ruins,name=''){let o=new T.Mesh(g,m);o.name=name;parent.add(o);o.castShadow=o.receiveShadow=true;return o}
 const std=(color,p={})=>new T.MeshStandardMaterial({color,roughness:.85,...p})
 const flat=(color,p={})=>new T.MeshBasicMaterial({color,...p})
-const [slabs,botany,grass,relief,clouds]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
+const [slabs,botany,grass,relief,clouds,campGrass,campRelief]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
 function tex(im,x=0,y=0,w=im.width,h=im.height,raw=false){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  cv.getContext('2d').drawImage(im,x,y,w,h,0,0,w,h)
@@ -75,6 +75,11 @@ const commonShader=(m,wind=false)=>{
    // Broad shadow of the forest falls over the rear bank. Short grass and
    // overhanging fronds retain a narrow cool highlight on their upper margins.
    float canopy=smoothstep(11.2,17.3,-p.z+.41*max(-p.x,0.)+.52*a)*smoothstep(-.68,1.24,p.y+1.);
+   // Open the forest shadow over the upper landing while keeping distant pillars in mist.
+   float landing=smoothstep(12.,15.8,-p.z)*smoothstep(-1.8,.5,p.y)*(1.-smoothstep(3.5,5.2,abs(p.x+5.6)));
+   canopy*=1.-.84*landing;
+   edge*=1.-.88*landing;
+   blue*=1.-.86*landing;
    outgoingLight*=mix(vec3(1.),vec3(.22,.34,.52),canopy)*(1.-.61*edge);
    outgoingLight*=mix(vec3(.77,.85,.96),vec3(1.04,1.01,1.),smoothstep(-.28,.85,wide));
    float crown=smoothstep(-.07,.14,p.y)*smoothstep(.3,1.,d+spot*.23);
@@ -93,14 +98,16 @@ const commonShader=(m,wind=false)=>{
 const iso=(u,v,h=0)=>[(u-768)/128+(v-768+h*70.654)/80,(768-u)/128+(v-768+h*70.654)/80]
 const camera=new T.OrthographicCamera(-9,9,9,-9,.1,165)
 const controls=new OrbitControls(camera,view)
-camera.position.set(28,28*sqrt(2)*.625/sqrt(1-.625**2),28)
+// Opening view: 40° above the ground plane (also the home that double-click restores).
+controls.target.set(-1.05,0,-2.05)
+camera.position.copy(controls.target).add(vec(28,28*sqrt(2)*Math.tan(40*pi/180),28))
 controls.enableDamping=true;controls.dampingFactor=.135;controls.minZoom=.56;controls.maxZoom=6.6
 controls.minPolarAngle=.185;controls.maxPolarAngle=1.415;controls.zoomToCursor=true;controls.maxTargetRadius=19
 controls.update();controls.saveState()
 const onFrame=[]
 function home(){controls.enableDamping=false;controls.update();controls.reset();controls.enableDamping=true}
 function fit(){
- let w=innerWidth,h=innerHeight,aspect=w/h,f=max(8.62,8.57/aspect)
+ let w=innerWidth,h=innerHeight,aspect=w/h,f=max(12.55,13.55/aspect)
  renderer.setPixelRatio(min(2,max(1.28,devicePixelRatio),sqrt(4350000/(w*h))))
  renderer.setSize(w,h)
  scene.traverse(o=>{for(let v of o.material?.userData?.viewport||[])renderer.getDrawingBufferSize(v)})

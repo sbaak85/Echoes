@@ -8,7 +8,17 @@ function inside(x,z,poly=main){
  }
  return b
 }
+const {campTurn}=layout
+const campOutline=[...campTurn.map(([x,z])=>[x,z]),...campTurn.map(([,,x,z])=>[x,z]).reverse()]
+function campHeight(z){
+ for(let i=3;i<campTurn.length;i++){
+  const [,a,,,h]=campTurn[i-1],[,b,,,H]=campTurn[i]
+  if(z>=b)return h+(H-h)*clamp((a-z)/(a-b))
+ }
+ return campTurn.at(-1)[4]
+}
 function floorAt(x,z){
+ if(x>=13.21&&inside(x,z,campOutline))return campHeight(z)
  for(const [shape,y] of decks)if(inside(x,z,shape))return y
  return null
 }
@@ -33,6 +43,8 @@ for(const [poly,y] of decks){
   let [x,z]=poly[i],[X,Z]=poly[(i+1)%poly.length],len=hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,n=Math.ceil(len/.419)
   for(let j=0;j<n;j++){
    let t=(j+.5)*len/n,u=x+t*dx,v=z+t*dz
+   // Move the former end wall intact to the outside of the bend, preserving the random stream.
+   if(poly===main&&x===13.21&&X===13.21)u=17.52
    if(stairOpening(u,v)||u>1.33&&u<2.26&&v===2.64)continue
    if(poly===pool&&u>7.53&&v<5.33)continue
    const wild=v<-2.3||poly===pool,size=wild?r(.41,.83):r(.28,.51)
@@ -130,4 +142,68 @@ for(let i=0;i<46;i++){
  const a=i*2.4,d=r(17.2,28),x=d*cos(a),z=d*sin(a),rise=-x-z
  if(rise>20&&x-z<-6)continue
  needle(x,z,r(-6.8,-3.62)-max(rise-25,0)*.49,r(.49,1.15),.17)
+}
+
+// Continue the existing dirt track around the corner. Project along the path,
+// so the atlas does not wrap at x=16. The first row shares the plateau UVs.
+{
+ const road=new T.BufferGeometry(),pos=[],uv=[],indices=[]
+ let length=0
+ for(let i=0;i<campTurn.length;i++){
+  const [a,b,c,d,y]=campTurn[i]
+  if(i){
+   const [A,B,C,D]=campTurn[i-1]
+   length+=hypot(a+c-A-C,b+d-B-D)*.5
+   const k=i*2
+   indices.push(k-2,k-1,k,k,k-1,k+1)
+  }
+  pos.push(a,y,b,c,y,d)
+  for(const edge of [-1.8,1.9]){
+   const offset=length*.05
+   uv.push(.5+(13.21-length)/32,.5-(edge-offset)/32)
+  }
+ }
+ road.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ road.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ road.setIndex(indices);road.computeVertexNormals()
+ mesh(road,lawn,ruins,'Camp approach • Scene_3')
+ // Follow the road grade exactly along the cliff face. Keep both mouths free of coping.
+ const rock=new T.BufferGeometry(),verts=[],walls=[],wallUV=[]
+ const ring=[]
+ for(let i=0;i<campTurn.length;i++)ring.push(2*i)
+ for(let i=campTurn.length-1;i>=0;i--)ring.push(2*i+1)
+ for(let j=0;j<ring.length;j++){
+  const a=ring[j]*3,b=ring[(j+1)%ring.length]*3,k=verts.length/3
+  for(const k0 of [a,b]){
+   const [x,y,z]=pos.slice(k0,k0+3)
+   verts.push(x,y,z,x,-13.614,z)
+   wallUV.push(x+z,0,x+z,10)
+  }
+  walls.push(k,k+1,k+2,k+2,k+1,k+3)
+ }
+ rock.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+ rock.setAttribute('uv',new T.Float32BufferAttribute(wallUV,2))
+ rock.setIndex(walls);rock.computeVertexNormals()
+ mesh(rock,footing,ruins,'Camp approach • foundation')
+ const saved=seed
+ seed=230312
+ function verge(x,z,X,Z,nx,nz){
+  const count=Math.ceil(hypot(X-x,Z-z)/.39)
+  for(let j=0;j<count;j++){
+   const t=(j+.5)/count,u=x+(X-x)*t,v=z+(Z-z)*t,h=campHeight(v)+r(.008,.071)
+   slab(u,v,r(.39,.49),r(.39,.49),h,12,0,.118,.78)
+   if(r()<.73)patch(u,h,v,r(.1,.21))
+   if(r()<.61)vine(u+nx*.19,h,v+nz*.19,r(.65,3.5),nz?1:0)
+   if(r()<.38)plants(u,h,v,r(.21,.49),pick([0,1,2]))
+   if(r()<.36)slab(u+nx*.22,v+nz*.22,.54,.53,h-r(.64,2.7),11,1,.15)
+  }
+ }
+ verge(13.21,-1.8,14.31,-1.8,0,-1)
+ verge(13.21,1.9,17.52,1.9,0,1)
+ verge(14.31,-1.8,14.31,-5.8,-1,0)
+ verge(17.52,-1.8,17.52,-5.8,1,0)
+ for(const [x,z,s,k] of [[14.29,-1.74,.68,1],[16.91,1.6,.74,0],[17.41,-3.64,.51,2],[14.39,-4.42,.42,0]]){
+  plants(x,campHeight(z)+.08,z,s,k)
+ }
+ seed=saved
 }

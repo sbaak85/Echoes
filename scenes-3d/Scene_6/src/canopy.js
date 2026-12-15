@@ -94,7 +94,9 @@ onFrame.push(t=>{
 lamp(jungle,6.53,1.21,6.42,0x12adff,2.24,2.82)
 lamp(jungle,11.61,1.1,2.15,0x12bdff,1.65,2.59)
 
-for(let [x,y,z,s,k] of foliage){
+// Keep the old foliage, vines and grass on their original random stream.
+function populateBank(plants,vines){
+for(let [x,y,z,s,k] of plants){
  const count=k===2?6:k===3?16:12,a=r(0,tau)
  for(let j=0;j<count;j++){
   let q=j/count,theta=a+2.39996*j,t=k
@@ -105,7 +107,7 @@ for(let [x,y,z,s,k] of foliage){
  }
  if(k===3)bloom(x,y,z,s)
 }
-for(let [x,y,z,s,dir] of trails){
+for(let [x,y,z,s,dir] of vines){
  let pts=[],n=1+floor(s/.082),ph=r(0,tau)
  for(let i=0;i<=n;i++){
   let t=i/n,d=.088+.066*sin(t*pi),a=.054*sin(t*6+ph)
@@ -114,6 +116,14 @@ for(let [x,y,z,s,dir] of trails){
   if(i<n)blade(2,...p,r(.125,.25)*(1-.5*t),r(.05,.108)*(1-.47*t),dir?pi*.5+(-1)**i*1.18:(-1)**i*1.04,r(-.51,.52),1.4,r(-.5,.5),r(1.04,2.6),2)
  }
  cord(pts,.012,new C(0x587828))
+}
+}
+populateBank(foliage.slice(0,originalPlants),trails.slice(0,originalTrails))
+{
+ const saved=seed
+ seed=610306
+ populateBank(foliage.slice(originalPlants),trails.slice(originalTrails))
+ seed=saved
 }
 for(let g of [...leaves,stems])g.flush(true,true)
 
