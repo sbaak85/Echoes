@@ -71,9 +71,9 @@ function createWalker(onStep){
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  function readInput(dt){
   const pad=document.hasFocus()&&navigator.getGamepads&&Array.from(navigator.getGamepads()).find(Boolean)
-  const down=i=>!!pad?.buttons[i]?.pressed
+  const down=i=>!!(pad&&pad.buttons[i]?.pressed)
   const axis=i=>{
-   const v=pad?.axes[i]||0
+   const v=(pad&&pad.axes[i])||0
    return Math.sign(v)*clamp((abs(v)-.18)/.82)
   }
   const dx=axis(2),dy=axis(3),length=Math.hypot(dx,dy)
@@ -113,7 +113,7 @@ function createWalker(onStep){
     }
    }
   }
-  const fast=keys.has('shift')||down(6)||(pad?.buttons[6]?.value||0)>=.35
+  const fast=keys.has('shift')||down(6)||((pad&&pad.buttons[6]?.value)||0)>=.35
   const speed=2.05*(fast?1.4:1)
   if(!manual)return {speed}
   const right=new V(1,0,0).applyQuaternion(camera.quaternion)
