@@ -1,0 +1,5 @@
+#resetView{gap:7px;white-space:nowrap;padding-inline:12px;touch-action:manipulation}
+#resetView svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#resetView b{min-width:3.2em;text-align:center;font:600 12px/1.45 Consolas,monospace;letter-spacing:0;border-radius:6px;background:#7deeff1a;color:#8eeaf6}
+@media(max-width:420px){#tray button{gap:4px;padding-inline:7px}#tray #resetView span{display:none}}
+@media(max-width:345px){#tray button:not(#resetView) svg{display:none}#previewTools button{padding-inline:8px;gap:5px;min-width:0}}

@@ -1,0 +1,57 @@
+// Offset individual luminaires and uncurling fiddleheads from the same rosette.
+const bead=new T.SphereGeometry(1,28,16)
+const blue=std(0x0b7aac,{roughness:.16,metalness:.46,emissive:0x004d96})
+blue.onBeforeCompile=s=>s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+ float e=pow(1.-abs(normal.z),1.52);
+ outgoingLight=outgoingLight*.53+vec3(.0,.51,1.)*e+vec3(.12,.76,.96)*pow(e,4.);
+ outgoingLight+=vec3(.9,1.,1.)*pow(max(0.,dot(normal,normalize(vec3(-.4,.54,.75)))),76.);
+ #include <opaque_fragment>`)
+const luminous=[]
+function bloom(x,y,z,s){
+ const phase=r(0,tau)
+ for(let j=0;j<4;j++){
+  const a=phase+j*2.4,dx=cos(a),dz=sin(a),h=s*r(.67,1.04),L=s*r(.25,.61)
+  const p=[]
+  if(j===3){
+   for(let i=0;i<42;i++){
+    const t=i/41,angle=t*8.7,rad=(1-t*.91)*s*.226
+    const d=rad*sin(angle)+L
+    p.push([x+dx*d,y+h-rad*cos(angle),z+dz*d])
+   }
+   for(let i=1;i<=10;i++)p.unshift([x+dx*L*(1-i/10)**2,y+(h-s*.226)*(1-i/10),z+dz*L*(1-i/10)**2])
+  }else{
+   for(let i=0;i<=20;i++){
+    let t=i/20,d=L*t*t+.058*sin(t*6)
+    p.push([x+dx*d,y+h*t,z+dz*d])
+   }
+  }
+  const curve=new T.CatmullRomCurve3(p.map(q=>vec(...q))),tube=new T.TubeGeometry(curve,p.length,.014*s,7,false)
+  let m=std(0x056377,{emissive:0x047c9b,roughness:.41,vertexColors:true})
+  let aColor=[]
+  for(let k=0;k<tube.attributes.position.count;k++)aColor.push(.42,.88,.92)
+  tube.setAttribute('color',new T.Float32BufferAttribute(aColor,3))
+  const stalk=mesh(tube,m,jungle,'Spiral tendril')
+  if(j===3)continue
+  const q=p.at(-1),R=s*(j===0?.116:r(.049,.083))
+  let o=mesh(bead,blue,jungle,'Nectar pearl')
+  o.position.set(...q);o.scale.setScalar(R)
+  const halo=glow(...q,R*5.4,0x05afff,.38)
+  luminous.push([o,halo,stalk,phase+j,...q])
+ }
+}
+onFrame.push(t=>{
+ for(let [o,halo,stalk,p,x,y,z] of luminous){
+  let a=sin(t*1.28+p)*.024,b=cos(t*1.54+p)*.016
+  const base=stalk.geometry.attributes.position
+  if(!stalk.userData.origin){
+   const v=vec(0,0,0)
+   for(let j=0;j<7;j++)v.add(vec(base.getX(j),base.getY(j),base.getZ(j)))
+   v.multiplyScalar(1/7);stalk.geometry.translate(-v.x,-v.y,-v.z);stalk.position.copy(v);stalk.userData.origin=v
+  }
+  stalk.rotation.set(a,0,b)
+  o.position.set(x,y,z).sub(stalk.position).applyQuaternion(stalk.quaternion).add(stalk.position)
+  halo.position.copy(o.position);halo.material.opacity=.42+.17*sin(2.2*t+p)
+ }
+})
+lamp(jungle,6.53,1.21,6.42,0x12adff,2.24,2.82)
+lamp(jungle,11.61,1.1,2.15,0x12bdff,1.65,2.59)

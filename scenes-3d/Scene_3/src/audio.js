@@ -1,0 +1,118 @@
+// Scene 3. All sound is generated locally. Independent, crossfaded source periods
+// keep the distant calls, embers and wind from repeating in lockstep.
+function canopyMix(ctx,seed=583771){
+ const rate=24000, twoPi=Math.PI*2
+ function rnd(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+ const choose=(a,b)=>a+(b-a)*rnd(),white=()=>2*rnd()-1
+ const output=ctx.createGain(),room=ctx.createConvolver(),wet=ctx.createGain()
+ const roomRate=ctx.sampleRate,ir=ctx.createBuffer(2,Math.ceil(roomRate*1.4),roomRate)
+ for(let c=0;c<2;c++){
+  let data=ir.getChannelData(c),lp=0
+  for(let i=Math.round(roomRate*.0375);i<data.length;i++){
+   lp+=.47*(white()-lp)
+   data[i]=lp*Math.exp(-5.4*i/roomRate)
+  }
+  for(const d of [.048,.074,.127,.186,.24])data[Math.floor((d+c*.004)*roomRate)]+=choose(2,4)
+ }
+ seed=17823276;room.buffer=ir;wet.gain.value=.24;room.connect(wet).connect(output)
+ const voices=[]
+ function layer(period,rms,site,paint,send=.15){
+  const size=Math.floor(period*rate),over=rate
+  const buf=ctx.createBuffer(1,size,rate),data=buf.getChannelData(0)
+  const a=new Float32Array(size+over)
+  paint(a)
+  let energy=0
+  for(let i=0;i<size;i++){
+   const b=Math.min(1,i/over)*Math.PI/2
+   data[i]=i<over?a[i]*Math.sin(b)+a[size+i]*Math.cos(b):a[i]
+   energy+=data[i]**2
+  }
+  const k=rms/Math.sqrt(energy/size)
+  for(let i=0;i<size;i++)data[i]*=k
+  const src=ctx.createBufferSource(),volume=ctx.createGain(),pan=ctx.createStereoPanner(),echo=ctx.createGain()
+  src.buffer=buf;src.loop=true
+  echo.gain.value=send
+  src.connect(volume).connect(pan).connect(output);volume.connect(echo).connect(room)
+  voices.push({src,volume,pan,site})
+ }
+ // Overlapping bands with independently varying energy and irregular splash bursts.
+ function wash(a,bands){
+  for(const [lo,hi,level,depth,speed] of bands){
+   let l=0,h=0,h2=0,env=1,dest=1,n=0
+   const cut=1-Math.exp(-twoPi*lo/rate),pass=1-Math.exp(-twoPi*hi/rate)
+   const gain=level/Math.sqrt((hi-lo)/rate)
+   for(let i=0;i<a.length;i++){
+    if(--n<0){dest=1+depth*white();n=rate*speed*choose(.25,1.75)}
+    env+=(dest-env)*(4/(speed*rate))
+    let v=white()
+    l+=cut*(v-l);h+=pass*(v-l-h);h2+=pass*(h-h2)
+    a[i]+=h2*gain*env
+   }
+  }
+ }
+ for(let s of [-1,1]){
+  layer(s<0?12.1:15.89,.012,[s*.77,0,0,'wind'],a=>{
+   wash(a,[[91,386,.4,.79,1.42],[310,1350,.21,.84,1.16],[710,3240,.26,.93,.24],[2540,8400,.39,.78,.162]])
+   let gust=.45,target=.45
+   for(let i=0;i<a.length;i++){
+    if(i%18320===0)target=choose(.14,1.62)
+    gust+=(target-gust)*.000164
+    a[i]*=gust
+   }
+  },.1)
+ }
+ // Distant canopy phrases with breath, pitch slides and a quiet second harmonic.
+ layer(38.67, .0031,[.63,0,0,'calls'],a=>{
+  function chirp(t,f,steps,duration,amp){
+   let phi=0,noise=0
+   for(let i=0;i<duration*rate;i++){
+    const u=i/(duration*rate),pos=u*(steps.length-1),k=Math.floor(pos)
+    const pitch=steps[k]+(steps[k+1]-steps[k])*(pos-k)
+    noise=.82*noise+.18*white()
+    phi+=twoPi*f*(pitch+.007*Math.sin(68*i/rate)+.008*noise)/rate
+    a[Math.floor(t*rate)+i]+=amp*(Math.sin(phi)+.075*Math.sin(2*phi)+.085*noise)*Math.sin(u*Math.PI)**1.45
+   }
+  }
+  for(let t of [3.7,16.5,30.2]){
+   const f=choose(1630,2270)
+   chirp(t,f,[.8,.94,1,1.03,.99,.96],.286,.66)
+   chirp(t+.345,f,[.94,1.19,1.24,1.04,.92,.84],.212,.5)
+   if(t!==16.5)for(let j=0;j<4;j++)chirp(t+.77+j*.113,f,[1.13,1.03,.88],.085,.245-j*.034)
+   if(t===3.7)chirp(t+2.12,1360,[1,.91,.83,1.1],.33,.27)
+  }
+ },1.5)
+ layer(17.2,.0034,[0,.12,0,'fire'],a=>{
+  wash(a,[[83,367,.6,.68,.45],[640,2900,.08,.55,.2]])
+  for(let t=.3;t<17.2;t+=choose(.18,1.41)){
+   let amp=choose(.51,2.45)
+   for(let i=0;i<1600;i++)a[Math.floor(t*rate)+i]+=white()*Math.exp(-i/158)*amp
+  }
+ },.22)
+ const master=ctx.createGain()
+ output.connect(master).connect(ctx.destination)
+ master.gain.value=0
+ function place(cam,target,immediate=false){
+  cam.updateMatrixWorld?.()
+  const right=cam.matrixWorld.elements,zoom=cam.zoom
+  for(const {site,volume,pan} of voices){
+   const kind=site[3],ambient=kind==='calls'||kind==='wind'
+   const [x,y,z]=kind==='fire'?[hearth.position.x,.12*hearth.scale.x,hearth.position.z]:site
+   const dx=x-target.x,dz=z-target.z,dy=y-target.y
+   const dist=Math.hypot(dx,dz,.47*dy)
+   const projected=dx*right[0]+dy*right[1]+dz*right[2]
+   const lr=ambient?x: .79*Math.tanh(projected*zoom*.114)
+   const scale=3.6
+   const gain=ambient ? .92:Math.min(1.6,(.31+1.21*Math.sqrt(zoom)/Math.sqrt(1+(dist*zoom/scale)**2)))
+   for(let [param,v] of [[volume.gain,gain],[pan.pan,lr]]){
+    if(immediate)param.value=v
+    else param.setTargetAtTime(v,ctx.currentTime,.27)
+   }
+  }
+ }
+ function fade(live){
+  const p=master.gain,now=ctx.currentTime
+  p.cancelScheduledValues(now)
+  p.setTargetAtTime(live ? .68:0,now,live ? .34:.038)
+ }
+ return {place,fade,master,start(){for(const {src} of voices)src.start(ctx.currentTime)}}
+}

@@ -67,3 +67,9 @@ next-env.d.ts
 /AudioEventManager/obj/
 /AudioEventManager/publish/
 /AudioEventManager/runtime/
+
+# 3D scene sources: commit sources only; build outputs are regenerated with node build.cjs
+/scenes-3d/**/*.html
+/scenes-3d/**/*.glb
+/scenes-3d/**/*.zip
+/scenes-3d/**/tests/

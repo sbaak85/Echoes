@@ -1,0 +1,6 @@
+const fs=require('fs'),read=f=>fs.readFileSync(f,'utf8'),write=(p,s)=>fs.writeFileSync(p,s)
+let a=read('src/canopy.js')
+write('src/canopy.js',a.slice(0,a.indexOf('const pearl')).replace('cols=len>.48?4:2,rows=len>.48?8:3','cols=len>.78?8:len>.35?4:2,rows=len>.78?15:len>.35?7:3').replace('stiff*q*t*.038','stiff*q*t*.029').replace('0x92d8ff','0x83d4f3').replace('0x113762','0x192e58')+read('plants.txt')+'\n'+a.slice(a.indexOf('for(let [x,y,z,s,k]')).replace('l*r(.36,.58)','l*r(.36,.62)').replace('k===1?1.02:k===2?1.66:1.38','k===1?1.22:k===2?1.47:k===3?1.15:1.47'))
+let g=read('../Scene_3/src/grove.js')
+write('src/grass.js',g.slice(g.indexOf('// Short grass'),g.indexOf(' // Hide only')).replace('6900','16400').replace('r(-7.5,7.44),z=r(-10.24,7.25)','r(-9.2,13.25),z=r(-14.81,10.96)').replace('if(c>92||a>b*1.093','if(c>84||a>b*1.014').replace('r(.046,.13)','r(.029,.103)')+'}\n')
+write('build.cjs',read('build.cjs').replace("const code=", "const bake=require('./heartwood.cjs')()\nconst code=").replace("read('src/'+n+'.js')","read('src/'+n+'.js').replace('/*WOOD*/',()=>JSON.stringify(bake))"))

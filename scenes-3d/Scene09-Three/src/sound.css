@@ -1,0 +1,14 @@
+#previewTools{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:2;display:flex;gap:8px;flex-wrap:wrap-reverse;justify-content:flex-end;max-width:calc(100vw - 36px)}
+#previewTools button{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:24px;border:1px solid rgba(158,230,239,.38);background:rgba(2,21,35,.78);backdrop-filter:blur(12px);color:#caeff3;padding:0 17px;height:43px;min-width:108px;font:500 13px/1.2 "Microsoft JhengHei",sans-serif;letter-spacing:.075em;cursor:pointer;touch-action:manipulation;user-select:none;outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+#previewTools button:focus,#previewTools button:focus-visible{outline:none;box-shadow:none}
+#ambience i{display:flex;height:18px;gap:2px;align-items:center}
+#ambience b{height:3px;width:2px;border-radius:3px;background:#79dff4}
+#ambience[aria-pressed=true] b{height:10px;animation:pulse 1.35s ease-in-out infinite alternate}
+#ambience[aria-pressed=true] b:nth-child(2){height:17px;animation-delay:-.48s}
+#ambience[aria-pressed=true] b:nth-child(3){height:14px;animation-delay:-.83s}
+#ambience[aria-pressed=true] b:nth-child(4){height:17px;animation-delay:-1.18s}
+#ambience[aria-pressed=true] b:nth-child(5){height:7px;animation-delay:-.67s}
+@keyframes pulse{from{transform:scaleY(.32)}to{transform:scaleY(1)}}
+#previewTools button.selected,body[data-mode=mouse] #previewTools button:hover{border-color:#81e8ff;color:white;background:#104555}
+body[data-mode=pad] *,body[data-mode=keyboard] *,body[data-mode=touch] *{cursor:none!important}
+@media(prefers-reduced-motion:reduce){#ambience[aria-pressed=true] b{animation:none}}

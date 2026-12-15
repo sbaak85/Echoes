@@ -1,0 +1,14 @@
+{"scene":"Scene_3","version":1,"objects":[
+  {"id":"Ithaca","x":-1.58,"z":-6.24,"scale":1},
+  {"id":"Cargo","x":-1.48,"z":0.37,"scale":1},
+  {"id":"Spares","x":4.7005,"z":0.906,"scale":1},
+  {"id":"Tools","x":1.7792,"z":1.5561,"scale":1},
+  {"id":"Survey","x":0.1211,"z":1.9249,"scale":1},
+  {"id":"Workbench","x":0.4899,"z":-7.0747,"scale":1},
+  {"id":"Resonator","x":0.77,"z":-8.6,"scale":1},
+  {"id":"Condenser","x":4.9212,"z":-2.9987,"scale":1},
+  {"id":"Relay","x":3.1381,"z":-5.805,"scale":1},
+  {"id":"Starfruit","x":-5.07,"z":3.27,"scale":1},
+  {"id":"Cinders","x":1.52,"z":-2.33,"scale":1},
+  {"id":"Geode","x":-5.78,"z":-2.08,"scale":1}
+],"fruit":[true,true,true,true,true]}

@@ -1,0 +1,21 @@
+#resetView{gap:7px;white-space:nowrap;padding-inline:12px;touch-action:manipulation}
+#resetView svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#resetView b{min-width:3.2em;text-align:center;font:600 12px/1.45 Consolas,monospace;letter-spacing:0;border-radius:6px;background:#7deeff1a;color:#8eeaf6}
+#previewTools [hidden]{display:none}
+#previewTools button:disabled{opacity:.68;pointer-events:none}
+#gather svg{width:18px;height:20px;stroke:#66efff;fill:#1cf0ff26;stroke-width:1.5;stroke-linecap:round}
+#gather b{white-space:nowrap;letter-spacing:0;font:600 12px Consolas,monospace;color:#83eeff}
+#previewTools #regrow{min-width:0;white-space:nowrap}
+#previewTools:has(#regrow:not([hidden])){row-gap:7px}
+@media(max-width:650px){
+ #previewTools{bottom:max(12px,env(safe-area-inset-bottom));right:12px;max-width:calc(100vw - 24px);gap:6px}
+ #previewTools button{min-width:0;padding-inline:11px;gap:5px}
+ #resetView span,#ambience span{display:none}
+}
+@media(max-width:470px){
+ #previewTools #gather svg{display:none}
+ #previewTools #gather{padding-inline:10px}
+ #previewTools #regrow{position:absolute;bottom:51px;left:0}
+}
+@media(max-width:420px){#tray button{gap:4px;padding-inline:7px}#tray #resetView span{display:none}}
+@media(max-width:345px){#tray button:not(#resetView) svg{display:none}#previewTools button{padding-inline:8px;gap:5px;min-width:0}}

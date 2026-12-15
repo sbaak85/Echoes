@@ -1,0 +1,9 @@
+迴聲　水簾遺跡　｜　Scene 09
+
+開啟 Scene09.html 即可離線觀看，使用支援 WebGL 2 的桌面瀏覽器並開啟硬體加速。用滑鼠左鍵拖曳旋轉、右鍵拖曳平移，滾輪縮放。雙擊恢復地圖視角。
+
+Scene09.glb 是靜態地形與植被，含靜止水面貼圖。使用其他 3D 軟體開啟時，請自行配置環境光與主光。瀑布、水花、漂霧、葉片擺動及發光效果由 Three.js 預覽負責。此版本依照平面參考圖估算高度與被遮住的幾何，沒有遊戲碰撞與行走資料。
+
+模型原始碼位於 src。scene.js 負責材質及光線，stone.js 負責地形、階梯和門，plants.js 控制植被，water.js 負責流水和粒子，camera.js 負責鏡頭與動畫。
+在本目錄執行 node build.cjs 可重建 HTML，不需下載套件。export.cjs 使用 Playwright 和本機 Chrome 輸出 GLB。
+assets 內含內建 ImageGen 產出的兩張材質圖集與提示詞。vendor 內含 Three.js r180、OrbitControls 及 MIT 授權。

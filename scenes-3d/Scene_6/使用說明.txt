@@ -1,0 +1,17 @@
+迴聲　Scene_6 雙瀑古道
+依 map_scene_06B 的俯視構圖製作。此為 Three.js 獨立場景，物件固定，未綁定遊戲的碰撞或尋路。
+
+右下「固定視角」或 R 鍵會還原此預覽的預設中心、方向及縮放，並循環切換 35°、40°、45°、50°。數字顯示當前俯角。可繼續自由旋轉，雙擊空地回到原始構圖。
+
+預覽
+以支援 WebGL 2 的桌面瀏覽器開啟 Scene_6.html。程式、植被、材質與音效皆在本機執行。
+按住左鍵拖曳旋轉，右鍵拖曳平移，滾輪縮放，雙擊場景回到原圖角度。
+右下按鈕或 M 開關環境音，預設關閉。另一份 Scene_6.glb 可匯入建模工具，水面為單幀貼圖，未包含動態風場、霧氣粒子、環境光與音效。
+
+原始碼
+解壓後在此目錄以 Node.js 執行 node build.cjs 產生 Scene_6.html，內含 Three.js 和 OrbitControls，授權見 vendor/THREE-LICENSE.txt。
+執行 node preview.cjs 會在 127.0.0.1 的 3186 埠提供預覽。
+layout.cjs 定義外框、步道與牆體。地磚採用 Scene 9 的 0.94 世界單位基準，越靠近畫面下方，路心的覆土越薄。
+如有調整路面或牆體配置，先以安裝 sharp 的環境執行 node textures.cjs 更新 4096 × 4096 土壤與凹凸貼圖，再執行 node build.cjs。
+heartwood.cjs 建立根幹一體的封閉網格。src/roots.js 安排植株、附壁根與地被。src/canopy.js 處理葉片及發光花序。src/water.js 和 src/brook.js 負責水道。
+在已安裝 playwright、sharp 與 Windows 版 Chrome 的環境執行 node tests/verify.cjs 可驗證動態效果與輸入，執行 node export.cjs 可重建靜態 GLB。
