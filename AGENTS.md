@@ -10,7 +10,7 @@ The newest project root explicitly designated by the user is authoritative. Trea
 
 暫存產物只放在 `output/`，不要在專案內建立 `node_modules` 連結，也不要提交 `output/`。
 
-`scenes-3d/` 是 5 個 3D 場景（Scene_1、Scene_2、Scene_3、Scene_6、Scene09-Three）的原始碼備份，供跨電腦接續修改，允許提交；只提交原始碼，`*.html`、`*.glb`、`*.zip`、`tests/` 由 `.gitignore` 排除，需要時在各場景資料夾執行 `node build.cjs` 重新產生。這些場景尚未接入遊戲。
+`scenes-3d/` 是 8 個 3D 場景（Scene_1、Scene_2、Scene_3、Scene_4、Scene_5、Scene_6、Scene09-Three、Sunken_Sanctum）的原始碼備份，供跨電腦接續修改，允許提交；只提交原始碼，`*.html`、`*.glb`、`*.zip`、`tests/` 由 `.gitignore` 排除，需要時在各場景資料夾執行 `node build.cjs` 重新產生。這些場景尚未接入遊戲。
 
 ## Project summary skill
 
