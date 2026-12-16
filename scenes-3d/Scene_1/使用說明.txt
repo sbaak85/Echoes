@@ -1,14 +1,29 @@
 迴聲　Scene_1　星眠樹巢（重建版）
 
-依 design/Scene_1-重建設計圖.png 重建的獨立 Three.js 場景，沿用 Codex 版 Scene_1 的模組架構與素材，地形、神木、樹洞、樹根、樹冠、金色垂串、乾草窩與石燈為重建內容。尚未接入遊戲。
+本場景依 design/Scene_1-重建設計圖.png 製作，沿用原有 Three.js 模組架構、岩石與植物素材、藤橋及水池。右側橋頭預留通往 Scene_2 的出口，中央台地分別通往神木、瞭望台與下層池岸。右上空島沒有連接其他陸地。這是獨立預覽，尚未接入正式遊戲的換圖、碰撞或尋路。
 
-重建
-在此資料夾執行 node build.cjs，產生單一離線檔 Scene_1.html（約 25 MB，已被 .gitignore 排除）。
-地形改動後先執行 node textures.cjs 重新產生 assets/meadow.jpg 與 ground-relief.jpg（需要 sharp）。
-node preview.cjs 啟動本機預覽。
+預覽操作
+以支援 WebGL 2 的瀏覽器開啟 Scene_1.html。單一離線檔約 25 MB，已內嵌 Three.js 與場景素材。
+滑鼠左鍵拖曳旋轉，右鍵拖曳平移，滾輪縮放，雙擊空地還原 40° 全景。觸控可單指旋轉、雙指平移與縮放。
+「固定視角」或 R 會還原中心、方向與縮放，從預設 40° 依序切換至 45°、50°、35°、40°。全景若看不到完整樹冠，可用滾輪拉遠。
+「環境音」或 M 開關微風、遠處鳥鳴、溪瀑與水滴聲。預設靜音，水聲方位與遠近會跟著相機改變。
+方向鍵或 Tab 選擇按鈕，Enter 或空白鍵確認。手把可用左搖桿或方向鍵選擇、A 鍵確認。
+網址末尾加 #tree、#pool、#bridge、#watch 可分別查看神木樹窩、池塘、藤橋與瞭望台近景。
 
 主要檔案
-layout.cjs：逐格高度圖、三段階梯、地表路徑。
-src/sacred.js：神木（辮狀樹幹、樹洞、乾草窩）、盤根與垂根、樹冠葉叢、金色垂串（點精靈）、螢光。
-src/garden.js：植被、螢光花叢、兩座小石燈。
-src/pool.js：水池與瀑布。
+layout.cjs 定義逐格高度、三段直梯與地表路徑。泥土草皮色彩圖和凹凸圖各為 4096 × 4096，埋磚間距 0.94 個世界單位。
+src/ground.js、src/garden.js 與 src/grow.js 建立岩壁、植被、螢光花叢及兩座小石燈。
+src/sacred.js 建立辮狀樹幹、樹洞、盤根與垂根、乾草窩、樹冠葉叢、金色垂串與漂浮螢光。樹洞內保留空的乾草窩。
+src/bridge.js 生成藤纖維貼圖、橫藤、護網與橋樁。src/pool.js 製作水塘、睡蓮、瀑布與動態水面。
+
+建置及預覽
+在本資料夾以 Node.js 執行 node build.cjs 產生 Scene_1.html。若變更地形或路徑，先執行 node textures.cjs 產生 assets/meadow.jpg 和 assets/ground-relief.jpg，再重新建置。貼圖生成需要 sharp。
+執行 node preview.cjs 後可開啟 http://127.0.0.1:3181/Scene_1.html 。Three.js、OrbitControls 與 MIT 授權在 vendor/。
+
+匯出及驗證
+以下工具位於 output/Scene_1/ 與 Scene_1-Source.zip。scenes-3d/Scene_1/ 僅保留場景原始碼、設計圖與素材。從壓縮檔重建時先解壓縮並執行 node build.cjs。
+匯出和瀏覽器測試使用 playwright 與 Chrome，tests/verify.cjs 另需 sharp。可透過 CHROME 環境變數指定瀏覽器路徑。
+執行 node export.cjs 產生靜態 Scene_1.glb，再執行 node tests/check-glb.cjs 核對節點、網格、索引、材質與內嵌圖片。
+GLB 將金色垂串的 780 顆點精靈依原位置轉為靜態發光珠，保留垂串枝梗、樹洞內壁和乾草窩。水面與瀑布使用定格貼圖。外部檢視器需自行打光。雲海遠景、月亮、漂浮粒子、動態光暈、風、水紋與聲音請看 HTML 版。
+執行 node tests/verify.cjs 檢查橋頭與石階銜接、獨立空島、畫面動態、近景書籤、按鈕與音訊訊號。觸控及手把採模擬輸入。
+執行 node tests/show.cjs tree pool bridge watch 產生 tests/view.png、tree.png、pool.png、bridge.png、watch.png。可在指令最後加 wide 另存拉遠全景。指定 WIDTH=1536、HEIGHT=1024 環境變數可重現交付尺寸。
