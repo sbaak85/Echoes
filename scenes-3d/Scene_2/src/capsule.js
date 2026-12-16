@@ -1,0 +1,7 @@
+// Placeholder capsule walking (scenes-3d/_shared/capsule-walk.js). Spawn: west trail head, the way in from Scene_1.
+// Add #free to the address for the original free-orbit preview.
+const capsuleWalker=installCapsuleWalk({
+ label:'月露原野',spawn:[-11.2,2.85],
+ hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>stepTool('pad',d),press:()=>navButton.click(),editing:()=>window.objectEditor?.editing}
+})
+onFrame.push((t,dt)=>capsuleWalker.update(dt))

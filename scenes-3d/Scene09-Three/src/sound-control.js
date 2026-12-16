@@ -61,7 +61,7 @@ window.addEventListener('pointerdown',e=>{
 },true)
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return
- if(location.hash==='#tiles'&&!window.objectEditor?.editing&&e.code.startsWith('Arrow'))return
+ if(walkPreview()&&!window.objectEditor?.editing&&e.code.startsWith('Arrow'))return
  if(!['Tab','Enter','Space','KeyM','KeyR','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))return
  e.preventDefault()
  if(e.repeat)return

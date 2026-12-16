@@ -28,8 +28,8 @@ function createWalker(onStep){
   padA=navHeld=true
  }
  function reset(){
-  // Start on the narrow landing at the foot of the stairs, outside the inscription grid.
-  clear();lastTile=null;feet.set(2.96,0,-.75);body.position.y=.51
+  // Start at the scene entrance: the far end of the upper path, above both stair flights.
+  clear();lastTile=null;feet.set(-2,1.824,-8.3);body.position.y=.51
   foot.material.color.set(0x71faff)
  }
  function enable(on){

@@ -60,6 +60,7 @@ window.addEventListener('pointerdown',e=>{
 },true)
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return
+ if(window.capsuleWalk?.live()&&e.code.startsWith('Arrow'))return
  if(!['Tab','Enter','Space','KeyM','KeyR','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))return
  e.preventDefault()
  if(e.repeat)return
@@ -85,6 +86,7 @@ function clearSelection(){
 window.addEventListener('blur',clearSelection)
 window.addEventListener('gamepaddisconnected',clearSelection)
 function pollPad(){
+ if(window.capsuleWalk?.live())return
  if(!document.hasFocus()||!navigator.getGamepads)return
  const pad=Array.from(navigator.getGamepads()).find(Boolean)
  if(!pad)return

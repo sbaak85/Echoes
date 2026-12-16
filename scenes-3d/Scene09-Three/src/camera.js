@@ -8,8 +8,10 @@ controls.minZoom=.64;controls.maxZoom=5.5;controls.minPolarAngle=.27;controls.ma
 controls.zoomToCursor=true
 controls.maxTargetRadius=5.5
 controls.update();controls.saveState()
+// The capsule walk opens by default. #gate*, #scene-* and #free keep the earlier free-orbit previews.
+const walkPreview=()=>location.hash===''||location.hash==='#'||location.hash==='#tiles'
 function home(){const d=controls.enableDamping;controls.enableDamping=false;controls.update();controls.reset();controls.enableDamping=d}
-renderer.domElement.addEventListener('dblclick',e=>{if(location.hash!=='#tiles')home()})
+renderer.domElement.addEventListener('dblclick',e=>{if(!walkPreview())home()})
 let pixelBudget=3000000
 function fit(){
  const w=innerWidth,h=innerHeight,ratio=w/h,frustum=max(5.76,5.97/ratio)
@@ -23,13 +25,14 @@ window.addEventListener('resize',fit);fit()
 function frameGate(){
  const study=/^#gate(?:-[abc])?$/i.test(location.hash)
  showSeal(location.hash)
- const tiles=location.hash==='#tiles'
+ const tiles=walkPreview()
  veilStudy.value=study||tiles?1:0
  sprayStudy.value=study&&currentSeal!=='A'?.22:1
  home()
  document.title=tiles?'水簾遺跡 · 石門與刻文地磚 | Scene 09':'水簾遺跡 · 石門 '+currentSeal+' | Scene 09'
  if(tiles){
-  controls.target.set(2.56,0,1.25)
+  // Frame the entrance at the far end of the upper path, where the capsule starts.
+  controls.target.set(-1.6,1.82,-7.2)
   camera.position.copy(controls.target).add(new V(20,20*Math.SQRT2,20))
   camera.zoom=min(camera.top/5.39,camera.right/5.74)
   camera.updateProjectionMatrix();controls.update()
@@ -51,7 +54,7 @@ function render(){
   let u=time.value*.52+p
   o.position.set(x+.15*sin(u),y+.125*cos(1.3*u),z+.11*sin(u*.74))
  }
- if(window.sceneAudio&&(location.hash!=='#tiles'||window.objectEditor?.editing))pollPad()
+ if(window.sceneAudio&&(!walkPreview()||window.objectEditor?.editing))pollPad()
  controls.update()
  window.sealPuzzle?.update(dt)
  for(const s of pointScale)s.value=renderer.domElement.height/(camera.top-camera.bottom)*camera.zoom

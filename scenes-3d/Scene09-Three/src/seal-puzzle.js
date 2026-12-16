@@ -1,4 +1,4 @@
-// Interactive study of seal A. Only the #tiles preview owns the puzzle.
+// Interactive study of seal A. Only the capsule walk (default page or #tiles) owns the puzzle.
 {
  const canvas=renderer.domElement
  const alphabet=scriptGlyphs.glyphs.filter(g=>g.valid)
@@ -139,7 +139,7 @@
  retry.onclick=()=>{reset();frameGate()}
  function syncPreview(){
   if(activeStudy)reset()
-  activeStudy=location.hash==='#tiles'
+  activeStudy=walkPreview()
   retry.disabled=!activeStudy
   if(activeStudy)presetButton.removeAttribute('aria-keyshortcuts')
   else presetButton.setAttribute('aria-keyshortcuts','R')

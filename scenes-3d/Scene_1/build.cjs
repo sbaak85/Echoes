@@ -3,7 +3,11 @@ const read=f=>fs.readFileSync(f,'utf8')
 const uri=(f,type)=>'data:'+type+';base64,'+fs.readFileSync(f).toString('base64')
 const imports={}
 for(const f of ['three-core','three','orbit'])imports[f]=uri('vendor/'+f+'.js','text/javascript')
-const code='const layout='+JSON.stringify(require('./layout.cjs'))+';\n'+['base','batch','basalt','canopy','ground','bridge','pool','sacred','garden','grow','moon','ambience','preset-view','sound-control','main'].map(n=>read('src/'+n+'.js')).join('\n')
+// Placeholder capsule walking reuses the game's pointer renderer (scenes-3d/_shared/capsule-walk.js).
+const ts=require('typescript')
+const pointerJS=ts.transpile(read('../../app/game-pointer-visuals.ts'),{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext})
+imports['game-pointer']='data:text/javascript;base64,'+Buffer.from(pointerJS).toString('base64')
+const code='const layout='+JSON.stringify(require('./layout.cjs'))+';\n'+['base','batch','basalt','canopy','ground','bridge','pool','sacred','garden','grow','moon','ambience','preset-view','sound-control','capsule-walk','capsule','main'].map(n=>(n==='capsule-walk'?read('../_shared/capsule-walk.js'):read('src/'+n+'.js'))).join('\n')
 const html='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>迴聲 · 星眠樹巢 | Scene 01</title><style>html,body{margin:0;background:#041934;overflow:hidden}canvas{display:block;touch-action:none;outline:none;user-select:none;cursor:grab}canvas:active{cursor:grabbing}canvas:focus,canvas:focus-visible{box-shadow:none;outline:0}'+read('src/sound.css')+read('src/preset-view.css')+'</style><!--'+read('vendor/THREE-LICENSE.txt')+'--><script type=importmap>'+JSON.stringify({imports})+'</script><body><script type=module>\nconst sources='+JSON.stringify(['materials.png','leaves.png','meadow.jpg','ground-relief.jpg','stratus.jpg'].map(n=>uri('assets/'+n,n.endsWith('png')?'image/png':'image/jpeg')))+';\n'+code+'\n</script></body></html>'
 fs.writeFileSync('Scene_1.html',html)
 console.log('saved '+(html.length/1e6).toFixed(1)+' MB')

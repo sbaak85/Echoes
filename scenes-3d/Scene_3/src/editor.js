@@ -266,6 +266,7 @@ window.addEventListener('keydown',e=>{
  if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.repeat&&e.code==='KeyR')return
  const k=e.key
  if(!['Tab',' ','Enter','Escape','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','-','+','=','[',']','e','E','z','Z','m','M','r','R'].includes(k))return
+ if(!editing&&window.capsuleWalk?.live()&&k.startsWith('Arrow'))return
  e.preventDefault();claim('keyboard')
  if(k.toLowerCase()==='r'){if(!e.repeat){navTarget=el('resetView');navTarget.focus({preventScroll:true});syncNav();navTarget.click()}return}
  if(k==='Tab')return step(e.shiftKey?-1:1)
@@ -288,6 +289,7 @@ function blur(){
 window.addEventListener('blur',blur);window.addEventListener('gamepaddisconnected',blur)
 onFrame.push(t=>{
  if(!navigator.getGamepads||!document.hasFocus())return
+ if(window.capsuleWalk?.live())return
  const gp=Array.from(navigator.getGamepads()).find(Boolean);if(!gp)return
  const b=i=>gp.buttons[i]?.pressed||false
  let x=gp.axes[0]+b(15)-b(14),z=gp.axes[1]+b(13)-b(12)
