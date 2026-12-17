@@ -1,0 +1,8 @@
+Scene_7 霧骨柱林
+在專案根目錄以 node scenes-3d/Scene_7/build.cjs 產生 output/Scene_7/Scene_7.html。需 Node.js 與 TypeScript。
+直接以支援 WebGL 2 的瀏覽器開啟 HTML。或執行 node scenes-3d/Scene_7/preview.cjs，前往 http://127.0.0.1:3287/Scene_7.html#free
+拖曳旋轉、右鍵平移、滾輪縮放、雙擊復位。固定視角循環 35°、40°、45°、50°。環境音按鈕開啟風聲。
+把網址末尾改為 #walk 可用 WASD 或點選地面試走。右上為入口，18 處柱頂與 21 段通道形成四個迴圈。灰石柱、植物與骨骸為裝飾，未設獨立碰撞。
+以 node scenes-3d/Scene_7/export.cjs 匯出靜態 GLB。霧層、程序苔色、葉片擺動、即時光影、發光脈動、音訊與行走控制只在 HTML 呈現。
+在 output/Scene_7 以 node check.cjs bones crown 重拍截圖，以 node verify.cjs 測試。測試與匯出需 Chrome 和 Playwright，測試另需 pngjs。
+原始碼壓縮包以專案相對路徑收錄相依檔，請解壓至空目錄，依上列步驟重建。

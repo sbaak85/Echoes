@@ -1,0 +1,22 @@
+遠星迴聲   Scene_5  沉水古城
+獨立 Three.js 場景，保留舊版 Scene_5。入口朝向 Scene_6，尚未接入遊戲切圖、角色或正式碰撞系統。
+
+預覽與試走
+以支援 WebGL 2 的瀏覽器開啟 output/Scene_5_Lagoon/Scene_5.html。貼圖、程式和環境音已內嵌。
+預設俯角 40°，左鍵拖曳旋轉，右鍵平移，滾輪縮放，雙擊回到初始構圖。
+按 R 或點「固定視角」可重設構圖並依序切換 45°、50°、35°、40°。按 M 開關環境音，預設關閉。
+在網址最後使用 #walk 開啟膠囊試走。可點地、按住或用 WASD 走動，右鍵旋轉，中鍵平移。改回 #free 可自由看景。
+上層石橋通過樹塔內廊，右側兩段階梯下到睡蓮石庭。深水區不可走。
+靜態 Scene_5.glb 供建模軟體匯入。水紋與泥地已烘焙，倒影、光斑流動、霧、風、魚群游動和音效請看 HTML。
+
+重建
+從專案根目錄執行以下指令。Node.js 需能載入 typescript，匯出另外使用 playwright 與 Chrome，必要時可指定 CHROME_PATH。
+node scenes-3d/Scene_5_Lagoon/build.cjs
+node scenes-3d/Scene_5_Lagoon/preview.cjs
+node scenes-3d/Scene_5_Lagoon/export.cjs
+
+預覽網址為 http://127.0.0.1:3285/Scene_5.html#free
+輸出到 output/Scene_5_Lagoon/。不要把輸出檔提交到版本庫。
+本場景直接讀取相鄰 Scene_6 的石材、植被、泥土、雲霧貼圖、根幹生成器與預覽元件，使用 _shared/capsule-walk.js 和 app/game-pointer-visuals.ts 進行試走。
+src/terrain.js 管理階地、橋與柱群。src/tower.js 建立樹塔。src/lagoon.js 負責水面和水下光照，src/aquatic.js 建立水生植物與魚群。
+Three.js 授權請見 scenes-3d/Scene_6/vendor/THREE-LICENSE.txt。
