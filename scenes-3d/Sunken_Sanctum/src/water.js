@@ -110,7 +110,7 @@ fall(Array.from({length:30},(_,i)=>{const t=i/29;return [18.2,-16.7+1.1*sqrt(t)-
 // thin veil on the west wall
 fall(Array.from({length:24},(_,i)=>{const t=i/23;return [-19.75+.35*t,18.65,H-H*t]}),1.4,'Fall • west veil',true)
 // L2 basin water
-{const m=new T.Mesh(new T.PlaneGeometry(3.6,3.2).rotateX(-pi/2),lake.material);m.position.set(18.2,22.35,-18.4);m.renderOrder=2;G.water.add(m)}
+{const m=new T.Mesh(new T.PlaneGeometry(3.6,3.2).rotateX(-pi/2),lake.material);m.name='Basin pool';m.position.set(18.2,22.35,-18.4);m.renderOrder=2;G.water.add(m)}
 
 // ---------------------------------------------------------------- ripple rings
 const ripplePts=[]

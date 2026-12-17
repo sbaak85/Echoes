@@ -68,8 +68,9 @@ const CHOCK={y:20.6,z:6.6}
   blob(x,y,H(x,y)+s*.25,s*r(1,1.6),s*r(.8,1.3),s*r(.55,.9),{flat:.4})
   n++
  }
- // talus where the west ledge meets the floor
- for(let k=0;k<16;k++){const y=r(11,14.5),x=wallX(y,-1,.6)+r(-.6,.8),s=r(.3,.75);blob(x,y,H(x,y)+s*.2,s*1.3,s,s*.7,{flat:.4})}
+ // talus where the west ledge meets the floor, banked against the back wall so the
+ // ledge's descent onto the canyon floor stays a clear walkway (same r() sequence as before)
+ for(let k=0;k<16;k++){const y=r(11,14.5),o=r(-.6,.8),s=r(.3,.75)*.72,x=wallX(y,-1,ledgeZ(y)+1.4)+.1+(o+.6)*.25;blob(x,y,H(x,y)+s*.2,s*1.3,s,s*.7,{flat:.4})}
  // cliff foot below the ladder drop
  for(let k=0;k<9;k++){const x=cx(CLIFF_Y)+r(-5,5),y=CLIFF_Y+r(.4,1.6);if(abs(x-cx(CLIFF_Y)+1.2)<1.1)continue;const s=r(.3,.7);blob(x,y,H(x,y)+s*.2,s*1.3,s,s*.7,{flat:.4})}
  // weathered pinnacles on the rims

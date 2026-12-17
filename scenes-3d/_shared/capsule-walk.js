@@ -7,7 +7,8 @@ import {drawGamePointerCursor,drawGameTapEffect,drawGameHeldPointerIndicator,GAM
  POINTER_HOLD_INDICATOR_DELAY_SECONDS,POINTER_RETARGET_INTERVAL_SECONDS,TOUCH_EFFECT_DURATION_MS} from 'game-pointer'
 
 function installCapsuleWalk(cfg){
- const LAYERS=6,BAKE_LAYER=7
+ // cfg.layers: surfaces peeled per texel. Multi-storey scenes (floors, ceilings, roofs) need more than 6.
+ const LAYERS=cfg.layers||6,BAKE_LAYER=7
  const radius=.19,maxStep=.34,clearance=1.15,slopeCos=Math.cos(52*Math.PI/180),footTol=.45
  const canvas=renderer.domElement,hooks=cfg.hooks
  // Water is tested first: a pond or spillway is never ground, even when transparent.

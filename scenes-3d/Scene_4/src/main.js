@@ -14,13 +14,13 @@ function focus(){
 addEventListener('hashchange',focus);focus()
 addEventListener('keydown',e=>{
  if(e.key==='h'||e.key==='H')G.people.visible=!G.people.visible
- if(e.key==='r'||e.key==='R')home()
 })
 const hint=document.createElement('div');hint.id='hint'
-hint.innerHTML='<b>迴聲峽谷</b><span>拖曳旋轉 · 右鍵平移 · 滾輪縮放 · 雙擊或 R 重設 · H 顯示 1.8 m 比例人形</span>'
+hint.innerHTML='<b>迴聲峽谷</b><span>點地或按住行走 · WASD 移動 · Shift 加速 · 右鍵旋轉 · 中鍵平移 · 滾輪縮放 · R 固定視角 · H 比例人形 · 網址加 #free 改回自由視角</span>'
 document.body.append(hint)
 const clock=new T.Clock()
 function frame(){
+ pollPad()
  const dt=min(.1,clock.getDelta());time.value+=dt
  controls.update()
  for(const f of onFrame)f(time.value,dt)
