@@ -73,3 +73,5 @@ next-env.d.ts
 /scenes-3d/**/*.glb
 /scenes-3d/**/*.zip
 /scenes-3d/**/tests/
+# Exception: the game character GLB is an input of the scene builds, not a build output
+!/scenes-3d/_shared/holt/Holt-game.glb

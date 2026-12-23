@@ -349,9 +349,94 @@ void main(){
  const originalRadius=controls.maxTargetRadius,originalLabel=canvas.getAttribute('aria-label')
  let enabled=location.hash!=='#free',applied=false,held=null,path=[],tap=null,over=false,walk=0,padA=false,navHeld=false
  let ground=0,wasEditing=false,started=false
+ // ---- Interactions ----------------------------------------------------------------------
+ // Like the 2D game's interaction polygons: clicking (or tapping, or A with the virtual cursor)
+ // inside an interactable's footprint walks to its nearest interaction point; A / E while
+ // walking with the stick (or cfg.interactKey, like the 2D game's E) picks the nearest one in reach. On arrival the avatar turns
+ // to the target and plays Use; it cannot move again until Use has finished.
+ // def: {id, label, polygon:[{x,z}], height:[y0,y1], points:[{x,z,y?,yaw?}], lookAt:{x,z},
+ //       reach (m, default .3), loops (Use loops, default 1), onUse(def), onDone(def)}.
+ // polygon, points and lookAt may be functions, so they follow an object the editor moves.
+ const interactables=[]
+ // cfg.interactKey: keyboard key for the nearest interaction; null turns it off (default 'e').
+ const interactKey=cfg.interactKey===undefined?'e':cfg.interactKey&&cfg.interactKey.toLowerCase()
+ let pending=null,busy=false
+ const val=v=>typeof v==='function'?v():v
+ function inside(poly,x,z){
+  let hit=false
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+   const a=poly[i],b=poly[j]
+   if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)hit=!hit
+  }
+  return hit
+ }
+ // The first interactable footprint the view ray passes through, between its floor and top.
+ function pickInteractable(clientX,clientY){
+  const rect=canvas.getBoundingClientRect()
+  ndc.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2)
+  ray.setFromCamera(ndc,camera)
+  const {origin,direction}=ray.ray
+  if(direction.y>-.02)return null
+  let best=null,bestT=Infinity
+  for(const it of interactables){
+   if(it.enabled===false)continue
+   const poly=val(it.polygon),[y0,y1]=val(it.height)||[0,2]
+   const ta=(y1-origin.y)/direction.y,tb=(y0-origin.y)/direction.y
+   for(let k=0;k<=48;k++){
+    const t=ta+(tb-ta)*k/48
+    if(t>=bestT)break
+    if(inside(poly,origin.x+direction.x*t,origin.z+direction.z*t)){best=it;bestT=t;break}
+   }
+  }
+  return best
+ }
+ function nearestPoint(it){
+  let best=null,d=Infinity
+  for(const p of val(it.points)){const e=Math.hypot(p.x-feet.x,p.z-feet.z);if(e<d){d=e;best=p}}
+  return best
+ }
+ // Walk to the interactable's nearest point; false if it cannot be reached.
+ function approach(it,screen){
+  const pt=nearestPoint(it)
+  if(!pt)return false
+  arriving=false;pending=null
+  const reach=it.reach??.3
+  let ok=Math.hypot(pt.x-feet.x,pt.z-feet.z)<=reach
+  path=[]
+  if(!ok){
+   const node=nearest(pt.x,pt.z,pt.y??ground,.6)
+   path=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node)
+   if(path.length)path[path.length-1]={x:pt.x,z:pt.z,y:grid.H[node]}
+   ok=path.length>0
+  }
+  if(ok)pending={it,pt}
+  const goal={x:pt.x,y:pt.y??ground,z:pt.z}
+  if(screen)tap={x:screen.x,y:screen.y,goal,ok,age:0}
+  return ok
+ }
+ function interactNearby(){
+  let best=null,d=2
+  for(const it of interactables){
+   if(it.enabled===false)continue
+   const p=nearestPoint(it),e=p?Math.hypot(p.x-feet.x,p.z-feet.z):Infinity
+   if(e<d){d=e;best=it}
+  }
+  if(best)approach(best,null)
+ }
+ // Arrived (and settled into the idle): face the target and play Use.
+ function arriveAt(){
+  const {it,pt}=pending;pending=null
+  if(Math.hypot(pt.x-feet.x,pt.z-feet.z)>(it.reach??.3)+.05)return
+  const look=val(it.lookAt)
+  const yaw=Number.isFinite(pt.yaw)?pt.yaw:look?Math.atan2(look.x-feet.x,look.z-feet.z):undefined
+  if(!avatar){it.onUse?.(it);it.onDone?.(it);return}
+  busy=true
+  avatar.locomotion.startUse({yaw,loops:it.loops,onStart:()=>it.onUse?.(it),onDone:()=>{busy=false;it.onDone?.(it)}})
+ }
+ function addInteractable(def){interactables.push(def);return def}
  const editing=()=>!!hooks.editing?.()
  const live=()=>enabled&&!!grid&&!editing()
- function cancelDestination(){path=[];held=tap=null}
+ function cancelDestination(){path=[];held=tap=null;pending=null}
  function clear(){keys.clear();cancelDestination();over=false;padA=navHeld=true}
  function settle(x,z,y){
   const node=nearest(x,z,y,4)
@@ -384,12 +469,17 @@ void main(){
   else{overlay.remove();canvas.style.cursor='';clear()}
  }
  function go(p,show=true){
+  if(busy)return
+  const it=pickInteractable(p.x,p.y)
+  if(it){approach(it,show?p:null);return}
+  pending=null
   const goal=pick(p.x,p.y)
   path=goal?route({x:feet.x,z:feet.z,y:ground},goal.node):[]
+  arriving=false
   if(path.length&&goal)path[path.length-1]={x:goal.x,z:goal.z,y:goal.y}
   if(show)tap={x:p.x,y:p.y,goal,ok:path.length>0,age:0}
  }
- function start(p,id){held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
+ function start(p,id){if(busy)return;held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
  function movePointer(e){mouse.x=e.clientX;mouse.y=e.clientY;over=true}
  canvas.addEventListener('pointerdown',e=>{
   if(!live()||e.button!==0||!e.isPrimary)return
@@ -408,6 +498,7 @@ void main(){
  window.addEventListener('keydown',e=>{
   if(!live()||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
   const k=e.key.toLowerCase()
+  if(interactKey&&k===interactKey){if(!e.repeat&&!busy)interactNearby();return}
   if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k))return
   e.preventDefault();keys.add(k)
   if(!e.repeat)hooks.claim('walk')
@@ -431,10 +522,12 @@ void main(){
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=axis(0)+pressed('d','arrowright')-pressed('a','arrowleft')
   const z=axis(1)+pressed('s','arrowdown')-pressed('w','arrowup')
-  const manual=Math.hypot(x,z)>.001,owner=hooks.owner()
-  if(manual){
+  const manual=!busy&&Math.hypot(x,z)>.001,owner=hooks.owner()
+  if(busy){
+   held=null
+  }else if(manual){
    if(owner!=='walk')hooks.claim('walk')
-   path=[];held=null
+   path=[];held=null;pending=null
   }else if(dir&&!navHeld){
    hooks.step(dir)
   }else if(length>(owner==='virtual'?0:.45)){
@@ -449,6 +542,7 @@ void main(){
     if(hit===canvas)start(virtual,'pad')
     else hit?.closest('button')?.click()
    }else if(hooks.owner()==='pad')hooks.press()
+   else if(hooks.owner()==='walk'&&!busy)interactNearby()
   }
   padA=down(0)
   const now=hooks.owner()
@@ -466,11 +560,15 @@ void main(){
   }
   const fast=keys.has('shift')||down(6)||((pad&&pad.buttons[6]?.value)||0)>=.35
   const speed=2.05*(fast?1.4:1)
-  if(!manual)return {speed}
+  // An avatar reads the stick depth (mag) for walk -> fast walk -> jog. Keys are digital: walk,
+  // or jog with Shift.
+  const kb=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k))
+  const mag=kb?(fast?1:.55):Math.min(1,Math.hypot(axis(0),axis(1)))
+  if(!manual)return {speed,fast,mag:0}
   const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion)
   const downSlope=z/Math.max(.24,Math.cos(controls.getPolarAngle()))
   const f=speed*Math.min(1,Math.hypot(x,z))/Math.hypot(x,downSlope)
-  return {speed,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
+  return {speed,fast,mag,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
  }
  function tryMove(x,z){
   const node=nodeAt(x,z,ground)
@@ -493,6 +591,49 @@ void main(){
   if(!tryMove(bx+vx*dt,bz+vz*dt)&&!tryMove(bx+vx*dt,bz))tryMove(bx,bz+vz*dt)
   if(bx===feet.x&&bz===feet.z){path=[];return}
   walk+=Math.hypot(feet.x-bx,feet.z-bz)
+ }
+ // ---- Avatar (holt-avatar.js) -----------------------------------------------------------
+ // The avatar's locomotion sets the ground speed and facing; the grid still decides where the
+ // feet may go. Click-to-walk paths start braking when the remaining distance equals the stop.
+ let avatar=null,arriving=false
+ function setAvatar(a){
+  avatar=a
+  body.visible=foot.visible=false
+  shade.scale.setScalar(.82);shade.material.opacity=.3
+  a.root.traverse(o=>{o.userData.capsule=true})
+  actor.add(a.root)
+ }
+ function avatarStep(dt,input){
+  let dirX=0,dirZ=0,mag=0,arrive=false
+  if(input.vx!==undefined){
+   const l=Math.hypot(input.vx,input.vz)
+   if(l>1e-4){dirX=input.vx/l;dirZ=input.vz/l;mag=input.mag}
+  }else if(path.length){
+   while(path.length>1&&Math.hypot(path[0].x-feet.x,path[0].z-feet.z)<.12)path.shift()
+   const t=path[0],dx=t.x-feet.x,dz=t.z-feet.z,d=Math.hypot(dx,dz)
+   let left=d
+   for(let i=1;i<path.length;i++)left+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z)
+   if(left<.05)path=[]
+   else{
+    dirX=dx/d;dirZ=dz/d
+    // Once braking for the target, stay braking until a new destination is given.
+    arrive=arriving=arriving||left<=avatar.locomotion.stopDistance()
+    mag=arrive?0:input.fast?1:.55
+   }
+  }
+  const m=avatar.locomotion.update(dt,{dirX,dirZ,mag,fast:input.fast,arrive})
+  avatar.root.rotation.y=avatar.locomotion.yaw
+  if(pending&&!path.length&&avatar.locomotion.state==='idle')arriveAt()
+  if(!(m.speed>0))return false
+  const bx=feet.x,bz=feet.z,n=Math.ceil(dt/.012),step=m.speed*dt/n
+  for(let i=0;i<n;i++){
+   const x=feet.x+m.dirX*step,z=feet.z+m.dirZ*step
+   if(!tryMove(x,z)&&!tryMove(x,feet.z))tryMove(feet.x,z)
+  }
+  const moved=Math.hypot(feet.x-bx,feet.z-bz)
+  if(m.speed>.2&&moved<m.speed*dt*.2){avatar.locomotion.blocked();path=[]}
+  walk+=moved
+  return moved>0
  }
  function follow(){
   const pos=feet.clone();pos.y+=.55;pos.project(camera)
@@ -543,10 +684,14 @@ void main(){
   dt=Math.min(dt,.08)
   const input=readInput(dt),before=walk
   canvas.style.cursor=hooks.owner()==='mouse'&&!over?'':'none'
-  const n=Math.ceil(dt/.012)
-  for(let i=0;i<n;i++)advance(dt/n,input)
+  if(avatar)avatarStep(dt,input)
+  else{
+   const n=Math.ceil(dt/.012)
+   for(let i=0;i<n;i++)advance(dt/n,input)
+   if(pending&&!path.length)arriveAt()
+  }
   feet.y+=(ground-feet.y)*Math.min(1,dt*22)
-  body.position.y=.51+(walk>before?.018*Math.abs(Math.sin(walk*6)):0)
+  if(!avatar)body.position.y=.51+(walk>before?.018*Math.abs(Math.sin(walk*6)):0)
   if(walk>before)follow()
   draw(dt)
  }
@@ -570,7 +715,10 @@ void main(){
   g.fillStyle='#ffe14d';const [sx,sz]=s(feet.x,feet.z);g.fillRect(sx-3,sz-3,7,7)
   return c.toDataURL()
  }
- Object.assign(api,{live,reset,rebake,recenter,update,debugImage,nodeAt,pick,route,feet})
+ Object.assign(api,{live,reset,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,interactables,
+  interact:id=>{const it=interactables.find(i=>i.id===id);return !!it&&!busy&&approach(it,null)}})
+ Object.defineProperty(api,'busy',{get:()=>busy})
+ Object.defineProperty(api,'avatar',{get:()=>avatar})
  Object.defineProperty(api,'grid',{get:()=>grid})
  window.capsuleWalk=api
  return api

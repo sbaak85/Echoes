@@ -6,3 +6,7 @@ mh-body.mjs
 mh-limbs.mjs
 mh-mesh.mjs
 mh-portable.mjs
+# Holt Blender history stays on disk only; commit just the current master and game mesh
+holt-blender/*.blend
+!holt-blender/Holt-v91-walk.blend
+!holt-blender/Holt-v91-56k.blend

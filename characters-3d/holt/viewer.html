@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>Cormac Holt · Expedition</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:radial-gradient(ellipse at 47% 35%,#494746,#222425 64%,#111417);overflow:hidden}canvas{display:block;touch-action:none}</style>
+<!-- LICENSE -->
+<script type="importmap">IMPORTS</script><body><script type="module">
+import * as T from 'three'
+import {GLTFLoader} from 'loader'
+import {OrbitControls} from 'orbit'
+const scene=new T.Scene(),perspective=new T.PerspectiveCamera(24,1,.01,40)
+const elevation=new T.OrthographicCamera(-1,1,1,-1,.01,40)
+let camera=perspective
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
+renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+document.body.append(renderer.domElement)
+const controls=new OrbitControls(camera,renderer.domElement)
+controls.minDistance=.24;controls.maxDistance=10;controls.zoomToCursor=true
+const asset=await new GLTFLoader().parseAsync(Uint8Array.from(atob('MODEL'),x=>x.charCodeAt(0)).buffer,'')
+scene.add(asset.scene)
+asset.scene.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.castShadow=o.material.name!=="Blend";o.receiveShadow=true;if(o.material.map)o.material.map.anisotropy=8}})
+scene.add(new T.HemisphereLight(0xfff6ec,0xbaa798,.94))
+function light(x,y,z,c,i){
+ const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);l.target.position.y=1;scene.add(l,l.target);return l
+}
+let key=light(-3,5,4,0xffe4cb,2.78)
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-1.15,right:1.15,top:1.15,bottom:-1.15,near:.2,far:14});key.shadow.normalBias=.001;key.shadow.bias=-.00008
+light(3,2,2,0xc6deff,.96);light(2,4,-3,0xffe1bb,4.4);light(-3,2,-3,0xaccbff,2.8)
+const shadow=new T.Mesh(new T.PlaneGeometry(12,12),new T.ShadowMaterial({opacity:.28}))
+shadow.rotation.x=-Math.PI/2;shadow.receiveShadow=true;scene.add(shadow)
+function draw(){renderer.render(scene,camera)}
+function pose(angle=0,y=.918,dist=4.9,z=0){
+ camera=controls.object=perspective
+ controls.target.set(0,y,z)
+ dist*=Math.max(1,.38/camera.aspect)
+ camera.position.set(Math.sin(angle)*dist,y+(angle===0?0:.035*dist),z+Math.cos(angle)*dist);controls.update();draw()
+}
+function front(){
+ // Parallel rays and a level horizon for measurements in the frontal plane.
+ camera=controls.object=elevation
+ camera.zoom=1
+ const mid=.9073173
+ controls.target.set(0,mid,0)
+ camera.position.set(0,mid,4.9)
+ camera.updateProjectionMatrix()
+ controls.update();draw()
+}
+function size(){
+ const aspect=innerWidth/innerHeight,h=Math.max(1,.39/aspect)
+ perspective.aspect=aspect
+ perspective.updateProjectionMatrix()
+ Object.assign(elevation,{left:-aspect*h,right:aspect*h,top:h,bottom:-h})
+ elevation.updateProjectionMatrix()
+ renderer.setSize(innerWidth,innerHeight);draw()
+}
+addEventListener('resize',size);controls.addEventListener('change',draw)
+size()
+const home=()=>location.hash==='#bust'?pose(-.345,1.535,Math.max(1.59,1.32/perspective.aspect),.035):location.hash==='#head'?pose(-.36,1.645,Math.max(.92,.56/perspective.aspect),.03):location.hash==='#back'?pose(2.82):location.hash==='#angle'?pose(-.27):location.hash==='#idle'?pose():front()
+addEventListener('dblclick',home);addEventListener('hashchange',home);home()
+const mixer=new T.AnimationMixer(asset.scene)
+if(location.hash==='#idle'){
+ mixer.clipAction(asset.animations[0]).play()
+ function tick(t){mixer.setTime(t/1000);draw();requestAnimationFrame(tick)}
+ requestAnimationFrame(tick)
+}
+window.studio={pose,front,asset,draw,scene,mixer,renderer,get camera(){return camera}}
+</script></body></html>
