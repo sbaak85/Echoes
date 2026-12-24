@@ -14,15 +14,23 @@ imports['gltf-loader']='data:text/javascript;base64,'+Buffer.from(read('../_shar
 const holtGLB='../_shared/holt/Holt-game.glb',holtMeta='../_shared/holt/Holt-game.json'
 const holt=fs.existsSync(holtGLB)&&fs.existsSync(holtMeta)
 if(!holt)console.log('Holt game GLB not found in scenes-3d/_shared/holt; the capsule stays')
-const files=['base','batch','basalt','ground','canopy','library','ithaca','equipment','grove','starfruit','embers','distant','audio','preset-view','editor','capsule-walk','holt-avatar','capsule','main']
-const shared=new Set(['capsule-walk','holt-avatar'])
+const echoGLB='../_shared/echo/Echo-game.glb',echoMeta='../_shared/echo/Echo-game.json'
+const echo=holt&&fs.existsSync(echoGLB)&&fs.existsSync(echoMeta)
+if(!echo)console.log('Echo game GLB not found in scenes-3d/_shared/echo; Holt walks alone')
+const shared3d=require('../_shared/scene-data.cjs')
+shared3d.gameModules(imports)
+const files=['base','batch','basalt','ground','canopy','library','ithaca','equipment','grove','starfruit','embers','distant','audio','preset-view','editor','capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-layout3d','holt-avatar','echo-avatar','duo','capsule','main']
+const shared=new Set(['capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-layout3d','holt-avatar','echo-avatar'])
 const treeBake=require('./src/heartwood.cjs')()
 const src=files.map(n=>(shared.has(n)?read('../_shared/'+n+'.js'):read('src/'+n+'.js')).replace('/*HEARTWOOD_DATA*/',()=>JSON.stringify(treeBake))).join('\n')
 const images=['materials.png','leaves.png','meadow.jpg','ground-relief.jpg','ceramic.jpg','stratus.jpg'].map(f=>uri('assets/'+f,f.endsWith('.png')?'image/png':'image/jpeg'))
 const page='<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>迴聲 · 星墜營地 | Scene_3</title><style>'+read('src/view.css')+read('src/preset-view.css')+'</style><!--'+read('vendor/THREE-LICENSE.txt')+'--><script type=importmap>'+JSON.stringify({imports})+'</script><body><script type=module>\nconst sources='+JSON.stringify(images)+';\n'+src+'\n</script></body></html>'
 const defaults=require('./src/default-objects.json')
 let camp=page.replace('/*CAMP_DEFAULTS*/[]',()=>JSON.stringify(defaults))
+// 3D placement (MapEditor's 3D mode) and the story data it shares with the 2D game.
+camp=camp.replace('/*SCENE3D_DATA*/null',()=>JSON.stringify(shared3d.sceneData('map_test01')).replace(/</g,'\\u003c'))
 if(holt)camp=camp.replace('/*HOLT_GLB*/null',()=>JSON.stringify(uri(holtGLB,'model/gltf-binary'))).replace('/*HOLT_META*/null',()=>read(holtMeta))
+if(echo)camp=camp.replace('/*ECHO_GLB*/null',()=>JSON.stringify(uri(echoGLB,'model/gltf-binary'))).replace('/*ECHO_META*/null',()=>read(echoMeta))
 fs.writeFileSync('Scene_3.html',camp);console.log('saved '+(camp.length/1e6).toFixed(1)+' MB')
 // The portrait uses the same geometry and interactions, with its own save slot.
 const portrait=page.replace('迴聲 · 星墜營地 | Scene_3','迴聲 · 外星果樹 | Scene_3')

@@ -1,5 +1,6 @@
 // Standalone build. Reuse the existing scene's atlases and geometry generators.
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
+const shared3d=require('../_shared/scene-data.cjs')
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8')
 const six=f=>read('../Scene_6/src/'+f)
 const local=f=>read('src/'+f+'.js')
@@ -12,7 +13,7 @@ sources.push(uri(fs.readFileSync(path.join(__dirname,'../Scene_6/assets/leaves.p
 const code=[
  'const sources='+JSON.stringify(sources),
  local('base'),six('batch.js'),local('rocks'),local('flora'),read('../Scene_5_Lagoon/src/canopy.js'),local('life'),local('mist'),local('wind'),six('preset-view.js'),six('sound-control.js'),
- read('../_shared/capsule-walk.js'),local('main')
+ shared3d.walkModules('Scene_7',imports),local('main')
 ].join('\n;\n')
 const html=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

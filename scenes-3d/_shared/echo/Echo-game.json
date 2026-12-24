@@ -1,0 +1,63 @@
+{
+ "source": "Echo-v05-40k.blend",
+ "fps": 26,
+ "forward": "-Y",
+ "clips": {
+  "Idle": {
+   "duration": 3.0,
+   "loop": true,
+   "speed": 0.0
+  },
+  "Idle2": {
+   "duration": 3.0,
+   "loop": true,
+   "speed": 0.0
+  },
+  "Walk": {
+   "duration": 1.0,
+   "loop": true,
+   "speed": 0.2341
+  },
+  "Run": {
+   "duration": 0.5384615384615384,
+   "loop": true,
+   "speed": 1.6029
+  },
+  "idle_loop": {
+   "duration": 3.0,
+   "loop": true,
+   "speed": 0.0
+  },
+  "start_use": {
+   "duration": 0.5,
+   "loop": false,
+   "speed": 0.0
+  },
+  "use_loop": {
+   "duration": 1.0769230769230769,
+   "loop": true,
+   "speed": 0.0
+  },
+  "End_use": {
+   "duration": 0.4230769230769231,
+   "loop": false,
+   "speed": 0.0
+  },
+  "LookTurn": {
+   "duration": 3.6538461538461537,
+   "loop": false,
+   "speed": 0.0,
+   "turn": 135,
+   "next": "Walk"
+  }
+ },
+ "reach": {
+  "forward": 0.703,
+  "height": 0.287
+ },
+ "glow": {
+  "material": "Aureole | luminous filaments",
+  "peak": 11.469
+ },
+ "tris": 41208
+}

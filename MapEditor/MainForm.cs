@@ -228,10 +228,12 @@ public sealed partial class MainForm : Form
 
         Controls.Add(split);
         Controls.Add(status);
-        Controls.Add(BuildVisibilityBar());
+        var visibilityBar = BuildVisibilityBar();
+        Controls.Add(visibilityBar);
         Controls.Add(toolbar);
         Controls.Add(menu);
         MainMenuStrip = menu;
+        InitializeScene3D(split, visibilityBar);
 
         _facingCombo.Items.AddRange(new object[] { "N", "NE", "E", "SE", "S", "SW", "W", "NW" });
         _facingCombo.SelectedItem = "S";
@@ -364,12 +366,15 @@ public sealed partial class MainForm : Form
         fileMenu.DropDownItems.Add(CreateMenuItem("離開", Keys.Alt | Keys.F4, (_, _) => Close()));
 
         var editMenu = new ToolStripMenuItem("編輯(&E)");
-        editMenu.DropDownItems.Add(CreateMenuItem("復原", Keys.Control | Keys.Z, (_, _) => _canvas.Undo()));
-        editMenu.DropDownItems.Add(CreateMenuItem("重做", Keys.Control | Keys.Y, (_, _) => _canvas.Redo()));
+        editMenu.DropDownItems.Add(CreateMenuItem("復原", Keys.Control | Keys.Z, (_, _) => { if (_mode3D) Command3D("undo"); else _canvas.Undo(); }));
+        editMenu.DropDownItems.Add(CreateMenuItem("重做", Keys.Control | Keys.Y, (_, _) => { if (_mode3D) Command3D("redo"); else _canvas.Redo(); }));
         editMenu.DropDownItems.Add(new ToolStripSeparator());
-        editMenu.DropDownItems.Add(CreateMenuItem("刪除選取項目", Keys.None, (_, _) => _canvas.DeleteSelectedNodeOrShape()));
+        editMenu.DropDownItems.Add(CreateMenuItem("刪除選取項目", Keys.None, (_, _) => { if (_mode3D) Command3D("remove"); else _canvas.DeleteSelectedNodeOrShape(); }));
 
         var viewMenu = new ToolStripMenuItem("檢視(&V)");
+        viewMenu.DropDownItems.Add(CreateMenuItem("2D 鋪設", Keys.F7, (_, _) => SetMode3D(false)));
+        viewMenu.DropDownItems.Add(CreateMenuItem("3D 鋪設", Keys.F8, (_, _) => SetMode3D(true)));
+        viewMenu.DropDownItems.Add(new ToolStripSeparator());
         viewMenu.DropDownItems.Add(CreateMenuItem("符合視窗", Keys.Control | Keys.D0, (_, _) => _canvas.FitToView()));
         viewMenu.DropDownItems.Add(CreateMenuItem("放大", Keys.Control | Keys.Add, (_, _) => _canvas.ZoomBy(1.2f)));
         viewMenu.DropDownItems.Add(CreateMenuItem("縮小", Keys.Control | Keys.Subtract, (_, _) => _canvas.ZoomBy(1f / 1.2f)));
@@ -411,6 +416,11 @@ public sealed partial class MainForm : Form
             "Audio 音效",
             "開啟 Audio Event 音效設定管理視窗",
             (_, _) => OpenAudioEventEditor()));
+        toolbar.Items.Add(new ToolStripSeparator());
+        toolbar.Items.Add(_mode2DButton);
+        toolbar.Items.Add(_mode3DButton);
+        toolbar.Items.Add(_scene3DMenu);
+        var shared = toolbar.Items.Count;
         toolbar.Items.Add(new ToolStripSeparator());
 
         AddToolButton(toolbar, "選取", EditorTool.Select, "選取、拖曳圖形、頂點或互動 Point");
@@ -458,6 +468,7 @@ public sealed partial class MainForm : Form
         toolbar.Items.Add(_facingLabel);
         toolbar.Items.Add(new ToolStripControlHost(_facingCombo));
 
+        _toolbar2DItems.AddRange(toolbar.Items.Cast<ToolStripItem>().Skip(shared));
         SetActiveTool(EditorTool.Select);
         return toolbar;
     }
@@ -1286,9 +1297,11 @@ public sealed partial class MainForm : Form
         SceneDocument document,
         Bitmap image,
         string imagePath,
-        string? scenePath)
+        string? scenePath,
+        bool only3D = false)
     {
         _loading = true;
+        _only3DScene = only3D;
         try
         {
             _imagePath = Path.GetFullPath(imagePath);
@@ -1306,6 +1319,7 @@ public sealed partial class MainForm : Form
             RefreshSelectionUi();
             RefreshCommandState();
             RefreshMapPageNavigation();
+            ResetScene3D();
             UpdateTitle();
         }
         finally
@@ -1326,6 +1340,8 @@ public sealed partial class MainForm : Form
         {
             return ExportToGame();
         }
+
+        if (_only3DScene || !saveAs && _scenePath is not null && _dirty3D && !_dirty) return SaveOnlyScene3D();
 
         var targetPath = _scenePath;
         if (saveAs || targetPath is null)
@@ -1351,9 +1367,11 @@ public sealed partial class MainForm : Form
             ValidateConnectionTargets();
             CopyForegroundAssets(Path.GetDirectoryName(targetPath!)!);
             SceneJson.Save(targetPath!, _canvas.Document);
+            SaveScene3D(targetPath!);
             _scenePath = Path.GetFullPath(targetPath!);
             _dirty = false;
             _statusLabel.Text = $"已儲存 {Path.GetFileName(targetPath)}";
+            Post3D(new System.Text.Json.Nodes.JsonObject { ["type"] = "notice", ["text"] = _statusLabel.Text });
             RefreshMapPageNavigation();
             UpdateTitle();
             return true;
@@ -1367,6 +1385,7 @@ public sealed partial class MainForm : Form
 
     private bool ExportToGame()
     {
+        if (_only3DScene) return SaveOnlyScene3D();
         if (_imagePath is null)
         {
             MessageBox.Show(this, "請先開啟場景圖片。", "尚未載入圖片", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1410,6 +1429,7 @@ public sealed partial class MainForm : Form
             var sceneTarget = Path.Combine(mapsDirectory, $"{Path.GetFileNameWithoutExtension(_imagePath)}.scene.json");
             CopyForegroundAssets(mapsDirectory);
             SceneJson.Save(sceneTarget, _canvas.Document);
+            SaveScene3D(sceneTarget);
             _scenePath = sceneTarget;
             _dirty = false;
             _statusLabel.Text = $"已匯出到遊戲：public/maps/{Path.GetFileName(sceneTarget)}";
@@ -2689,7 +2709,7 @@ public sealed partial class MainForm : Form
     private bool ConfirmDiscardChanges()
     {
         if (SuppressUnsavedPrompt) return true;
-        if (!_dirty) return true;
+        if (!HasUnsavedChanges) return true;
         var result = MessageBox.Show(
             this,
             "目前場景有尚未儲存的修改，要先儲存嗎？",
@@ -2712,8 +2732,9 @@ public sealed partial class MainForm : Form
     private void UpdateTitle()
     {
         var sceneName = _imagePath is null ? "未開啟場景" : Path.GetFileName(_imagePath);
+        if (_only3DScene) sceneName = $"{_canvas.Document.DisplayName}（只有 3D）";
         var mapId = _imagePath is null ? "" : $"{_canvas.Document.SceneId} · ";
-        Text = $"{(_dirty ? "*" : "")} {mapId}{sceneName} — Echoes Map Editor".TrimStart();
+        Text = $"{(HasUnsavedChanges ? "*" : "")} {mapId}{sceneName} — Echoes Map Editor".TrimStart();
     }
 
     private static ToolStripMenuItem CreateMenuItem(string text, Keys shortcut, EventHandler handler)
@@ -2827,6 +2848,8 @@ public sealed partial class MainForm : Form
 
     private void ShowError(string title, Exception exception)
     {
+        // 自動測試沒有人按確定，直接回報錯誤
+        if (SuppressUnsavedPrompt) throw new InvalidOperationException(title, exception);
         MessageBox.Show(this, exception.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 

@@ -250,3 +250,44 @@ default single line `...`.
 The runtime currently loads `map_test01.scene.json`. MapEditor can now browse
 and create adjacent pages, but runtime scene switching and multi-map transition
 rendering remain reserved for a later game version.
+
+## 3D placement (`public/maps/<map>.scene3d.json`)
+
+Optional companion of `<map>.scene.json`, written by MapEditor's 3D mode and read by
+`scenes-3d/_shared/scene-layout3d.js`. The 2D game does not read it. It stores only placement, in metres on
+the 3D scene's axes (`y` up); dialogue, requirements and effects stay in the scene JSON and are referenced
+by `storyIds`, so the 2D and 3D versions share one copy.
+
+- `playerSpawn`: `x`, `y`, `z`, `yaw` (degrees, 0 faces +z).
+- `interactables`: `id`, `label`, `storyIds`, optional `objectId`, `polygon` (`{x,y,z}` corners), `height`,
+  `points` (standing points, optional `yaw`), `lookAt`, `hint`, `arriveRadius`, `useRadius`, `loops`. With
+  `objectId`, all positions are in that object's local space. Radii are always world metres.
+- `storyTriggers`: `id`, `label`, `storyIds`, `polygon`, `height`; entered with the character's feet.
+- `connections`: `id`, `label`, `storyIds`, `polygon`, `height`, `points`, optional `hint`.
+- `entryPoints` / `teleportPoints` / `itemPoints`: `id`, `label`, `storyIds`, `x`, `y`, `z`, optional `yaw`.
+- `movementGuides`: `id`, `label`, `storyIds`, optional `objectId`, `line` (`{x,y,z}` points), `width` in metres.
+- `npcs`: `id`, `label`, `storyIds` (one NPC record), `x`, `y`, `z`, `yaw`, `scale` (1 = the model's own size),
+  optional `path`. Character, `presence`, `appearanceAction`, `facePlayer` and what sets the walk off
+  (`walkPath.start` / `startByCutscene`) come from the shared record; a record whose route exists only in 3D
+  keeps those in a `walkPath` without `points`, which the 2D game ignores.
+  - `path`: `{ "pace": 1, "nodes": [{ "x", "y", "z", "waitSeconds", "yaw", "speedMultiplier", "motion", "fadeInStart",
+    "fadeInEnd", "fadeOutStart", "fadeOutEnd" }] }`. Node fields are optional and mean the same as in the 2D
+    `walkPath`, except that `yaw` (degrees) is the direction while waiting and only counts with a wait or on the
+    last node, and that `run` has its own base speed (walk 0.42 m/s, at most 0.74; run 1.15 m/s, at most 3).
+  - `npcRadius` (scene-wide, metres, default 0.55, 0 = off): how close the player's centre may come to an NPC's.
+  - An interaction with this record as its `npcId` needs no 3D placement: the NPC itself is walked up to and used.
+  - Characters with a 3D model are listed by the scene (`characters` in its layout call; Scene_3 has `echo`).
+    Others are shown as a plain figure. `look-turn` turns 135 degrees to the left in 3D.
+- `storyTriggers[].cutscene` runs in 3D from the same record and scheduler (`scenes-3d/_shared/scene-cutscene3d.js`).
+  `zoom` multiplies the current scale, `amplitude` pixels become 0.012 m each, a `cameraMove` to a `pointId` needs that
+  teleport point placed in 3D (`x`/`y` are 2D only); audio, flag and quest steps are not carried out.
+- Exits, points and guides have exactly one `storyIds` entry: the scene JSON record holding target, blackout,
+  item, spawn rule and so on. Quests, cutscenes and exits keep referring to that record's ID.
+- `noWalk` / `walkable`: `id`, `label`, `polygon`, `height`; corrections to the automatically baked
+  walkable grid. `noWalk` wins where they overlap.
+- A zone reaches from 0.35 m below its lowest corner to `height` above its highest corner.
+- `stories`: optional record lists named and formatted as in the scene JSON, for content that
+  has no 2D placement yet. Moving one to the 2D map moves the record into the scene JSON.
+- Several `storyIds` on one interaction are alternatives chosen by their own requirements, in the scene
+  JSON's order. `tests/scene3d-story-mapping.test.mjs` checks Scene_2, Scene_3 and Scene_6 against the 2D rules at
+  every quest step.

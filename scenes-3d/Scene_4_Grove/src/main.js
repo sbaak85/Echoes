@@ -19,7 +19,7 @@ buildLagoon()
 // The offline file opens on the complete composition. #walk enables the capsule.
 if(!location.hash)location.hash="free"
 view.addEventListener('dblclick',home)
-const capsuleWalker=installCapsuleWalk({
+const capsuleWalker=installSceneWalk({
  label:'沉水石庭',spawn:[7,0.5,.48],water:/Lagoon •/,alsoSkip:/Offshore arch|Abyss|Silver shoals|Boughs|Lily pads|Hero trunk|Roots|Spirit|Palm|Foliage|Shaft|Drowned mosaic|Canopy|Dust|grass|tendrils/i,
  hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>stepTool('pad',d),press:()=>navButton.click(),editing:()=>false}
 })

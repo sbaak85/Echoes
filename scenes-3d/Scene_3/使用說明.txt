@@ -37,9 +37,20 @@ Holt 角色移動（原型）
 鍵盤 WASD 或方向鍵為步行，按住 Shift 為慢跑。點地面移動時以步行前往，按住 Shift 或 L2 則跑過去，抵達前會提前煞停，停在點選處。
 腳步與移動距離依動作實測的著地速度同步，不會滑步。撞到不可走的邊界會停在原地，轉向或放開搖桿後再起步。
 互動原型：工作桌。點擊桌面（或用手把游標按 A）時，Holt 會尋路到桌子操作側最近的互動點，抵達並停穩後轉身面向筆電，播放使用動作（起手、操作一輪、收手，約 7.2 秒）。用左搖桿走到桌邊約 2 公尺內按 A 也能觸發。使用動作播放期間無法移動，搖桿、鍵盤和點地面都會被忽略，播完後才恢復操作。這個預覽的 E 鍵已用於切換編輯，因此暫時沒有鍵盤互動鍵。
-互動範圍和互動點寫在 src/capsule.js，會跟著編輯器移動後的工作桌位置。共用邏輯在 scenes-3d/_shared/capsule-walk.js 的 addInteractable 與 holt-avatar.js 的 startUse。
+2D 版 Scene_3 的 31 段互動、4 個劇情觸發區、2 個出入口、落點、傳送點、物品點和引導線都已對應到 3D，內容與 2D 共用。單獨開啟時不判斷任務條件；要依任務進度測試，請在 MapEditor 按「試走」。
+互動物件、劇情觸發區、場景串接、禁行／允許區與出生點存在 public/maps/map_test01.scene3d.json，用 MapEditor 的「3D 鋪設」編輯（網址加 ?mapeditor=1 可在瀏覽器查看同一個介面，但不會存檔）。儲存後要重新執行 node build.cjs，單獨開啟的 Scene_3.html 才會更新。互動範圍會跟著綁定的物件移動。共用邏輯在 scenes-3d/_shared/scene-layout3d.js、capsule-walk.js 的 addInteractable 與 holt-avatar.js 的 startUse。
 Holt 會投射即時影子。太陽的陰影範圍跟著角色移動，因此場景陰影改為每幀更新；遠離角色約 14 公尺外的場景陰影不會顯示。
-Holt-game.glb 與 Holt-game.json 由 characters-3d/holt-blender/scripts/holt_game_export.py 從 Holt-v91-56k.blend 匯出，約 5.6 萬個三角面，不再減面並保留自訂法線（最後一個參數填 0）。Holt-v91-56k.blend 是 v87 的步行（前腿撐直多停留）加上胸口微挺、上身少扭的調整，套用在步行、快走、慢跑與所有移動銜接，由 holt_v91_gaits_chest.py 產生；更早的 Holt-v84-56k.blend 是手動減面的 Holt-v83-straps-56k.blend 加上 v84 的起跑與慢跑煞停動作，由 holt_v84_56k.py 產生。GLB 不提交，需要時重新匯出。
+Holt-game.glb 與 Holt-game.json 由 characters-3d/holt-blender/scripts/holt_game_export.py 從 Holt-v91-56k.blend 匯出，約 5.6 萬個三角面，不再減面並保留自訂法線（最後一個參數填 0）。Holt-v91-56k.blend 是 v87 的步行（前腿撐直多停留）加上胸口微挺、上身少扭的調整，套用在步行、快走、慢跑與所有移動銜接，由 holt_v91_gaits_chest.py 產生；更早的 Holt-v84-56k.blend 是手動減面的 Holt-v83-straps-56k.blend 加上 v84 的起跑與慢跑煞停動作，由 holt_v84_56k.py 產生。這個角色 GLB 是建置輸入，會提交；其他 GLB 仍不提交。
+
+迴聲（Echo）
+重建時若找到 scenes-3d/_shared/echo/Echo-game.glb，迴聲就是場景裡的 NPC。位置、路線在 MapEditor 的 3D 鋪設設定，出場條件與演出用 2D 的那一份：任務階段到了，牠才會出現在貨櫃箱旁翻找，Holt 會繞開牠；走進「劇情觸發區 4」播放演出（鏡頭移過去、回望、離場、鏡頭回主角、對話），長按 Esc 可跳過。
+單獨開啟這個網頁時沒有任務進度，迴聲不會出現。網址加上 ?objective=QUEST_CH04_MAIN_001_OBJ_16 會以「該任務目標剛開放」的狀態開啟，其他目標 ID 也可以。
+網址加上 #follow 改成同行原型：迴聲跟在 Holt 身旁走，會繞開障礙，Holt 迎面走來時會讓路，只有移動與動作，不觸發互動或劇情；這時不顯示 NPC 迴聲。
+網址加上 #duo 會播放一段散步演出：兩人在營地繞一圈，走到貨櫃箱旁各播一次使用動作，期間不觸發劇情。點一下畫面或按 WASD 就交還操作。
+迴聲只有 0.23 公尺／秒的慢走和 1.6 公尺／秒的跑步，跟上 Holt 步行時播放的是放慢的跑步；起步是待機、走約 0.45 秒、再進慢跑；停下是慢跑、走約 0.4 秒、再待機。只挪動一小段時全程用走的；讓路或落後超過 2 公尺時，走路縮到約 0.1 秒就起跑。走跑切換時會挑腳位最接近的一格接上，沒有專屬過渡動作。
+站定時循環一般待機 Idle，每 8 到 12 次（平均 10 次）穿插一次搔頭待機 Idle2。
+回望 LookTurn：頭左轉約 135 度回看、眨眼兩下，身體再踏步轉過去，結尾接走路起步。劇情演出的「回望」動作用這一段。
+Echo-game.glb 與 Echo-game.json 由 characters-3d/echo-blender/scripts/echo_game_export.py 從 Echo-v05-40k.blend 匯出，41,208 個三角面，屬於建置輸入。
 
 交付
 Scene_3.html 為互動版，包含動畫、雙行星背景、燈光和聲音。

@@ -1537,7 +1537,8 @@ public static class SceneJson
             {
                 walk.Points ??= new();
                 walk.Points.RemoveAll(point => point is null);
-                if (walk.Points.Count == 0) { npc.WalkPath = null; continue; }
+                // 路線可以只鋪在 3D：沒有 2D 節點時，仍保留兩邊共用的出發方式
+                if (walk.Points.Count == 0 && walk.Start is null && !walk.StartByCutscene) { npc.WalkPath = null; continue; }
                 if (walk.Points.Any(point => !float.IsFinite(point.X) || !float.IsFinite(point.Y)))
                     throw new InvalidDataException($"NPC {npc.Id} 的移動路線節點座標無效。");
                 foreach (var point in walk.Points)

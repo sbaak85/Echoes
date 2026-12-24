@@ -1,5 +1,6 @@
 // Standalone build. Reuse the existing scene's atlases and geometry generators.
 const fs=require('node:fs'),path=require('node:path'),ts=require('typescript')
+const shared3d=require('../_shared/scene-data.cjs')
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8')
 const six=f=>read('../Scene_6/src/'+f)
 const local=f=>read('src/'+f+'.js')
@@ -16,7 +17,7 @@ const code=[
  local('wood').replace('/*WOOD*/',()=>JSON.stringify(timber)),
  local('tower'),local('aquatic'),local('lagoon'),local('terrain'),local('planting'),
  local('canopy'),local('ambience'),six('preset-view.js'),six('sound-control.js'),
- read('../_shared/capsule-walk.js'),local('main')
+ shared3d.walkModules('Scene_5_Lagoon',imports),local('main')
 ].join('\n;\n')
 const html=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

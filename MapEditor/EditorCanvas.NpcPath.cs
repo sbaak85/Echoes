@@ -379,6 +379,10 @@ public sealed partial class EditorCanvas
     }
 
     /// <summary>NPC 角色可播的動作（演出時間軸的動作選單）</summary>
+    public IReadOnlyList<(string Id, string Name)> NpcCharacterChoices() =>
+        _npcCatalog?.Characters.Select(character => (character.Id, character.Name)).ToList()
+        ?? new List<(string Id, string Name)>();
+
     public IReadOnlyList<(string Id, string Name)> NpcActionChoices(SceneNpc npc) =>
         _npcCatalog?.Find(npc.CharacterId)?.Actions.Select(action => (action.Id, action.Name)).ToList()
         ?? new List<(string Id, string Name)>();

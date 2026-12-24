@@ -128,6 +128,32 @@ void main(){
     above=y
    }
   }
+  // Hand-drawn zones (scene-layout3d.js), {polygon:[{x,z}], y0, y1, yAt(x,z)}: `walkable`
+  // cells are forced open on the surface nearest the drawn ground, `noWalk` cells are closed.
+  // noWalk wins where they overlap.
+  const ban=new Uint8Array(n*LAYERS),force=new Uint8Array(n*LAYERS),zones=cfg.zones?.()||{}
+  const inZone=(zone,visit)=>{
+   const xs=zone.polygon.map(p=>p.x),zs=zone.polygon.map(p=>p.z)
+   const i0=Math.max(0,Math.floor((Math.min(...xs)-x1)/cell)),i1=Math.min(w-1,Math.floor((Math.max(...xs)-x1)/cell))
+   const j0=Math.max(0,Math.floor((z2-Math.max(...zs))/cell)),j1=Math.min(h-1,Math.floor((z2-Math.min(...zs))/cell))
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const x=x1+(i+.5)*cell,z=z2-(j+.5)*cell
+    if(inside(zone.polygon,x,z))visit((j*w+i)*LAYERS,x,z)
+   }
+  }
+  for(const zone of zones.walkable||[])inZone(zone,(base,x,z)=>{
+   const y=zone.yAt(x,z);let best=-1,gap=.2,free=base+LAYERS-1
+   for(let k=0;k<LAYERS;k++){
+    const v=H[base+k]
+    if(Number.isNaN(v)){free=base+k;break}
+    if(Math.abs(v-y)<gap){gap=Math.abs(v-y);best=base+k}
+   }
+   if(best<0){best=free;H[free]=y} // no ground baked inside solid props: use the drawn height
+   if(best>=0){force[best]=stand[best]=flat[best]=1;wet[best]=0}
+  })
+  for(const zone of zones.noWalk||[])inZone(zone,base=>{
+   for(let k=0;k<LAYERS&&!Number.isNaN(H[base+k]);k++)if(H[base+k]>=zone.y0&&H[base+k]<=zone.y1){ban[base+k]=1;stand[base+k]=0;force[base+k]=0}
+  })
   // Bridge slats, cobbles and rope decks leave hairline gaps. Bridge a gap of up to two
   // texels when standable surfaces at a matching height lie on both sides of it.
   const span=Math.max(1,Math.round(.16/cell)),fills=[]
@@ -149,7 +175,7 @@ void main(){
     for(let q=0;q<LAYERS;q++){
      const s=(j*w+i)*LAYERS+q
      if(Number.isNaN(H[s])){slot=q;break}
-     if(H[s]>y+.12&&H[s]<y+clearance||wet[s]&&H[s]>y-.3)blocked=true
+     if(ban[s]||H[s]>y+.12&&H[s]<y+clearance||wet[s]&&H[s]>y-.3)blocked=true
     }
     if(!blocked)fills.push((j*w+i)*LAYERS+slot,y)
     break
@@ -168,10 +194,11 @@ void main(){
    for(const [di,dj] of ring){
     const a=i+di,b=j-dj
     if(a<0||b<0||a>=w||b>=h){fine=false;break}
-    let near=false
+    let near=!!force[node]
     for(let q=0;q<LAYERS;q++){
      const s=(b*w+a)*LAYERS+q
      if(Number.isNaN(H[s]))break
+     if(ban[s]&&Math.abs(H[s]-y)<=footTol){near=false;break}
      if(stand[s]&&Math.abs(H[s]-y)<=footTol){near=true;break}
     }
     if(!near){fine=false;break}
@@ -224,22 +251,48 @@ void main(){
   }
   return best
  }
- // Straight walk test with the same stepping rule as movement.
- function visible(a,b){
+ // Round obstacles that move, such as NPCs. cfg.blockers(): [{x,y,z,r}], r measured to the centre
+ // of the player. A body already inside one may always leave it.
+ let blockers=[]
+ function blocked(x,z,y,from){
+  for(const b of blockers){
+   const d=Math.hypot(x-b.x,z-b.z)
+   if(d<b.r&&Math.abs(b.y-y)<1.2&&(!from||d<Math.hypot(from.x-b.x,from.z-b.z)))return true
+  }
+  return false
+ }
+ // Straight walk test with the same stepping rule as movement. free: pay no heed to blockers.
+ function visible(a,b,free=false){
   const len=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(len/(grid.cell*.5)))
   let y=a.y
   for(let s=1;s<=n;s++){
    const node=nodeAt(a.x+(b.x-a.x)*s/n,a.z+(b.z-a.z)*s/n,y)
    if(node<0)return false
    y=grid.H[node]
+   if(!free&&blockers.length&&blocked(a.x+(b.x-a.x)*s/n,a.z+(b.z-a.z)*s/n,y,a))return false
   }
   return true
  }
- function route(from,goal){
+ // The nearest free spot when a goal lies inside a blocker.
+ function clearOf(goal,from){
+  const c=centre(goal);let best=goal,far=Infinity
+  for(const b of blockers){
+   if(Math.hypot(c.x-b.x,c.z-b.z)>=b.r||Math.abs(b.y-c.y)>1.2)continue
+   for(let k=0;k<16;k++){
+    const a=k*Math.PI/8,x=b.x+Math.cos(a)*(b.r+.06),z=b.z+Math.sin(a)*(b.r+.06),node=nodeAt(x,z,c.y)
+    if(node<0||blocked(x,z,c.y))continue
+    const d=Math.hypot(x-c.x,z-c.z)+.2*Math.hypot(x-from.x,z-from.z)
+    if(d<far){far=d;best=node}
+   }
+  }
+  return best
+ }
+ function route(from,goal,free=false){
   const start=nodeAt(from.x,from.z,from.y)
   if(start<0||goal<0)return []
+  if(!free&&blockers.length)goal=clearOf(goal,from)
   const end=centre(goal)
-  if(visible(from,end))return [end]
+  if(visible(from,end,free))return [end]
   const {w,h,H,ok,cost,from:prev,seen}=grid
   const stamp=++grid.stamp
   const heap=[],push=(f,node)=>{
@@ -278,6 +331,7 @@ void main(){
     const next=step(b*w+a,y)
     if(next<0)continue
     if(di&&dj&&(step(j*w+a,y)<0||step(b*w+i,y)<0))continue
+    if(!free&&blockers.length&&blocked(grid.x1+(a+.5)*grid.cell,grid.z2-(b+.5)*grid.cell,H[next],from))continue
     const d=g+(di&&dj?1.414:1)+Math.abs(H[next]-y)*2
     if(seen[next]===stamp&&cost[next]<=d+1e-3)continue
     seen[next]=stamp;cost[next]=d;prev[next]=node
@@ -294,7 +348,7 @@ void main(){
   let at={x:from.x,z:from.z,y:H[start]},i=0
   while(i<chain.length){
    let j=chain.length-1
-   while(j>i&&!visible(at,chain[j]))j--
+   while(j>i&&!visible(at,chain[j],free))j--
    path.push(chain[j]);at=chain[j];i=j+1
   }
   return path
@@ -355,12 +409,16 @@ void main(){
  // walking with the stick (or cfg.interactKey, like the 2D game's E) picks the nearest one in reach. On arrival the avatar turns
  // to the target and plays Use; it cannot move again until Use has finished.
  // def: {id, label, polygon:[{x,z}], height:[y0,y1], points:[{x,z,y?,yaw?}], lookAt:{x,z},
- //       reach (m, default .3), loops (Use loops, default 1), onUse(def), onDone(def)}.
- // polygon, points and lookAt may be functions, so they follow an object the editor moves.
+ //       reach (arrival, m, default .3), useRadius (offered from this far, m, default 2),
+ //       hint:{x,y,z} (prompt dot), loops (Use loops, default 1, 0 only turns to face it),
+ //       onUse(def,clicked), onDone(def)}.
+ // polygon, height, points, lookAt and hint may be functions, so they follow an object the editor moves.
  const interactables=[]
  // cfg.interactKey: keyboard key for the nearest interaction; null turns it off (default 'e').
  const interactKey=cfg.interactKey===undefined?'e':cfg.interactKey&&cfg.interactKey.toLowerCase()
  let pending=null,busy=false
+ // The scene can hold the player still, for example while dialogue is open.
+ const stopped=()=>busy||!!hooks.locked?.()
  const val=v=>typeof v==='function'?v():v
  function inside(poly,x,z){
   let hit=false
@@ -396,7 +454,7 @@ void main(){
   return best
  }
  // Walk to the interactable's nearest point; false if it cannot be reached.
- function approach(it,screen){
+ function approach(it,screen,clicked=false,tries=0){
   const pt=nearestPoint(it)
   if(!pt)return false
   arriving=false;pending=null
@@ -409,31 +467,46 @@ void main(){
    if(path.length)path[path.length-1]={x:pt.x,z:pt.z,y:grid.H[node]}
    ok=path.length>0
   }
-  if(ok)pending={it,pt}
+  if(ok)pending={it,pt,clicked,tries}
   const goal={x:pt.x,y:pt.y??ground,z:pt.z}
   if(screen)tap={x:screen.x,y:screen.y,goal,ok,age:0}
   return ok
  }
+ // Distance on the ground to the nearest point; other storeys do not count.
+ function useDistance(it){
+  const p=nearestPoint(it)
+  return p&&Math.abs((p.y??ground)-ground)<1.2?Math.hypot(p.x-feet.x,p.z-feet.z):Infinity
+ }
  function interactNearby(){
-  let best=null,d=2
+  let best=null,d=Infinity
   for(const it of interactables){
    if(it.enabled===false)continue
-   const p=nearestPoint(it),e=p?Math.hypot(p.x-feet.x,p.z-feet.z):Infinity
-   if(e<d){d=e;best=it}
+   const e=useDistance(it)
+   if(e<=(it.useRadius??2)&&e<d){d=e;best=it}
   }
   if(best)approach(best,null)
  }
  // Arrived (and settled into the idle): face the target and play Use.
  function arriveAt(){
-  const {it,pt}=pending;pending=null
-  if(Math.hypot(pt.x-feet.x,pt.z-feet.z)>(it.reach??.3)+.05)return
+  const {it,pt,clicked,tries}=pending;pending=null
+  // Braking beside an obstacle can end a little off the point: correct it once, then accept it.
+  const off=Math.hypot(pt.x-feet.x,pt.z-feet.z)
+  if(off>(it.reach??.3)+.05){
+   if(!tries&&off<3){approach(it,null,clicked,1);return}
+   if(off>.8)return
+  }
   const look=val(it.lookAt)
   const yaw=Number.isFinite(pt.yaw)?pt.yaw:look?Math.atan2(look.x-feet.x,look.z-feet.z):undefined
-  if(!avatar){it.onUse?.(it);it.onDone?.(it);return}
+  if(!avatar){it.onUse?.(it,clicked);it.onDone?.(it);return}
   busy=true
-  avatar.locomotion.startUse({yaw,loops:it.loops,onStart:()=>it.onUse?.(it),onDone:()=>{busy=false;it.onDone?.(it)}})
+  avatar.locomotion.startUse({yaw,loops:it.loops,onStart:()=>it.onUse?.(it,clicked),onDone:()=>{busy=false;it.onDone?.(it)}})
  }
  function addInteractable(def){interactables.push(def);return def}
+ function removeInteractable(def){
+  const i=interactables.indexOf(def)
+  if(i>=0)interactables.splice(i,1)
+  if(pending?.it===def)cancelDestination()
+ }
  const editing=()=>!!hooks.editing?.()
  const live=()=>enabled&&!!grid&&!editing()
  function cancelDestination(){path=[];held=tap=null;pending=null}
@@ -447,8 +520,16 @@ void main(){
  }
  function reset(){
   clear()
-  const [x,z,y]=cfg.spawn
+  const [x,z,y,yaw]=val(cfg.spawn)
   settle(x,z,y)
+  if(Number.isFinite(yaw))avatar?.locomotion.setYaw(yaw)
+ }
+ // Put the player somewhere else at once (teleport and entry points).
+ function place(x,z,y,yaw){
+  clear();guideLock=guideSkip=null;guideRoute=false
+  if(!settle(x,z,y))return false
+  if(Number.isFinite(yaw))avatar?.locomotion.setYaw(yaw)
+  recenter();return true
  }
  // Keep the camera's direction; centre on the capsule at a walking scale.
  function recenter(){
@@ -469,17 +550,17 @@ void main(){
   else{overlay.remove();canvas.style.cursor='';clear()}
  }
  function go(p,show=true){
-  if(busy)return
+  if(stopped())return
   const it=pickInteractable(p.x,p.y)
-  if(it){approach(it,show?p:null);return}
+  if(it){approach(it,show?p:null,true);return}
   pending=null
   const goal=pick(p.x,p.y)
   path=goal?route({x:feet.x,z:feet.z,y:ground},goal.node):[]
   arriving=false
-  if(path.length&&goal)path[path.length-1]={x:goal.x,z:goal.z,y:goal.y}
+  if(path.length&&goal&&!blocked(goal.x,goal.z,goal.y))path[path.length-1]={x:goal.x,z:goal.z,y:goal.y}
   if(show)tap={x:p.x,y:p.y,goal,ok:path.length>0,age:0}
  }
- function start(p,id){if(busy)return;held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
+ function start(p,id){if(stopped())return;held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
  function movePointer(e){mouse.x=e.clientX;mouse.y=e.clientY;over=true}
  canvas.addEventListener('pointerdown',e=>{
   if(!live()||e.button!==0||!e.isPrimary)return
@@ -498,7 +579,7 @@ void main(){
  window.addEventListener('keydown',e=>{
   if(!live()||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return
   const k=e.key.toLowerCase()
-  if(interactKey&&k===interactKey){if(!e.repeat&&!busy)interactNearby();return}
+  if(interactKey&&k===interactKey){if(!e.repeat&&!stopped())interactNearby();return}
   if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k))return
   e.preventDefault();keys.add(k)
   if(!e.repeat)hooks.claim('walk')
@@ -522,9 +603,9 @@ void main(){
   const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=axis(0)+pressed('d','arrowright')-pressed('a','arrowleft')
   const z=axis(1)+pressed('s','arrowdown')-pressed('w','arrowup')
-  const manual=!busy&&Math.hypot(x,z)>.001,owner=hooks.owner()
-  if(busy){
-   held=null
+  const halt=stopped(),manual=!halt&&Math.hypot(x,z)>.001,owner=hooks.owner()
+  if(halt){
+   held=null;if(!busy)path=[]
   }else if(manual){
    if(owner!=='walk')hooks.claim('walk')
    path=[];held=null;pending=null
@@ -536,13 +617,13 @@ void main(){
    virtual.y=Math.max(16,Math.min(innerHeight-16,virtual.y+dy*GAMEPAD_CURSOR_SPEED*dt))
   }
   navHeld=!!dir
-  if(down(0)&&!padA){
+  if(down(0)&&!padA&&!halt){
    if(hooks.owner()==='virtual'){
     const hit=document.elementFromPoint(virtual.x,virtual.y)
     if(hit===canvas)start(virtual,'pad')
     else hit?.closest('button')?.click()
    }else if(hooks.owner()==='pad')hooks.press()
-   else if(hooks.owner()==='walk'&&!busy)interactNearby()
+   else if(hooks.owner()==='walk')interactNearby()
   }
   padA=down(0)
   const now=hooks.owner()
@@ -572,7 +653,7 @@ void main(){
  }
  function tryMove(x,z){
   const node=nodeAt(x,z,ground)
-  if(node<0)return false
+  if(node<0||blocked(x,z,ground,feet))return false
   feet.x=x;feet.z=z;ground=grid.H[node]
   return true
  }
@@ -592,14 +673,52 @@ void main(){
   if(bx===feet.x&&bz===feet.z){path=[];return}
   walk+=Math.hypot(feet.x-bx,feet.z-bz)
  }
+ // ---- Guide lines -------------------------------------------------------------------------
+ // Like the 2D game's forced guides: inside a line's width the character follows the line, and
+ // is drawn to its middle. cfg.guides(): [{id,line:[{x,y,z}],width,bidirectional}].
+ let guideSign=1,guideLock=null,guideSkip=null,guideRoute=false
+ function guideContact(){
+  let best=null
+  for(const gd of cfg.guides?.()||[])for(let i=0;i<gd.line.length-1;i++){
+   const a=gd.line[i],b=gd.line[i+1],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)
+   if(l<1e-3)continue
+   const t=clamp01(((feet.x-a.x)*dx+(feet.z-a.z)*dz)/(l*l)),px=a.x+dx*t-feet.x,pz=a.z+dz*t-feet.z,d=Math.hypot(px,pz)
+   if(d>gd.width/2+radius||Math.abs(a.y+(b.y-a.y)*t-ground)>.8||best&&d>=best.d)continue
+   best={gd,d,px,pz,tx:dx/l,tz:dz/l}
+  }
+  return best
+ }
+ function guided(dirX,dirZ,auto){
+  let c=guideContact()
+  if(c?.gd.id===guideSkip)c=null
+  else if(!c)guideSkip=null
+  if(!c){guideLock=null;return {dirX,dirZ}}
+  const ends=[c.gd.line[0],c.gd.line[c.gd.line.length-1]],goal=auto&&path[path.length-1]
+  if(goal){
+   // A destination on the line itself is walked to normally.
+   if(guideLock!==c.gd.id){const s=(goal.x-feet.x)*c.tx+(goal.z-feet.z)*c.tz;if(Math.abs(s)>.03)guideSign=Math.sign(s)}
+   guideLock=c.gd.id
+   const out=ends[guideSign>0?1:0],near=ends.some(e=>Math.hypot(goal.x-e.x,goal.z-e.z)<c.gd.width/2+radius)
+   if(near||Math.hypot(out.x-feet.x,out.z-feet.z)<.3){guideSkip=c.gd.id;guideLock=null;return {dirX,dirZ}}
+  }else{
+   guideLock=null
+   const s=dirX*c.tx+dirZ*c.tz
+   if(Math.abs(s)>.08)guideSign=Math.sign(s)
+  }
+  if(c.gd.bidirectional===false)guideSign=1
+  const pull=Math.min(1,c.d/(c.gd.width/2))*.8,x=c.tx*guideSign+(c.d?c.px/c.d*pull:0),z=c.tz*guideSign+(c.d?c.pz/c.d*pull:0),l=Math.hypot(x,z)
+  return {dirX:x/l,dirZ:z/l}
+ }
  // ---- Avatar (holt-avatar.js) -----------------------------------------------------------
  // The avatar's locomotion sets the ground speed and facing; the grid still decides where the
  // feet may go. Click-to-walk paths start braking when the remaining distance equals the stop.
- let avatar=null,arriving=false
+ let avatar=null,arriving=false,replans=0
  function setAvatar(a){
   avatar=a
   body.visible=foot.visible=false
   shade.scale.setScalar(.82);shade.material.opacity=.3
+  const yaw=val(cfg.spawn)[3]
+  if(Number.isFinite(yaw)&&!walk)a.locomotion.setYaw(yaw)
   a.root.traverse(o=>{o.userData.capsule=true})
   actor.add(a.root)
  }
@@ -621,17 +740,41 @@ void main(){
     mag=arrive?0:input.fast?1:.55
    }
   }
+  if((dirX||dirZ)&&!arrive){
+   const auto=input.vx===undefined,g=guided(dirX,dirZ,auto)
+   if(auto&&guideLock)guideRoute=true
+   else if(auto&&guideRoute){
+    // Off the line again: plan the rest from here.
+    guideRoute=false
+    const goal=path[path.length-1],node=nodeAt(goal.x,goal.z,goal.y)
+    const next=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node)
+    if(next.length){next[next.length-1]=goal;path=next}
+   }
+   dirX=g.dirX;dirZ=g.dirZ
+  }
+  const auto=input.vx===undefined&&path.length>0
   const m=avatar.locomotion.update(dt,{dirX,dirZ,mag,fast:input.fast,arrive})
   avatar.root.rotation.y=avatar.locomotion.yaw
+  // The braking step has ended: this is as close as it gets.
+  if(arrive&&avatar.locomotion.state==='idle'){path=[];arriving=false}
   if(pending&&!path.length&&avatar.locomotion.state==='idle')arriveAt()
   if(!(m.speed>0))return false
   const bx=feet.x,bz=feet.z,n=Math.ceil(dt/.012),step=m.speed*dt/n
   for(let i=0;i<n;i++){
    const x=feet.x+m.dirX*step,z=feet.z+m.dirZ*step
-   if(!tryMove(x,z)&&!tryMove(x,feet.z))tryMove(feet.x,z)
+   if(tryMove(x,z))continue
+   // Turning takes a curve, so a route round a corner can brush the obstacle: go on along the
+   // route itself, which is known to be free, before sliding along the wall.
+   if(auto&&tryMove(feet.x+dirX*step,feet.z+dirZ*step))continue
+   if(!tryMove(x,feet.z))tryMove(feet.x,z)
   }
   const moved=Math.hypot(feet.x-bx,feet.z-bz)
-  if(m.speed>.2&&moved<m.speed*dt*.2){avatar.locomotion.blocked();path=[]}
+  if(m.speed>.2&&moved<m.speed*dt*.2){
+   const goal=path[path.length-1],node=goal&&auto&&replans<6?nodeAt(goal.x,goal.z,goal.y):-1
+   const next=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node)
+   if(next.length){replans++;next[next.length-1]=goal;path=next}
+   else{avatar.locomotion.blocked();path=[]}
+  }else if(moved>m.speed*dt*.8)replans=0
   walk+=moved
   return moved>0
  }
@@ -648,6 +791,16 @@ void main(){
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,innerWidth,innerHeight)
   const owner=hooks.owner(),pointer=owner==='virtual'?virtual:owner==='mouse'&&over?mouse:null
   const now=performance.now()
+  if(!stopped())for(const it of interactables){
+   const h=it.enabled===false?null:val(it.hint)
+   if(!h)continue
+   const p=new T.Vector3(h.x,h.y,h.z).project(camera)
+   if(Math.abs(p.x)>1.05||Math.abs(p.y)>1.05)continue
+   const near=useDistance(it)<=(it.useRadius??2),r=(near?8:5)*(1+.12*Math.sin(now/420))
+   const px=(1+p.x)*innerWidth/2,py=(1-p.y)*innerHeight/2-(near?3*Math.sin(now/300):0)
+   ctx.beginPath();ctx.arc(px,py,r,0,7);ctx.fillStyle=near?'rgba(255,255,255,.88)':'rgba(255,255,255,.45)';ctx.fill()
+   ctx.lineWidth=1.5;ctx.strokeStyle='rgba(6,26,42,.45)';ctx.stroke()
+  }
   if(tap){
    tap.age+=dt
    const screen=tap.goal?new T.Vector3(tap.goal.x,tap.goal.y,tap.goal.z).project(camera):null
@@ -681,7 +834,7 @@ void main(){
    if(applied)clear()
    ctx.clearRect(0,0,overlay.width,overlay.height);return
   }
-  dt=Math.min(dt,.08)
+  dt=Math.min(dt,.08);blockers=cfg.blockers?.()||[]
   const input=readInput(dt),before=walk
   canvas.style.cursor=hooks.owner()==='mouse'&&!over?'':'none'
   if(avatar)avatarStep(dt,input)
@@ -694,6 +847,50 @@ void main(){
   if(!avatar)body.position.y=.51+(walk>before?.018*Math.abs(Math.sin(walk*6)):0)
   if(walk>before)follow()
   draw(dt)
+ }
+ // Staged movement (previews): walk to a spot, or play the avatar's Use in place without an
+ // interaction behind it.
+ function walkTo(x,z,y=ground){
+  if(!grid||stopped())return false
+  const node=nearest(x,z,y,.6)
+  pending=null;arriving=false
+  path=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node)
+  return path.length>0
+ }
+ function playUse(o={}){
+  if(!avatar||busy||avatar.locomotion.state!=='idle')return false
+  path=[];pending=null;busy=true
+  return avatar.locomotion.startUse({yaw:o.yaw,loops:o.loops,onDone:()=>{busy=false;o.onDone?.()}})
+ }
+ // Any baked surface under the pointer, standable or not (scene editing).
+ function surface(clientX,clientY){
+  if(!grid)return null
+  const rect=canvas.getBoundingClientRect()
+  ndc.set((clientX-rect.left)/rect.width*2-1,1-(clientY-rect.top)/rect.height*2)
+  ray.setFromCamera(ndc,camera)
+  const {origin,direction}=ray.ray
+  if(direction.y>-.02)return null
+  let top=-Infinity,low=Infinity
+  for(let i=0;i<grid.H.length;i+=LAYERS*7){const v=grid.H[i];if(!Number.isNaN(v)){top=Math.max(top,v);low=Math.min(low,v)}}
+  for(let t=Math.max(0,(top+2-origin.y)/direction.y),t1=(low-2-origin.y)/direction.y;t<=t1;t+=grid.cell*.4){
+   const x=origin.x+direction.x*t,y=origin.y+direction.y*t,z=origin.z+direction.z*t,c=cellAt(x,z)
+   if(c<0)continue
+   for(let k=0;k<LAYERS;k++){
+    const v=grid.H[c*LAYERS+k]
+    if(Number.isNaN(v))break
+    if(y>v||y<v-.3)continue
+    // Slide back along the ray onto the surface height.
+    const u=(v-origin.y)/direction.y
+    return {x:origin.x+direction.x*u,y:v,z:origin.z+direction.z*u}
+   }
+  }
+  return null
+ }
+ // Baked height nearest to y at a spot, or y itself off the grid.
+ function groundAt(x,z,y=0){
+  const c=grid?cellAt(x,z):-1;let best=y,gap=Infinity
+  if(c>=0)for(let k=0;k<LAYERS;k++){const v=grid.H[c*LAYERS+k];if(Number.isNaN(v))break;if(Math.abs(v-y)<gap){gap=Math.abs(v-y);best=v}}
+  return best
  }
  // Debug view of the baked walkable area (green, brighter is higher) for tuning.
  function debugImage(){
@@ -715,9 +912,12 @@ void main(){
   g.fillStyle='#ffe14d';const [sx,sz]=s(feet.x,feet.z);g.fillRect(sx-3,sz-3,7,7)
   return c.toDataURL()
  }
- Object.assign(api,{live,reset,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,interactables,
+ Object.assign(api,{live,reset,walkTo,playUse,visible,place,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,removeInteractable,interactables,surface,groundAt,nearest,centre,inside,LAYERS,maxStep,
   interact:id=>{const it=interactables.find(i=>i.id===id);return !!it&&!busy&&approach(it,null)}})
  Object.defineProperty(api,'busy',{get:()=>busy})
+ // Metres still to go on a route set by walkTo or a click; 0 when steered by hand.
+ Object.defineProperty(api,'ahead',{get:()=>{let at=feet,sum=0;for(const p of path){sum+=Math.hypot(p.x-at.x,p.z-at.z);at=p}return sum}})
+ Object.defineProperty(api,'moving',{get:()=>path.length>0||!!avatar&&avatar.locomotion.state!=='idle'})
  Object.defineProperty(api,'avatar',{get:()=>avatar})
  Object.defineProperty(api,'grid',{get:()=>grid})
  window.capsuleWalk=api

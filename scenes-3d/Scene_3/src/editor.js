@@ -289,7 +289,7 @@ function blur(){
 window.addEventListener('blur',blur);window.addEventListener('gamepaddisconnected',blur)
 onFrame.push(t=>{
  if(!navigator.getGamepads||!document.hasFocus())return
- if(window.capsuleWalk?.live())return
+ if(window.capsuleWalk?.live()||window.layout3d?.active)return
  const gp=Array.from(navigator.getGamepads()).find(Boolean);if(!gp)return
  const b=i=>gp.buttons[i]?.pressed||false
  let x=gp.axes[0]+b(15)-b(14),z=gp.axes[1]+b(13)-b(12)

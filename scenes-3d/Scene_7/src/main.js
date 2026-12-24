@@ -5,7 +5,7 @@ buildMist()
 // The offline file opens on the complete composition. #walk enables the capsule.
 if(!location.hash)location.hash="free"
 view.addEventListener('dblclick',home)
-const capsuleWalker=installCapsuleWalk({
+const capsuleWalker=installSceneWalk({
  label:'霧骨柱林',spawn:[.72,-19.44,1.65],alsoSkip:/Night lilies|Spire|Bone|Thorn|Mist|Scree|Veins|Thicket|Wisp|Crack/i,
  hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>stepTool('pad',d),press:()=>navButton.click(),editing:()=>false}
 })

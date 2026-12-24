@@ -3889,6 +3889,9 @@ public sealed partial class EditorCanvas : Control
         Invalidate();
     }
 
+    /// <summary>不依賴選取項目的修改（3D 鋪設寫回共用劇情）；與其他修改一樣可復原。</summary>
+    internal void MutateDocument(Action mutation) => PerformMutation(mutation);
+
     private void PerformMutation(Action mutation)
     {
         BeginMutation();

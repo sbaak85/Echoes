@@ -2,28 +2,26 @@
 // south-west road, the way in from Scene_2. Add #free to the address for the free-orbit preview.
 // The Starfruit portrait build turns this off.
 if(/*CAPSULE*/true){
+ // Interactions, story triggers, walk zones and the spawn come from
+ // public/maps/map_test01.scene3d.json (scenes-3d/_shared/scene-layout3d.js); edit them in MapEditor's 3D mode.
+ const echoGLB=/*ECHO_GLB*/null,echoMeta=/*ECHO_META*/null
+ // Echo is an NPC of the layout. #follow (walks beside Holt) and #duo (the staged stroll) bring back
+ // the companion instead.
+ const companionWanted=()=>['#follow','#duo'].includes(location.hash)
+ const sceneLayout=installSceneLayout({
+  characters:echoGLB?{echo:{load:()=>loadEcho(echoGLB,echoMeta)}}:{},withoutNpc:()=>window.echo?.placed?'echo':null,
+  sceneId:'Scene_3',spawn:[2.75,16.1],objects,data:/*SCENE3D_DATA*/null,
+  pickObject:e=>hitAt(e).root||null,quiet:()=>!!duo?.running
+ })
+ let duo=null
  const capsuleWalker=installCapsuleWalk({
-  label:'星墜營地',spawn:[2.75,16.1],
+  label:'星墜營地',spawn:()=>sceneLayout.spawn(),zones:()=>sceneLayout.zones(),blockers:()=>sceneLayout.blockers(),guides:()=>sceneLayout.guides(),
   // E already toggles the editor here, so there is no keyboard interaction key for now.
   interactKey:null,
-  hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>{claim('pad');step(d)},press:()=>navTarget.click(),editing:()=>editing}
+  hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>{claim('pad');step(d)},press:()=>navTarget.click(),editing:()=>editing||sceneLayout.editing,locked:()=>sceneLayout.locked}
  })
  onFrame.push((t,dt)=>capsuleWalker.update(dt))
- // Interaction prototype: the workbench. Click the desk (or A next to it) to walk to the
- // operator's side (+X, see terminal() in equipment.js), face the laptop and play Use.
- // The footprint and points follow the bench when the editor moves it.
- const bench=objects.find(o=>o.userData.id==='Workbench')
- if(bench){
-  const at=(x,y,z)=>{bench.updateWorldMatrix(true,false);return bench.localToWorld(new T.Vector3(x,y,z))}
-  capsuleWalker.addInteractable({
-   id:'workbench',label:'工作桌',height:[0,1.25],reach:.3,loops:1,
-   polygon:()=>[[.56,.84],[.56,-.84],[-.56,-.84],[-.56,.84]].map(([x,z])=>at(x,0,z)),
-   points:()=>[at(.74,0,-.03)],
-   lookAt:()=>at(.06,.8,-.03),
-   onUse:it=>console.info('[interaction] use',it.id),
-   onDone:it=>console.info('[interaction] done',it.id)
-  })
- }
+ sceneLayout.attach(capsuleWalker);onFrame.push(t=>sceneLayout.update(t))
  // Holt replaces the capsule when build.cjs found the game GLB (scenes-3d/_shared/holt/,
  // exported by characters-3d/holt-blender/scripts/holt_game_export.py). Add #capsule to keep the capsule.
  const holtGLB=/*HOLT_GLB*/null,holtMeta=/*HOLT_META*/null
@@ -39,6 +37,17 @@ if(/*CAPSULE*/true){
     sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true
    })
    window.holt=holt
+   // The companion (echo-avatar.js), when build.cjs found scenes-3d/_shared/echo/Echo-game.glb.
+   let called=false
+   const bring=()=>{if(!echoGLB||called||!companionWanted())return;called=true;return loadEcho(echoGLB,echoMeta).then(echo=>{
+    const companion=installEchoCompanion(capsuleWalker,echo)
+    onFrame.push((t,dt)=>companion.update(dt))
+    window.echo=companion
+    duo=installDuo(capsuleWalker,companion);onFrame.push((t,dt)=>duo.update(dt))
+    if(location.hash==='#duo')duo.start()
+    window.duo=duo
+   })}
+   window.addEventListener('hashchange',bring);return bring()
   }).catch(e=>console.error('Holt',e))
  }
 }

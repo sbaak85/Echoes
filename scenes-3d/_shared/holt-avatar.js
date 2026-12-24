@@ -101,10 +101,10 @@ function createLocomotion(model,animations,meta){
 
  // ---- Use ----
  let use=null
- // o: {yaw, loops (whole Use loops, default 1), onStart, onDone}. Only from the idle.
+ // o: {yaw, loops (whole Use loops, default 1; 0 only turns), onStart, onDone}. Only from the idle.
  function startUse(o={}){
   if(use||state!=='idle')return false
-  use={phase:'turn',yaw:Number.isFinite(o.yaw)?o.yaw:yaw,loops:Math.max(1,Math.round(o.loops||1)),onStart:o.onStart,onDone:o.onDone}
+  use={phase:'turn',yaw:Number.isFinite(o.yaw)?o.yaw:yaw,loops:Math.max(0,Math.round(o.loops??1)),onStart:o.onStart,onDone:o.onDone}
   return true
  }
  function useStep(dt){
@@ -115,6 +115,7 @@ function createLocomotion(model,animations,meta){
    yaw+=Math.max(-turn,Math.min(turn,diff))
    if(Math.abs(diff)<=turn){
     yaw=use.yaw;use.phase='play'
+    if(!use.loops){const {onStart,onDone}=use;use=null;onStart?.();onDone?.();return}
     startFade(.3);state='use';clip='Idle_to_Use';clipT=0
     use.onStart?.()
    }

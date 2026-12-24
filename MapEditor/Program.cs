@@ -21,6 +21,11 @@ internal static class Program
             ConfigureWindowsForms();
             return NpcSelfTest.Run(args.Skip(1).FirstOrDefault() ?? ProjectPaths.FindProjectRoot(AppContext.BaseDirectory)!);
         }
+        if (args.Length > 0 && args[0] == "--scene3d-self-test")
+        {
+            ConfigureWindowsForms();
+            return Scene3DSelfTest.Run(args.Skip(1).FirstOrDefault() ?? ProjectPaths.FindProjectRoot(AppContext.BaseDirectory)!);
+        }
         if (args.Length > 0 && args[0] == "--foreground-self-test")
         {
             ConfigureWindowsForms();
