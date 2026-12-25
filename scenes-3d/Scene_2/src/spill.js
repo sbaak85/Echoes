@@ -7,17 +7,25 @@
  const ctx=cv.getContext('2d'),data=ctx.createImageData(cv.width,cv.height)
  seed=63247
  const lines=Array.from({length:170},()=>[r(),r(.001,.019),r(.08,.36),r(0,tau),r(2.4,10.8)])
- for(let i=0;i<cv.width;i++)for(let j=0;j<cv.height;j++){
-  const u=i/cv.width,v=j/cv.height,p=(i+j*cv.width)*4
+ // What depends only on the line and the row is worked out once; per pixel that took seconds.
+ const rows=lines.map(([w,s,a,b,f])=>{
+  const near=new Float64Array(cv.height),wave=new Float64Array(cv.height),light=new Float64Array(cv.height)
+  for(let j=0;j<cv.height;j++){const v=j/cv.height;near[j]=.006*cos(v*6.28+b);wave[j]=.004*sin(v*18.85+b);light[j]=.55+.44*cos(f*v+b)}
+  return {w,s,a,near,wave,light}
+ })
+ for(let i=0;i<cv.width;i++){
+ const u=i/cv.width,close=rows.filter(l=>!(abs(u-l.w)>.065))
+ for(let j=0;j<cv.height;j++){
+  const v=j/cv.height,p=(i+j*cv.width)*4
   let n=.07
-  for(const [w,s,a,b,f] of lines){
-   if(abs(u-w)>.065)continue
-   const d=(u-w+.006*cos(v*6.28+b)+.004*sin(v*18.85+b))/s
-   n+=a*exp(-d*d)*(.55+.44*cos(f*v+b))
+  for(let k=0;k<close.length;k++){
+   const l=close[k],d=(u-l.w+l.near[j]+l.wave[j])/l.s,q=d*d
+   if(q<60)n+=l.a*exp(-q)*l.light[j] // beyond that it is lost in rounding
   }
   n=clamp(n+.15*exp(-v*25)+r(-.032,.032))
   data.data[p]=12+221*n**1.42;data.data[p+1]=94+162*n;data.data[p+2]=124+140*n
   data.data[p+3]=255*clamp((.48+.7*n)*min(u*35,(1-u)*35,1)*(1-clamp((v-.48)*1.94)))
+ }
  }
  ctx.putImageData(data,0,0)
  const map=tex(cv)

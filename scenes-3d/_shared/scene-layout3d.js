@@ -8,11 +8,15 @@
 //  interactables  {id,label,storyIds,objectId?,polygon,height,points,lookAt,hint,
 //                  arriveRadius,useRadius,loops}       with objectId every position is in that
 //                                                      object's own space and follows it
+//                  minimap?                            true, or {x,y,z} for a place of its own; false = not
+//                                                      marked; absent = as the linked 2D records say
 //  storyTriggers  {id,label,storyIds,polygon,height}   entered with the feet
 //  connections    {id,label,storyIds,polygon,height,points,hint}  scene exits
 //  entryPoints, teleportPoints, itemPoints {id,label,storyIds,x,y,z,yaw?}
 //  movementGuides {id,label,storyIds,objectId?,line,width}
 //  npcs {id,label,storyIds,x,y,z,yaw,scale,path?}, npcRadius   see scene-npc3d.js
+//  cameraPoints {id,label,x,y,z,zoom,seconds,hold,lines,need?}   what a cutscene or a dialogue line
+//               turns the camera to; 3D only, no 2D record. need: a quest condition as in useRequirements
 //  noWalk, walkable {id,label,objectId?,polygon,height}
 // Exits, points, guides and NPCs have exactly one storyId: the record with their target, blackout, item...
 // A polygon corner carries its own ground height; the zone reaches from .35 m under the lowest
@@ -21,7 +25,7 @@
 function installSceneLayout(cfg){
  const canvas=renderer.domElement,host=window.chrome?.webview
  const active=!!host||new URLSearchParams(location.search).has('mapeditor')
- const LISTS=['interactables','storyTriggers','connections','entryPoints','teleportPoints','itemPoints','movementGuides','npcs','noWalk','walkable']
+ const LISTS=['interactables','storyTriggers','connections','entryPoints','teleportPoints','itemPoints','movementGuides','npcs','cameraPoints','noWalk','walkable']
  const empty=()=>({schemaVersion:1,sceneId:cfg.sceneId,playerSpawn:null,...Object.fromEntries(LISTS.map(k=>[k,[]]))})
  const fill=o=>({...empty(),...JSON.parse(JSON.stringify(o||{}))})
  const story=createSceneStory(cfg.data||{}),stories=story.records
@@ -51,6 +55,15 @@ function installSceneLayout(cfg){
  const registered=[],touching=new Set(),fired=new Set()
  const recordOf=(kind,it)=>stories[kind].find(r=>r.id===it.storyIds?.[0])
  const points=it=>it.points.map(p=>({...toWorld(it,p),...(Number.isFinite(p.yaw)&&{yaw:rad(p.yaw)+(objectOf(it)?.rotation.y||0)})}))
+ // Minimap marker of an interaction: on the object itself, or a point of its own for a drawn area.
+ // Until it is set here, the 2D records' showOnMinimap decides.
+ const marked=it=>it.minimap===undefined?it.storyIds.some(id=>stories.interactables.find(r=>r.id===id)?.showOnMinimap===true):!!it.minimap
+ function markerOf(it){
+  if(!marked(it)||it.objectId&&!objectOf(it))return null
+  if(!it.objectId&&it.minimap?.x!==undefined)return toWorld(it,it.minimap)
+  const ps=it.polygon.map(p=>toWorld(it,p)),mean=k=>ps.reduce((sum,p)=>sum+p[k],0)/ps.length
+  return {x:mean('x'),y:mean('y'),z:mean('z')}
+ }
  const area=it=>({polygon:()=>it.polygon.map(p=>toWorld(it,p)),height:()=>{const [low,top]=range(it);return [low+.35,top]},
   points:()=>points(it),lookAt:()=>it.lookAt?toWorld(it,it.lookAt):null,hint:()=>it.hint?toWorld(it,it.hint):null})
  function register(){
@@ -115,7 +128,7 @@ function installSceneLayout(cfg){
   const go=()=>{
    const here=r.targetSceneId===cfg.sceneId&&pointFor('entryPoints',r.targetEntryPointId)
    console.info('[exit]',it.id,r.targetSceneId,r.targetEntryPointId)
-   if(cfg.onExit?.(r))return
+   if(cfg.onExit?.(r)||world?.leave(it,r))return
    const finish=()=>{if(here)arrive(here);else notice('離開場景 → '+r.targetSceneId+'（落點 '+r.targetEntryPointId+'）。試走時留在原場景')}
    if(r.transitionMode==='blackout')blackout(.5,.2,finish);else finish()
   }
@@ -126,9 +139,13 @@ function installSceneLayout(cfg){
   else talk({title:r.label,lines,done:ask})
  }
 
+ // ---- Part of the world page (scene-world3d.js); null when this page is open on its own
+ const world=installSceneWorld({cfg,story,getLayout:()=>layout,getWalker:()=>walker,talk:o=>talk(o),arrived,recheck:()=>recheck(),notice:t=>notice(t)})
  // ---- Cutscenes (scene-cutscene3d.js)
+ const sameId=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase()
  const cutscene=createSceneCutscene({story,npcs,getWalker:()=>walker,talk,notice,viewYaw:f=>npcs.facingYaw(f),
-  findPoint:id=>pointFor('teleportPoints',id),hush:()=>{if(open){open.done=null;endTalk()}}})
+  findPoint:id=>pointFor('teleportPoints',id),findCamera:id=>layout.cameraPoints.find(p=>sameId(p.id,id)),
+  lineCamera:id=>layout.cameraPoints.find(p=>p.lines?.some(l=>sameId(l,id))&&story.holds(p.need)),hush:()=>{if(open){open.done=null;endTalk()}}})
  window.addEventListener('blur',()=>cutscene.letGo())
  window.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||!cutscene.active||open)return
@@ -189,6 +206,7 @@ function installSceneLayout(cfg){
    open.options.forEach((o,i)=>{const b=document.createElement('button');b.type='button';b.textContent=o.label;b.className=i===open.pick?'on':'';b.dataset.i=i;row.append(b)})
    talkBox.append(row)
   }
+  cutscene.lineRead(l?.lineId)
  }
  function next(pick){
   // The press that opened the dialogue must not also skip its first line.
@@ -198,7 +216,7 @@ function installSceneLayout(cfg){
   open.options=null;open.picked=o;open.choosing=false
   if(reply.length){open.lines=reply;open.at=0;showLine()}else endTalk()
  }
- function endTalk(){const {done,picked}=open;open=null;talkBox.hidden=true;padWas=true;done?.(picked)}
+ function endTalk(){const {done,picked}=open;open=null;talkBox.hidden=true;padWas=true;cutscene.lineDone();done?.(picked)}
  const stepPick=d=>{if(open.choosing){open.pick=(open.pick+d+open.options.length)%open.options.length;showLine()}}
  window.addEventListener('keydown',e=>{
   if(!open||e.ctrlKey||e.altKey||e.metaKey||e.target.closest?.('input,select'))return
@@ -242,7 +260,7 @@ function installSceneLayout(cfg){
   const dt=lastT===null?0:Math.min(.08,Math.max(0,t-lastT));lastT=t
   talkPad();updateItems(t);npcs.update(dt);cutscene.update(dt)
   if(!settled){settled=true;arrived()}
-  if(!play||open||moving||cutscene.active||cfg.quiet?.())return
+  if(!play||open||moving||world?.busy||cutscene.active||cfg.quiet?.())return
   for(const it of layout.connections){
    if(!within(it)){fired.delete(it.id);continue}
    const r=recordOf('connections',it)
@@ -279,7 +297,7 @@ function installSceneLayout(cfg){
   }
   toast.textContent=text;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.style.opacity=0},4200)
  }
- const api={active,attach,zones,guides,spawn,update,notice,teleport,story,npcs,blockers:()=>npcs.blockers(),cutscene,get locked(){return !!open||moving||cutscene.locked},get talking(){return open&&{title:open.title,line:open.lines[open.at]?.text}},get editing(){return active&&!play},objectCount:cfg.objects.length,get layout(){return layout}}
+ const api={active,attach,zones,guides,markers:()=>layout.interactables.flatMap(it=>{const p=markerOf(it);return p?[{id:it.id,storyIds:it.storyIds,...p}]:[]}),spawn,update,notice,teleport,story,npcs,blockers:()=>npcs.blockers(),cutscene,get locked(){return !!open||moving||!!world?.busy||cutscene.locked},get talking(){return open&&{title:open.title,line:open.lines[open.at]?.text}},get editing(){return active&&!play},objectCount:cfg.objects.length,get layout(){return layout}}
  window.layout3d=api
  // A page of its own judges no conditions, but an NPC that has one stays away, and so does the
  // cutscene he plays in. ?objective=<id> shows the scene as it is once that objective is available.
@@ -291,7 +309,7 @@ function installSceneLayout(cfg){
  const KINDS={
   interactables:{name:'互動',rgb:'255,220,90'},storyTriggers:{name:'劇情觸發區',rgb:'190,150,255'},
   connections:{name:'出入口',rgb:'255,105,185'},entryPoints:{name:'Entry Point',rgb:'150,220,255'},teleportPoints:{name:'傳送點',rgb:'120,165,255'},
-  itemPoints:{name:'物品點',rgb:'245,205,140'},movementGuides:{name:'引導線',rgb:'110,235,200'},npcs:{name:'NPC',rgb:'255,170,120'},
+  itemPoints:{name:'物品點',rgb:'245,205,140'},movementGuides:{name:'引導線',rgb:'110,235,200'},npcs:{name:'NPC',rgb:'255,170,120'},cameraPoints:{name:'鏡頭點',rgb:'190,235,110'},
   noWalk:{name:'禁行區',rgb:'255,110,110'},walkable:{name:'允許區',rgb:'110,230,140'},spawn:{name:'出生點',rgb:'90,230,255'}}
  const TOOLS=[['select','選取','點選項目；拖曳頂點、互動點或整個範圍。右鍵點邊線可插入頂點，Delete 刪除'],
   ['object','互動物件','點一個 3D 物件，把它設成可互動，自動產生範圍、互動點與提示點'],
@@ -303,6 +321,7 @@ function installSceneLayout(cfg){
   ['itemPoints','物品點','點地面放置會生成道具的位置'],
   ['movementGuides','引導線','在地面逐點鋪設移動引導線；雙擊、右鍵或 Enter 完成（至少 2 點）'],
   ['npcs','NPC','點地面放置角色；在右側連結 2D 的 NPC 或新增設定，再調整面向、大小與移動路線'],
+  ['cameraPoints','鏡頭點','點畫面放置鏡頭要對準的位置，可以是地面、岩壁或物件；拖曳移動，按住 Shift 拖曳調高度'],
   ['noWalk','禁行區','在地面逐點圈出不能走的範圍；雙擊、右鍵或 Enter 完成'],
   ['walkable','允許區','在地面逐點圈出強制可走的範圍；與禁行區重疊時禁行優先'],
   ['spawn','出生點','點地面設定出生位置；在右側調整面向']]
@@ -311,7 +330,7 @@ function installSceneLayout(cfg){
  let tool='select',sel=null,part=null,draft=[],hoverPoint=null,hoverObject=null,drag=null,press=null
  let watch=null,undoStack=[],redoStack=[],showWalk=false,walkMesh=null,walkTimer=0,spaceDown=false
  const hidden=new Set()
- const SPOTS=['entryPoints','teleportPoints','itemPoints','npcs'],isSpot=kind=>kind==='spawn'||SPOTS.includes(kind)
+ const SPOTS=['entryPoints','teleportPoints','itemPoints','npcs','cameraPoints'],isSpot=kind=>kind==='spawn'||SPOTS.includes(kind)
  const corners=it=>it.polygon||it.line,least=it=>it.polygon?3:2
 
  document.body.classList.add('me3');document.body.dataset.owner??='mouse'
@@ -322,6 +341,13 @@ function installSceneLayout(cfg){
 .me3 .me-ui *{box-sizing:border-box;letter-spacing:0}
 #meBar{left:0;top:0;right:340px;display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;border-width:0 0 1px}
 #meSide{right:0;top:0;bottom:0;width:340px;padding:12px;overflow:auto;border-width:0 0 0 1px}
+#meGo button{display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 14px;border:1px solid #3a414c;border-radius:9px;background:#1b1e25e6;color:#e2e6ea;cursor:pointer}
+body[data-owner=mouse] #meGo button:enabled:hover,#meGo button.pad{background:#35414f;border-color:#6cc9d2}
+#meGo button:disabled{opacity:.45;cursor:default}#meGo b{color:#81ded3;font-size:15px}
+#meGo [data-side=up]{top:calc(var(--bar,44px) + 10px);left:calc(50% - 170px);transform:translateX(-50%)}
+#meGo [data-side=down]{bottom:42px;left:calc(50% - 170px);transform:translateX(-50%)}
+#meGo [data-side=left]{left:10px;top:50%;transform:translateY(-50%)}#meGo [data-side=right]{right:350px;top:50%;transform:translateY(-50%)}
+.me3.play #meGo{display:none!important}
 #meStatus{left:0;right:340px;bottom:0;padding:5px 12px;border-width:1px 0 0;color:#b8c2cd;font-size:12px}
 .me3.play #meSide{display:none}.me3.play #meBar,.me3.play #meStatus{right:0}
 .me3.play #meBar button:not([data-play]),.me3.play #meBar i,.me3:not(.play) #meBar [data-only-play]{display:none}
@@ -343,6 +369,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
 .me-field{display:flex;align-items:center;gap:8px;margin:6px 0}
 .me-field>span{flex:0 0 104px;color:#9ba6b0}
 .me-field input:not([type=checkbox]),.me-ui select{flex:1;min-width:0;height:28px;padding:2px 7px;border:1px solid #3a414c;border-radius:4px;background:#14171d;color:#e2e6ea;font:inherit;user-select:text}
+.me-ui input.pad{box-shadow:0 0 0 2px #6cc9d2}
 .me-field em{font-style:normal;color:#7d8894}
 .me-row{display:flex;gap:6px;margin:6px 0}.me-row>*{flex:1}
 .me-story{display:flex;align-items:center;gap:5px;margin:4px 0;padding:5px 6px 5px 8px;border:1px solid #30353e;border-radius:5px;background:#14171d}
@@ -390,7 +417,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  const undo=()=>travel(undoStack,redoStack),redo=()=>travel(redoStack,undoStack)
 
  // ---- Making items
- const PREFIX={interactables:'interact3d',storyTriggers:'trigger3d',connections:'exit3d',entryPoints:'entry3d',teleportPoints:'teleport3d',itemPoints:'item3d',movementGuides:'guide3d',npcs:'npc3d',noWalk:'nowalk3d',walkable:'walkable3d'}
+ const PREFIX={interactables:'interact3d',storyTriggers:'trigger3d',connections:'exit3d',entryPoints:'entry3d',teleportPoints:'teleport3d',itemPoints:'item3d',movementGuides:'guide3d',npcs:'npc3d',cameraPoints:'camera3d',noWalk:'nowalk3d',walkable:'walkable3d'}
  function add(kind,data){
   const it={id:nextId(PREFIX[kind],layout[kind]),label:'',...data}
   if(!it.label)it.label=KINDS[kind].name+' '+(layout[kind].length+1)
@@ -485,11 +512,18 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   setTool('select')
   say(reached?'已將「'+o.userData.label+'」設為互動物件；可拖曳黃點調整站位':'已設為互動物件，但周圍找不到可走的位置，請拖曳黃點到可走的地面')
  }
+ // Tick or clear the minimap marker. A drawn area gets a point to drag, an object carries its own.
+ function mark(it,on){
+  delete it.minimap
+  if(on){if(!it.objectId)it.minimap=round((it.minimap=true,markerOf(it)));else if(!marked(it))it.minimap=true}
+  else if(marked(it))it.minimap=false
+ }
  function remove(){
   const it=item()
   if(!it||sel.kind==='spawn')return
   edit(()=>{
-   if(part?.type==='node'){it.path.nodes.splice(part.i,1);if(!it.path.nodes.length)delete it.path}
+   if(part?.type==='minimap')mark(it,false)
+   else if(part?.type==='node'){it.path.nodes.splice(part.i,1);if(!it.path.nodes.length)delete it.path}
    else if(part?.type==='vertex'&&corners(it).length>least(it))corners(it).splice(part.i,1)
    else if(part?.type==='point'&&it.points.length>1)it.points.splice(part.i,1)
    else{layout[sel.kind]=layout[sel.kind].filter(i=>i!==it);sel=null}
@@ -546,13 +580,16 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  const inside2=(ps,x,y)=>walker.inside(ps.map(p=>({x:p.x,z:p.y})),x,y)
  const segment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
  // Handles of the selected item first, then any item's area.
+ const PIN=26 // the marker's head, pixels above its place
  function handleAt(x,y){
   const it=item();if(!it||hidden.has(sel.kind))return null
   const nodes=sel.kind==='npcs'&&it.path?.nodes||[]
   for(let i=nodes.length-1;i>=0;i--){const p=project(nodes[i]);if(Math.hypot(p.x-x,p.y-y)<11)return {type:'node',i}}
-  if(isSpot(sel.kind)){const p=project(it);return Math.hypot(p.x-x,p.y-y)<14?{type:'spawn'}:null}
+  if(isSpot(sel.kind)){const p=project(it);return Math.hypot(p.x-x,p.y-y)<14?{type:sel.kind==='cameraPoints'?'aim':'spawn'}:null}
   const near=(p,r)=>{const q=project(toWorld(it,p));return Math.hypot(q.x-x,q.y-y)<r}
   for(let i=0;i<(it.points?.length||0);i++)if(near(it.points[i],11))return {type:'point',i}
+  const pin=sel.kind==='interactables'&&!it.objectId&&markerOf(it)
+  if(pin){const q=project(pin);if(Math.hypot(q.x-x,q.y-PIN-y)<11)return {type:'minimap'}}
   if(it.hint&&near(it.hint,10))return {type:'hint'}
   if(it.lookAt&&near(it.lookAt,10))return {type:'lookAt'}
   for(let i=0;i<corners(it).length;i++)if(near(corners(it)[i],9))return {type:'vertex',i}
@@ -596,6 +633,16 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
    if(p)it.points[drag.part.i]={...it.points[drag.part.i],...toLocal(it,p)}
    return
   }
+  if(t==='minimap'){
+   const w=drag.from,a=onPlane({clientX:drag.x,clientY:drag.y},w.y),b=onPlane(e,w.y),x=w.x+b.x-a.x,z=w.z+b.z-a.z
+   it.minimap=round({x,y:walker.groundAt(x,z,w.y),z});return
+  }
+  if(t==='aim'){
+   const w=drag.from
+   if(e.shiftKey)it.y=+(w.y+(drag.y-e.clientY)/(project(w).y-project({...w,y:w.y+1}).y)).toFixed(3)
+   else{const a=onPlane({clientX:drag.x,clientY:drag.y},w.y),b=onPlane(e,w.y);Object.assign(it,round({x:w.x+b.x-a.x,y:it.y,z:w.z+b.z-a.z}))}
+   return
+  }
   if(t==='hint'||t==='lookAt'){
    const w=toWorld(it,drag.from)
    if(e.shiftKey){
@@ -611,6 +658,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   it[it.polygon?'polygon':'line']=drag.from.map(shift)
   if(drag.points)it.points=drag.points.map(p=>({...p,...shift(p)}))
   for(const k of ['lookAt','hint'])if(drag[k])it[k]=round({...drag[k],x:drag[k].x+dx,z:drag[k].z+dz})
+  if(drag.minimap?.x!==undefined)it.minimap={...drag.minimap,...shift(drag.minimap)}
  }
  window.addEventListener('pointerdown',e=>{
   if(!mine(e))return
@@ -632,6 +680,11 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
     if(!p){say('出生點要放在可走的地面上');return}
     edit(()=>{layout.playerSpawn={yaw:layout.playerSpawn?.yaw??45,...round(p)};sel={kind:'spawn'};part=null});setTool('select');return
    }
+   if(tool==='cameraPoints'){
+    // Anywhere: on what is under the pointer, or level with the spawn over an abyss.
+    const p=onGround(e)||onPlane(e,spawn()[2]||0)
+    edit(()=>add('cameraPoints',{...round({...p,y:p.y+.5}),zoom:1,seconds:1,hold:'line',lines:[]}));setTool('select');return
+   }
    if(SPOTS.includes(tool)){
     const p=walker.pick(e.clientX,e.clientY),kind=tool
     if(!p){say('要放在可走的地面上');return}
@@ -649,14 +702,14 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
    const at=hits.findIndex(h=>sel&&h.kind===sel.kind&&h.id===sel.id)
    const hit=e.altKey?hits[(at+1)%hits.length]:at>=0?hits[at]:hits[0]
    sel={kind:hit.kind,id:hit.id};part=null
-  }else part=handle.type==='spawn'?null:handle
-  const it=item(),p=handle||(isSpot(sel.kind)?{type:'spawn'}:it.objectId?null:{type:'body'})
+  }else part=['spawn','aim'].includes(handle.type)?null:handle
+  const it=item(),p=handle||(isSpot(sel.kind)?{type:sel.kind==='cameraPoints'?'aim':'spawn'}:it.objectId?null:{type:'body'})
   refresh()
   if(!p)return
   const copy=v=>v&&JSON.parse(JSON.stringify(v))
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,before:snap(),part:p,moved:false,
-   from:copy(p.type==='vertex'?corners(it)[p.i]:p.type==='point'?it.points[p.i]:p.type==='node'?it.path.nodes[p.i]:p.type==='body'?corners(it):it[p.type]),
-   ...(p.type==='body'&&{points:copy(it.points),lookAt:copy(it.lookAt),hint:copy(it.hint)})}
+   from:copy(p.type==='vertex'?corners(it)[p.i]:p.type==='point'?it.points[p.i]:p.type==='node'?it.path.nodes[p.i]:p.type==='body'?corners(it):p.type==='minimap'?markerOf(it):p.type==='aim'?it:it[p.type]),
+   ...(p.type==='body'&&{points:copy(it.points),lookAt:copy(it.lookAt),hint:copy(it.hint),minimap:copy(it.minimap)})}
   try{canvas.setPointerCapture(e.pointerId)}catch{}
  },true)
  window.addEventListener('pointermove',e=>{
@@ -668,7 +721,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   }
   if(!mine(e))return
   hoverObject=tool==='object'?cfg.pickObject(e):null
-  hoverPoint=tool==='npcPath'?walker.pick(e.clientX,e.clientY):PREFIX[tool]?SPOTS.includes(tool)?walker.pick(e.clientX,e.clientY):onLedge(e,draft[draft.length-1]?.y):null
+  hoverPoint=tool==='npcPath'?walker.pick(e.clientX,e.clientY):PREFIX[tool]?tool==='cameraPoints'?onGround(e):SPOTS.includes(tool)?walker.pick(e.clientX,e.clientY):onLedge(e,draft[draft.length-1]?.y):null
  },true)
  function endDrag(cancel){
   if(!drag)return
@@ -727,6 +780,15 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  window.addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false},true)
 
  // ---- Panel
+ // Arrows to the neighbouring scenes of the world grid, sent by MapEditor. The host asks about unsaved work.
+ const SIDES={up:['▲','上方'],right:['▶','右方'],down:['▼','下方'],left:['◀','左方']}
+ const go=document.createElement('div');go.id='meGo';document.body.append(go);go.dataset.me=''
+ function setPages(list=[]){
+  go.innerHTML=list.map(p=>{const [mark,side]=SIDES[p.direction],no=String(p.cell).padStart(2,'0')
+   return `<button class="me-ui" data-side="${p.direction}" data-page="${esc(p.id||'')}" ${p.id?'':'disabled'} aria-label="${side}：${no} ${esc(p.name||'還沒有場景')}"><b>${mark}</b><span>${no}　${esc(p.name||'還沒有場景')}</span></button>`}).join('')
+ }
+ go.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();if(b.dataset.page)post({type:'goPage',id:b.dataset.page})})
+ new ResizeObserver(()=>document.body.style.setProperty('--bar',bar.offsetHeight+'px')).observe(bar)
  function setTool(next){
   tool=next;draft=[];hoverPoint=hoverObject=null
   for(const b of bar.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool))
@@ -812,12 +874,47 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   if(nodes.some(n=>n.fadeOutStart)&&out<0||nodes.some(n=>n.fadeInStart)&&!nodes.some(n=>n.fadeInEnd))html+='<p class="me-note">⚠ 有「開始」但沒有「完畢」，不會淡入淡出</p>'
   return html+`<h3>擋路範圍（這個場景的 NPC 共用）</h3><label class="me-field"><span>半徑</span><input type="number" data-npc-radius value="${layout.npcRadius??NPC_RADIUS}" min="0" max="3" step=".05"><em>公尺</em></label><p class="me-note">主角會繞開這個範圍；0＝不擋路</p>`
  }
+ // ---- Camera points
+ // Every line that can be read in this scene, by the story it belongs to.
+ function lineGroups(){
+  const groups=[],seen=new Set(),said=(d,out)=>{
+   for(const l of [...d?.lines||[],...(d?.choice?.options||[]).flatMap(o=>o.replyLines||[])])if(l.lineId&&l.text?.trim()&&!seen.has(l.lineId.toLowerCase())){seen.add(l.lineId.toLowerCase());out.push(l)}
+  }
+  for(const kind of ['storyTriggers','interactables','connections'])for(const r of stories[kind]){
+   const out=[]
+   for(const s of r.cutscene?.steps||[])if(s.type==='dialogue'&&s.dialogueId)said(story.section(s.dialogueId),out)
+   for(const id of [r.dialogueId,r.storyDialogueId])if(id)said(story.section(id),out)
+   for(const k of ['dialogue','completionDialogue','failureDialogue','survivalFailureDialogue'])said(r[k],out)
+   if(out.length)groups.push({label:r.label,lines:out})
+  }
+  return groups
+ }
+ const cameraUses=id=>stories.storyTriggers.flatMap(r=>(r.cutscene?.steps||[]).flatMap((s,i)=>s.point3dId&&sameId(s.point3dId,id)?[r.label+' 第 '+(i+1)+' 步']:[]))
+ function needText(n){
+  const at=(q,s,o)=>{const quest=story.quests.find(x=>x.id===q),stage=quest?.stages.find(x=>x.id===s),goal=stage?.objectives.find(x=>x.id===o);return [quest?.name||q,stage?(stage.name||stage.id):s,o&&(goal?.text||o)].filter(Boolean).join('・')}
+  return at(n.questId,n.stageId,n.objectiveId)+(n.stageMode==='CurrentStageOnly'?'（只在這個階段）':'（到達後啟用）')
+   +(n.disableStageId?'；到「'+at(n.disableQuestId,n.disableStageId,n.disableObjectiveId)+'」關閉':'')
+ }
+ function cameraBlock(it){
+  const groups=lineGroups(),all=groups.flatMap(g=>g.lines),uses=cameraUses(it.id),short=t=>{t=t.replace(/\s+/g,' ').trim();return t.length>26?t.slice(0,26)+'…':t}
+  const say1=l=>(l.speaker?l.speaker+'：':'')+short(l.text)
+  return `<label class="me-field"><span>編號</span><input data-camera-id value="${esc(it.id)}" spellcheck="false"></label>`
+   +num('y','對準高度',it.y,'公尺',-60,60,.1)+num('zoom','縮放',it.zoom??1,'倍',.5,3,.05)+num('seconds','移動時間',it.seconds??1,'秒',0,20,.1)
+   +'<div class="me-row"><button data-act="cameraLook">預覽鏡頭</button></div>'
+   +`<h3>啟用條件</h3><p class="me-note">${it.need?esc(needText(it.need)):'不限，隨時可用'}</p><div class="me-row"><button data-act="cameraNeed" ${host?'':'disabled'}>設定條件…</button>${it.need?'<button data-act="cameraNeedClear">清除條件</button>':''}</div>`
+   +'<h3>讀到台詞時對準</h3>'
+   +(it.lines||[]).map((id,i)=>{const l=all.find(l=>sameId(l.lineId,id));return `<div class="me-story"><span title="${esc(id)}">${esc(l?say1(l):id+'（這個場景沒有這句）')}</span><button data-line-drop="${i}">移除</button></div>`}).join('')
+   +`<div class="me-row"><select data-line-add><option value="">選擇台詞…</option>${groups.map(g=>`<optgroup label="${esc(g.label)}">${g.lines.filter(l=>!it.lines?.some(id=>sameId(id,l.lineId))).map(l=>`<option value="${esc(l.lineId)}">${esc(say1(l))}</option>`).join('')}</optgroup>`).join('')}</select></div>`
+   +'<label class="me-field"><span>或輸入 Line ID</span><input data-line-text placeholder="貼上後按 Enter" spellcheck="false"></label>'
+   +(it.lines?.length?`<label class="me-field"><span>對準到</span><select data-camera-hold><option value="line">這句結束</option><option value="talk" ${it.hold==='talk'?'selected':''}>整段對話結束</option></select></label>`:'')
+   +`<h3>演出時間軸</h3><p class="me-note">${uses.length?'使用中：'+esc(uses.join('、')):'還沒使用。在劇情觸發區的「演出時間軸」新增「鏡頭移動／取景」，對準選「標記點」，就能選這個鏡頭點'}</p>`
+ }
  function refresh(){
   const it=item(),rows=[]
   for(const kind of ['spawn',...Object.keys(PREFIX)])for(const i of list(kind)){
    const on=sel&&sel.kind===kind&&(kind==='spawn'||sel.id===i.id)
-   const mark=i.storyIds&&!i.storyIds.length?'　⚠ 未連結':''
-   rows.push(`<div style="--c:${KINDS[kind].rgb}" class="${on?'on':''}" data-kind="${kind}" data-id="${esc(i.id||'')}">[${KINDS[kind].name}${i.objectId?'・物件':''}] ${esc(kind==='spawn'?'玩家出生點':i.label)}${mark}</div>`)
+   const flag=(kind==='interactables'&&marked(i)?'　◉ 小地圖':'')+(i.storyIds&&!i.storyIds.length?'　⚠ 未連結':'')
+   rows.push(`<div style="--c:${KINDS[kind].rgb}" class="${on?'on':''}" data-kind="${kind}" data-id="${esc(i.id||'')}">[${KINDS[kind].name}${i.objectId?'・物件':''}] ${esc(kind==='spawn'?'玩家出生點':i.label)}${flag}</div>`)
   }
   let html=`<h3>3D 圖層</h3><div id="meList">${rows.join('')||'<div class="none">尚未鋪設，從上方選工具開始</div>'}</div><div class="me-kinds">`
    +Object.entries(KINDS).map(([k,v])=>`<label style="--c:${v.rgb}"><input type="checkbox" data-kind-show="${k}" ${hidden.has(k)?'':'checked'}>${v.name}</label>`).join('')+'</div>'
@@ -829,10 +926,11 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   else if(it){
    html+=`<h3>${KINDS[sel.kind].name}設定</h3><label class="me-field"><span>名稱</span><input data-text="label" value="${esc(it.label)}"></label><p class="me-note">${esc(it.id)}${it.objectId?'　綁定物件：'+esc(objectOf(it)?.userData.label||it.objectId+'（找不到）'):''}</p>`
    if(isSpot(sel.kind)){
-    if(sel.kind!=='itemPoints')html+=num('yaw','面向',it.yaw,'度',-360,360,15)
+    if(!['itemPoints','cameraPoints'].includes(sel.kind))html+=num('yaw','面向',it.yaw,'度',-360,360,15)
     if(sel.kind==='npcs')html+=num('scale','大小',Math.round((it.scale||1)*100),'%',10,500,5)
     html+=`<p class="me-note">X ${it.x.toFixed(2)}　Y ${it.y.toFixed(2)}　Z ${it.z.toFixed(2)}</p>`
     if(sel.kind==='npcs')html+=npcBlock(it)
+    if(sel.kind==='cameraPoints')html+=cameraBlock(it)
    }else html+=it.line?num('width','寬度',it.width,'公尺',.2,8,.1):num('height','高度',it.height,'公尺',.1,20,.1)
    if(sel.kind==='interactables'){
     html+=num('arriveRadius','抵達半徑',it.arriveRadius,'公尺',.1,2,.05)+num('useRadius','可互動半徑',it.useRadius,'公尺',.3,10,.1)+num('loops','Use 播放次數',it.loops,'次',0,10,1)+'<p class="me-note">0 次＝只轉向目標，不做操作動作</p>'
@@ -840,6 +938,8 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
     html+=`<div class="me-row"><button data-act="addPoint">新增互動點</button>${it.objectId?'<button data-act="reshape">依外形重算</button>':''}</div>`
     html+='<p class="me-note">黃點：站位　藍點：注視點　白點：提示點<br>注視點與提示點按住 Shift 拖曳可調高度</p>'
    }
+   if(sel.kind==='interactables')html+=`<h3>小地圖</h3><label class="me-field"><span>在小地圖標記</span><input type="checkbox" data-minimap ${marked(it)?'checked':''}></label>`
+    +(marked(it)?`<p class="me-note">${it.objectId?'標記就在這個物件上，物件移動時會跟著走':'拖曳圖釘的圓頭，可把標記移到想要的位置'}${it.minimap===undefined?'<br>目前沿用 2D 的勾選，在這裡更改只影響 3D':''}</p>`:'')
    if(it.storyIds)html+=storyBlock(sel.kind,it)
   }
   const keep=side.scrollTop,scroll=side.querySelector('#meList')?.scrollTop||0
@@ -863,6 +963,10 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   b.blur()
   if(b.dataset.storyEdit)post({type:'editStory',kind:sel.kind,id:b.dataset.storyEdit})
   else if(b.dataset.storyDrop)edit(()=>it.storyIds.splice(+b.dataset.storyDrop,1))
+  else if(b.dataset.act==='cameraLook')cutscene.look(it)
+  else if(b.dataset.act==='cameraNeed')post({type:'askNeed',id:it.id,label:it.label,need:it.need||null})
+  else if(b.dataset.act==='cameraNeedClear')edit(()=>{delete it.need})
+  else if(b.dataset.lineDrop)edit(()=>it.lines.splice(+b.dataset.lineDrop,1))
   else if(b.dataset.act==='npcPath')setTool(tool==='npcPath'?'select':'npcPath')
   else if(b.dataset.act==='npcClear'){edit(()=>{delete it.path;part=null});say('已清除路線；Ctrl+Z 可復原')}
   else if(b.dataset.act==='npcWatch')watchWalk(it)
@@ -878,6 +982,22 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   const t=e.target,it=item()
   if(t.dataset.kindShow){t.checked?hidden.delete(t.dataset.kindShow):hidden.add(t.dataset.kindShow);t.blur();return}
   if(!it)return
+  if(t.dataset.cameraId!==undefined){
+   const id=t.value.trim(),uses=cameraUses(it.id)
+   if(id===it.id)return
+   if(!/^[\w-]{1,60}$/.test(id))say('編號只能用英文、數字、- 和 _')
+   else if(layout.cameraPoints.some(p=>p!==it&&sameId(p.id,id)))say('編號 '+id+' 已經有人用了')
+   else if(uses.length)say('演出時間軸正在使用這個編號（'+uses.join('、')+'），請先改選別的鏡頭點')
+   else edit(()=>{it.id=sel.id=id})
+   refresh();return
+  }
+  if(t.dataset.cameraHold!==undefined){edit(()=>{it.hold=t.value});refresh();return}
+  if(t.dataset.lineAdd!==undefined||t.dataset.lineText!==undefined){
+   const id=t.value.trim()
+   if(id&&!it.lines?.some(l=>sameId(l,id)))edit(()=>{(it.lines??=[]).push(id)})
+   refresh();return
+  }
+  if(t.dataset.minimap!==undefined){part=null;edit(()=>mark(it,t.checked));refresh();return}
   const limit=v=>Math.max(+t.min,Math.min(+t.max,v))
   if(t.dataset.npcRadius!==undefined){edit(()=>{if(t.value==='')delete layout.npcRadius;else layout.npcRadius=limit(+t.value)});refresh();return}
   if(t.dataset.pace!==undefined){edit(()=>{it.path.pace=t.value===''?1:limit(+t.value)});refresh();return}
@@ -964,6 +1084,13 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   low.forEach((p,i)=>{g.beginPath();g.moveTo(p.x,p.y);g.lineTo(top[i].x,top[i].y);g.stroke()})
  }
  const dot=(p,r,color,ring)=>{g.beginPath();g.arc(p.x,p.y,r,0,7);g.fillStyle=color;g.fill();g.lineWidth=ring?3:1.5;g.strokeStyle=ring?'#fff':'#0a1420';g.stroke()}
+ // Map pin: the tip is the marked place, the head is the handle.
+ function pin(p,on,ring){
+  const y=p.y-PIN,r=on?9:6.5
+  g.beginPath();g.moveTo(p.x,p.y);g.lineTo(p.x-r*.8,y+r*.6);g.arc(p.x,y,r,Math.PI*.8,Math.PI*.2);g.closePath()
+  g.fillStyle='#ff7ab8';g.fill();g.lineWidth=ring?3:1.5;g.strokeStyle=ring?'#fff':'#0a1420';g.stroke()
+  g.beginPath();g.arc(p.x,y,r*.38,0,7);g.fillStyle='#fff';g.fill()
+ }
  function circle(c,r,color,dash){
   g.beginPath()
   for(let a=0;a<=48;a++){const p=project({x:c.x+r*Math.cos(a*Math.PI/24),y:c.y+.02,z:c.z+r*Math.sin(a*Math.PI/24)});a?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y)}
@@ -981,6 +1108,15 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
    g.fillStyle=t.on?'rgba(31,85,96,.95)':'rgba(12,16,22,.8)';g.fillRect(t.x-w/2,t.y-9,w,18);g.fillStyle=rgba(t.kind,1);g.fillText(t.text,t.x,t.y+.5)
   }
   tags=[]
+ }
+ // A camera point: the aim itself, and a line down to the ground so its height can be read.
+ function aimMark(it,on){
+  const c=project(it),low=project({x:it.x,y:walker.groundAt(it.x,it.z,it.y),z:it.z}),color=rgba('cameraPoints',1),r=on?11:8
+  trace([c,low]);g.setLineDash([4,4]);g.lineWidth=1.5;g.strokeStyle=color;g.stroke();g.setLineDash([])
+  g.beginPath();g.ellipse(low.x,low.y,6,3.5,0,0,7);g.stroke()
+  g.beginPath();g.arc(c.x,c.y,r,0,7);g.fillStyle='rgba(12,18,10,.72)';g.fill();g.lineWidth=on?2.5:1.8;g.stroke()
+  for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){g.beginPath();g.moveTo(c.x+x*(r-4),c.y+y*(r-4));g.lineTo(c.x+x*(r+4),c.y+y*(r+4));g.stroke()}
+  dot(c,on?3:2.4,color)
  }
  function drawEditor(){
   for(const kind of ['walkable','noWalk','connections','storyTriggers','interactables']){
@@ -1000,6 +1136,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
      if(it.hint)dot(project(toWorld(it,it.hint)),5.5,'#ffffff',part?.type==='hint')
      low.forEach((p,i)=>dot(p,4.5,rgba(kind,1),part?.type==='vertex'&&part.i===i))
     }
+    if(kind==='interactables'){const w=markerOf(it);if(w)pin(project(w),on,on&&part?.type==='minimap')}
     if(on||it.storyIds)tag({x:mid.x,y:mid.y+(it.points?22:0)},it.label,kind,on)
    }
   }
@@ -1041,7 +1178,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
     tag({x:ps[i+1].x,y:ps[i+1].y+18},(i+1)+(more?'　'+more:''),'npcs',part?.type==='node'&&part.i===i)
    })
   }
-  for(const kind of SPOTS)if(!hidden.has(kind))for(const it of layout[kind]){heading(it,kind,sel?.kind===kind&&sel.id===it.id);const c=project(it);tag({x:c.x,y:c.y-20},it.label,kind)}
+  for(const kind of SPOTS)if(!hidden.has(kind))for(const it of layout[kind]){const on=sel?.kind===kind&&sel.id===it.id;if(kind==='cameraPoints')aimMark(it,on);else heading(it,kind,on);const c=project(it);tag({x:c.x,y:c.y-20},it.label,kind)}
   const s=layout.playerSpawn
   if(s&&!hidden.has('spawn')){
    heading(s,'spawn',sel?.kind==='spawn')
@@ -1064,7 +1201,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
 
  // Gamepad: left stick or D-pad steps through the panel buttons, A presses, B leaves.
  let padIndex=-1,padLatch=true,padButton=true
- const padTargets=()=>[...bar.querySelectorAll('button'),...side.querySelectorAll('button')].filter(b=>!b.disabled&&b.offsetWidth)
+ const padTargets=()=>[...bar.querySelectorAll('button'),...go.querySelectorAll('button'),...side.querySelectorAll('button,[data-minimap]')].filter(b=>!b.disabled&&b.offsetWidth)
  function padSelect(i){for(const b of document.querySelectorAll('.me-ui .pad'))b.classList.remove('pad');padIndex=i;const b=padTargets()[i];if(b){b.classList.add('pad');b.scrollIntoView({block:'nearest'})}}
  window.addEventListener('pointermove',e=>{if(padIndex>=0&&e.pointerType==='mouse'&&Math.abs(e.movementX)+Math.abs(e.movementY)>2){padSelect(-1);document.body.dataset.owner='mouse'}},true)
  function padFrame(){
@@ -1093,6 +1230,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  // ---- MapEditor bridge
  function receive(m){
   if(m.type==='load'){
+   setPages(m.pages)
    cutscene.stop();story.setRecords(m.stories);layout=fill(m.layout);undoStack=[];redoStack=[];sel=part=null;draft=[]
    register();refresh();if(walker?.grid)walker.rebake()
   }
@@ -1101,11 +1239,12 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
    const it=m.created&&layout[m.kind]?.find(i=>i.id===m.placementId)
    if(it)edit(()=>it.storyIds.push(m.created));else refresh()
   }
+  if(m.type==='need'){const it=layout.cameraPoints.find(p=>p.id===m.id);if(it)edit(()=>{it.need=m.need})}
   if(m.type==='command')run(m.name)
   if(m.type==='notice')say(m.text)
  }
  host?.addEventListener('message',e=>receive(e.data))
- Object.assign(api,{objectSetup,shapeOf,toWorld,toLocal,setTool,setPlay,toggleWalk,undo,redo,receive,select:(kind,id)=>{sel={kind,id};part=null;refresh()}})
+ Object.assign(api,{setPages,objectSetup,shapeOf,toWorld,toLocal,setTool,setPlay,toggleWalk,undo,redo,receive,select:(kind,id)=>{sel={kind,id};part=null;refresh()}})
  Object.defineProperties(api,{selection:{get:()=>sel},tool:{get:()=>tool}})
  setTool('select')
  const ready=setInterval(()=>{if(walker?.grid){clearInterval(ready);post({type:'ready'})}},100)

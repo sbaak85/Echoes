@@ -215,6 +215,7 @@ el('audio').onclick=async()=>{
  active=!active;if(active)mix.place(camera,controls.target,true)
  mix.fade(active);el('audio').setAttribute('aria-pressed',String(active))
 }
+window.sceneAudio={get active(){return active},set:async on=>{if(on!==active)await el('audio').onclick()}}
 let lastFire=''
 onFrame.push(()=>{
  if(!active)return

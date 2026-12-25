@@ -5,14 +5,16 @@
 //
 // Camera: keeps its direction and travels; zoom multiplies the scale it had when the cutscene
 // began. Distances given in 2D pixels (shake) are converted by the height of a person.
+// A cameraMove may name a camera point of the 3D scene (point3dId, ignored by the 2D game). The same
+// points are also turned to by themselves while a dialogue line they list is on screen.
 // Sound, flags and quests are not carried out: the previews have neither audio events nor a save.
 import {CutsceneRunner,normalizeCutscene,easeCutsceneCamera,getCutsceneStepDefaultDuration} from 'game-cutscene'
 import {ScriptedCameraShake} from 'game-camera-shake'
 
-function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,viewYaw}){
+function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,findCamera=()=>null,lineCamera=()=>null,notice,viewYaw}){
  const runner=new CutsceneRunner(),METRES=.012,LIFT=.5
  const shaker=new ScriptedCameraShake({amplitudeX:6,amplitudeY:6,durationSeconds:.6,count:6},.4)
- let view=null,shift=null,clock=0,timers=[],current=null,aborted=false
+ let view=null,shift=null,clock=0,timers=[],current=null,aborted=false,source=[],glance=null,looking=false
  const V=(x,y,z)=>new T.Vector3(x,y,z)
 
  // ---- Screen layers
@@ -58,6 +60,32 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
   if(!view)return
   view.move?.done?.();camera.zoom=view.base;camera.updateProjectionMatrix();controls.enabled=view.enabled;view=null
  }
+ const spot=p=>()=>V(p.x,p.y,p.z)
+ // ---- Dialogue lines. The camera goes to the point that lists the line, and afterwards back to what
+ // it showed before: the cutscene's own framing, or the place beside the player.
+ function lineRead(id){
+  const p=id?lineCamera(id):null
+  if(!p){if(glance&&glance.point.hold!=='talk')lineDone();return}
+  if(glance?.point===p)return
+  if(!glance){
+   const m=view?.move
+   if(m)glance={focus:m.focus,zoom:m.releasing?1:m.zoomTo,release:!!m.releasing}
+   else{const at=controls.target.clone(),feet=getWalker().feet.clone();glance={focus:()=>at.clone().add(getWalker().feet).sub(feet),zoom:1,release:true}}
+  }
+  glance.point=p;aim(spot(p),p.seconds??1,p.zoom??1,false)
+ }
+ function lineDone(){
+  if(!glance)return
+  const g=glance;glance=null;aim(g.focus,g.point.seconds??1,g.zoom,g.release)
+ }
+ // The editor's look through one point, at the scale the game walks with.
+ async function look(p){
+  if(looking||current||glance)return
+  looking=true
+  const at=controls.target.clone()
+  await aim(spot(p),p.seconds??1,(p.zoom??1)*getWalker().walkZoom/camera.zoom,false);await wait(1.6)
+  await aim(()=>at.clone(),p.seconds??1,1,true);looking=false
+ }
  function frameCamera(dt){
   // Take last frame's shake off before moving on.
   if(shift){controls.target.sub(shift);camera.position.sub(shift);shift=null}
@@ -86,7 +114,7 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
   if(instant){npcs.settle(step.type,step);return}
   return new Promise(r=>{if(!npcs.command(step.type,step,r))r();else if(step.type==='npcAction'&&step.loop)r()})
  }
- async function execute(step,{instant}){
+ async function execute(step,{instant,index}){
   if(aborted)return
   const seconds=step.durationSeconds??getCutsceneStepDefaultDuration(step.type)
   switch(step.type){
@@ -97,7 +125,14 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
    }
    case 'cameraMove':{
     if(instant)return
-    const zoom=step.zoom??1
+    glance=null
+    const zoom=step.zoom??1,own=source[index]?.point3dId
+    if(step.target==='point'&&own){
+     const p=findCamera(own)
+     if(!p){notice('演出：鏡頭點 '+own+' 沒有放到 3D 場景，鏡頭略過');return}
+     if(!story.holds(p.need)){console.info('[cutscene] camera point not enabled:',own);return}
+     return aim(spot(p),seconds,zoom,false)
+    }
     if(step.target==='npc'){
      const fixed=focusOf(npcs.where(step.npcId))
      if(!fixed){notice('演出：NPC 還沒有放到 3D 場景，鏡頭略過');return}
@@ -106,12 +141,12 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
     if(step.target==='point'){
      // x and y are places on the 2D map; only named points exist on both.
      const at=step.pointId&&findPoint(step.pointId)
-     if(!at){notice('演出：鏡頭標記點 '+(step.pointId||'（只有 2D 座標）')+' 沒有放到 3D 場景，鏡頭略過');return}
+     if(!at){notice('演出：鏡頭標記點 '+(step.pointId||'（只有 2D 座標，請改選鏡頭點）')+' 沒有放到 3D 場景，鏡頭略過');return}
      const to=focusOf(at);return aim(()=>to.clone(),seconds,zoom,false)
     }
     return aim(player,seconds,zoom,false)
    }
-   case 'cameraReturn':if(!instant)await aim(player,seconds,1,true);return
+   case 'cameraReturn':glance=null;if(!instant)await aim(player,seconds,1,true);return
    case 'cameraShake':
     if(instant)return
     shaker.requestWith({amplitudeX:step.amplitude??6,amplitudeY:step.amplitude??6,durationSeconds:Math.max(.05,seconds),count:step.count??Math.max(1,Math.round(seconds*10))})
@@ -151,6 +186,8 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
  function play(record,after){
   const scene=normalizeCutscene(record.cutscene)
   if(!scene||runner.isRunning)return false
+  // The normalised steps drop what only 3D knows; keep the raw ones in the same order.
+  source=record.cutscene.steps.filter(s=>normalizeCutscene({steps:[s]}))
   current=scene;aborted=skipping=false;document.body.classList.add('staging')
   if(scene.letterbox)bars(true,500);else layers()
   runner.run(scene,{wait,execute,
@@ -159,14 +196,14 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
     current=null;document.body.classList.remove('staging');letGo()
     if(aborted)return
     bars(false,skipped?0:500);runs.delete('text');layers().text.style.opacity=0
-    if(skipped){release();const p=getWalker();p.recenter();fade(0,1);skipping=false}
+    if(skipped){glance=null;release();const p=getWalker();p.recenter();fade(0,1);skipping=false}
     else{if(darkness)fade(0,.5);if(view&&!view.move?.releasing)aim(player,.8,1,true)}
    }}).then(()=>{if(!aborted)after()})
   return true
  }
  // Leave at once, for instance when the test run ends.
  function stop(){
-  aborted=true;current=null;hold=null;skipping=false;timers=[];runs.clear()
+  aborted=true;current=null;hold=null;skipping=looking=false;glance=null;timers=[];runs.clear()
   if(runner.isRunning)runner.skip()
   document.body.classList.remove('staging');shaker.cancel();frameCamera(0);release()
   if(screen){bars(false,0);dark(0);screen.flash.style.opacity=screen.text.style.opacity=0;screen.skip.hidden=true}
@@ -178,7 +215,7 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,notice,vi
   for(const [key,r] of [...runs]){r.t+=dt;const k=r.d>0?Math.min(1,r.t/r.d):1;r.draw(k);if(k>=1&&runs.get(key)===r)runs.delete(key)}
   frameCamera(dt)
  }
- return {play,stop,update,press,letGo,
+ return {play,stop,update,press,letGo,lineRead,lineDone,look,
   get active(){return !!current||skipping},get locked(){return !!current?.lockInput||skipping},
   get camera(){return view&&{factor:view.factor,target:controls.target.clone()}}}
 }

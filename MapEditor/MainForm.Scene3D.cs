@@ -49,16 +49,23 @@ public sealed partial class MainForm
         Controls.SetChildIndex(_panel3D, 0);
         _mode2DButton.Click += (_, _) => SetMode3D(false);
         _mode3DButton.Click += (_, _) => SetMode3D(true);
-        foreach (var entry in Scene3DEntry.Load(_projectRoot))
+        // 九宮格的場景依格號排前面，試做場景與地下城放在分隔線下面
+        var separated = false;
+        foreach (var entry in Scene3DEntry.Load(_projectRoot).OrderBy(entry => entry.Cell == 0 ? int.MaxValue : entry.Cell))
         {
+            if (entry.Cell == 0 && !separated)
+            {
+                separated = true;
+                _scene3DMenu.DropDownItems.Add(new ToolStripSeparator());
+            }
             var has2D = File.Exists(entry.ScenePath(_projectRoot!));
-            var item = new ToolStripMenuItem($"{entry.Id}　{entry.Name}{(has2D ? "" : "（只有 3D）")}") { Tag = entry.Id };
+            var item = new ToolStripMenuItem($"{(entry.Cell > 0 ? $"{entry.Cell:00}　" : "")}{entry.Name}　{entry.Id}{(has2D ? "" : "（只有 3D）")}") { Tag = entry.Id };
             item.Click += (_, _) => OpenScene3D(entry);
             _scene3DMenu.DropDownItems.Add(item);
         }
         _scene3DMenu.DropDownOpening += (_, _) =>
         {
-            foreach (ToolStripMenuItem item in _scene3DMenu.DropDownItems)
+            foreach (var item in _scene3DMenu.DropDownItems.OfType<ToolStripMenuItem>())
                 item.Checked = _imagePath is not null && item.Tag is string id && id.Equals(_canvas.Document.SceneId, StringComparison.OrdinalIgnoreCase);
         };
     }
@@ -263,6 +270,7 @@ public sealed partial class MainForm
                     ["type"] = "load",
                     ["layout"] = JsonNode.Parse(_scene3D.Layout.ToJsonString()),
                     ["stories"] = DescribeStories(),
+                    ["pages"] = DescribePages(),
                 });
                 _panel3DMessage.Visible = false;
                 if (_mode3D) _web3D!.Focus();
@@ -279,10 +287,35 @@ public sealed partial class MainForm
             case "editStory":
                 EditStory(Text("kind"), Text("id"));
                 break;
+            case "goPage":
+                if (Scene3DEntry.Load(_projectRoot).FirstOrDefault(entry => entry.Id == Text("id")) is { } next) OpenScene3D(next);
+                break;
+            case "askNeed":
+                AskCameraNeed(Text("id"), Text("label"), message["need"] as JsonObject);
+                break;
             case "newStory":
                 NewStory(Text("kind"), Text("label"), Text("placementId"));
                 break;
         }
+    }
+
+    /// <summary>九宮格上下左右的場景，頁面用來顯示切換箭頭；空格沒有 id。</summary>
+    private JsonArray DescribePages()
+    {
+        var result = new JsonArray();
+        var entries = Scene3DEntry.Load(_projectRoot);
+        if (entries.FirstOrDefault(entry => entry.Id.Equals(_canvas.Document.SceneId, StringComparison.OrdinalIgnoreCase)) is not { } here) return result;
+        foreach (var direction in Enum.GetValues<MapPageDirection>())
+        {
+            var cell = here.CellToward(direction);
+            if (cell == 0) continue;
+            var there = entries.FirstOrDefault(entry => entry.Cell == cell);
+            result.Add(new JsonObject
+            {
+                ["direction"] = direction.ToString().ToLowerInvariant(), ["cell"] = cell, ["id"] = there?.Id, ["name"] = there?.Name,
+            });
+        }
+        return result;
     }
 
     private void Post3D(JsonObject message)
@@ -338,7 +371,30 @@ public sealed partial class MainForm
 
     private StoryRecordForm CreateStoryForm(object record, bool only3D) =>
         new(record, only3D, has2DMap: !_only3DScene, _projectRoot, _canvas.Document, CollectSceneSpeakers(), _canvas.NpcActionChoices,
-            _scene3D!.Stories["npcs"].Cast<SceneNpc>().ToList(), _canvas.NpcCharacterChoices());
+            _scene3D!.Stories["npcs"].Cast<SceneNpc>().ToList(), _canvas.NpcCharacterChoices(), CameraPoints());
+
+    /// <summary>3D 頁面放好的鏡頭點（編號、名稱）。</summary>
+    private IReadOnlyList<(string Id, string Name)> CameraPoints() =>
+        (_scene3D?.Layout["cameraPoints"] as JsonArray)?.OfType<JsonObject>()
+            .Select(point => (point["id"]!.GetValue<string>(), point["label"]?.GetValue<string>() ?? "")).ToList()
+        ?? new List<(string, string)>();
+
+    /// <summary>用任務條件視窗設定鏡頭點的啟用條件，結果交回頁面寫入（可用頁面的復原還原）。</summary>
+    private void AskCameraNeed(string id, string label, JsonObject? current)
+    {
+        var need = current?.Deserialize<InteractionUseRequirement>(SceneJson.Options)
+            ?? new InteractionUseRequirement { Kind = "questStage", StageMode = "UnlockFromStage" };
+        using var editor = new QuestStageRequirementEditorForm(QuestCatalog.Load(_projectRoot), QuestCatalog.LoadObjectives(_projectRoot), need)
+        {
+            Text = $"鏡頭點啟用條件 · {label}",
+        };
+        if (editor.ShowDialog(this) == DialogResult.OK) PostCameraNeed(id, editor.Requirement);
+    }
+
+    private void PostCameraNeed(string id, InteractionUseRequirement need) => Post3D(new JsonObject
+    {
+        ["type"] = "need", ["id"] = id, ["need"] = JsonSerializer.SerializeToNode(need, SceneJson.Options),
+    });
 
     internal object CreateStory(string kindName, string label)
     {

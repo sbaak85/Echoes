@@ -16,6 +16,10 @@ internal sealed class CutsceneEditorForm : Form
     private readonly IReadOnlyList<SceneNpc> _npcs;
     private readonly IReadOnlyList<SceneTeleportPoint> _points;
     private readonly Func<SceneNpc, IReadOnlyList<(string Id, string Name)>> _actionsFor;
+    /// <summary>3D 場景的鏡頭點；從 2D 開啟時是 null</summary>
+    private readonly IReadOnlyList<(string Id, string Name)>? _cameraPoints;
+    /// <summary>這段演出還沒放到 2D，不必設定 2D 的對準位置</summary>
+    private readonly bool _only3D;
     private readonly ListBox _list = new() { Dock = DockStyle.Fill, IntegralHeight = false, Font = new Font("Microsoft JhengHei UI", 9.5f) };
     private readonly ComboBox _addType = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 170 };
     private readonly TableLayoutPanel _fields = new() { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Padding = new Padding(0, 4, 0, 0) };
@@ -31,8 +35,12 @@ internal sealed class CutsceneEditorForm : Form
         StoryCutscene? cutscene,
         IReadOnlyList<SceneNpc> npcs,
         IReadOnlyList<SceneTeleportPoint> points,
-        Func<SceneNpc, IReadOnlyList<(string Id, string Name)>> actionsFor)
+        Func<SceneNpc, IReadOnlyList<(string Id, string Name)>> actionsFor,
+        IReadOnlyList<(string Id, string Name)>? cameraPoints = null,
+        bool only3D = false)
     {
+        _cameraPoints = cameraPoints;
+        _only3D = only3D;
         _draft = cutscene?.Copy() ?? new StoryCutscene();
         _npcs = npcs;
         _points = points;
@@ -244,7 +252,7 @@ internal sealed class CutsceneEditorForm : Form
                 AddText("對話 ID", step.DialogueId, value => step.DialogueId = value);
                 break;
             case "cameraMove":
-                AddCombo("對準", new[] { new Choice("npc", "NPC"), new Choice("point", "標記點（傳送點）／座標"), new Choice("player", "主角") },
+                AddCombo("對準", new[] { new Choice("npc", "NPC"), new Choice("point", _cameraPoints is null ? "標記點（傳送點）／座標" : "鏡頭點／標記點"), new Choice("player", "主角") },
                     step.Target ?? "player", value => { step.Target = value; BuildFieldsLater(); });
                 if (step.Target == "npc")
                 {
@@ -253,15 +261,23 @@ internal sealed class CutsceneEditorForm : Form
                 }
                 else if (step.Target == "point")
                 {
-                    var choices = new List<Choice> { new(null, "（用下面的座標）") };
+                    if (_cameraPoints is not null)
+                    {
+                        var spots = new List<Choice> { new(null, "（不使用）") };
+                        spots.AddRange(_cameraPoints.Select(point => new Choice(point.Id, $"{point.Name}（{point.Id}）")));
+                        AddCombo("3D 鏡頭點", spots, step.Point3dId, value => { step.Point3dId = value; BuildFieldsLater(); });
+                        if (_only3D && !string.IsNullOrEmpty(step.Point3dId)) goto framing;
+                    }
+                    var choices = new List<Choice> { new(null, _only3D ? "（未指定）" : "（用下面的座標）") };
                     choices.AddRange(_points.Select(point => new Choice(point.Id, $"{point.Label}（{point.Id}）")));
-                    AddCombo("標記點", choices, step.PointId, value => { step.PointId = value; BuildFieldsLater(); });
-                    if (string.IsNullOrEmpty(step.PointId))
+                    AddCombo(_cameraPoints is null || _only3D ? "標記點" : "2D 標記點", choices, step.PointId, value => { step.PointId = value; BuildFieldsLater(); });
+                    if (string.IsNullOrEmpty(step.PointId) && !_only3D)
                     {
                         AddNumber("X", step.X ?? 0, -100000, 100000, 5, value => step.X = value);
                         AddNumber("Y", step.Y ?? 0, -100000, 100000, 5, value => step.Y = value);
                     }
                 }
+                framing:
                 AddNumber("移動時間（秒）", step.DurationSeconds ?? 1, 0, 60, 0.1m, value => step.DurationSeconds = value);
                 AddNumber("縮放 ×", step.Zoom ?? 1, 1, 2.5m, 0.05m, value => step.Zoom = value);
                 break;
@@ -356,6 +372,13 @@ internal sealed class CutsceneEditorForm : Form
         if (step.Type == "wait" && !step.Wait) hints.Add("「等待」沒勾「等它做完再往下」時不會延後後面的步驟。");
         if (step.Type == "cameraMove" && step.Target == "npc" && step.Follow)
             hints.Add("跟隨會一直持續到下一個鏡頭步驟（或演出結束自動回到主角）。");
+        if (step.Type == "cameraMove" && step.Target == "point" && _cameraPoints is not null)
+        {
+            if (string.IsNullOrEmpty(step.Point3dId))
+                hints.Add(_cameraPoints.Count == 0 ? "這個 3D 場景還沒有鏡頭點；用工具列的「鏡頭點」放一個，就能在這裡選。" : "沒有選 3D 鏡頭點時，3D 會用標記點；兩個都沒有就略過這一步。");
+            else if (!_only3D && string.IsNullOrEmpty(step.PointId) && step.X is null && step.Y is null)
+                hints.Add("2D 版還沒設定對準位置，2D 遊戲會對著主角；要對準別處，請選 2D 標記點或填座標。");
+        }
         _hint.Text = string.Join("\n", hints);
     }
 

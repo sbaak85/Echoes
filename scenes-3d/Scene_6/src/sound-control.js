@@ -99,5 +99,5 @@ function pollPad(){
  buttonEdge=down(0)
 }
 
-window.sceneAudio={get active(){return active},get context(){return audioCtx},get mix(){return mix}}
+window.sceneAudio={set:setSound,get active(){return active},get context(){return audioCtx},get mix(){return mix}}
 

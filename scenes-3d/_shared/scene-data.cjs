@@ -51,7 +51,7 @@ function walkModules(id,imports,{ownPointerImport=false,holt=false}={}){
  // A scene that already imports the pointer renderer cannot import the same names twice.
  if(ownPointerImport)walk=walk.replace(/^import \{[^}]*\} from 'game-pointer'\r?\n/m,'')
  const player=holt?holtPlayer(imports,shared):{}
- return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-layout3d.js'),
+ return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-world3d.js'),shared('scene-layout3d.js'),
   'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+'}',...player.code||[],shared('scene-walk3d.js')].join('\n;\n')
 }
 // Holt's model and the loader it needs; a missing GLB leaves the capsule.

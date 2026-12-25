@@ -129,16 +129,34 @@ internal static class StoryKinds
     }
 }
 
-/// <summary>scenes-3d/editor-scenes.json 登記的 3D 場景。Map 是 public/maps 裡的檔名（不含副檔名）。</summary>
-internal sealed record Scene3DEntry(string Id, string Name, string Page, string Source, string Map)
+/// <summary>scenes-3d/editor-scenes.json 登記的 3D 場景。Map 是 public/maps 裡的檔名（不含副檔名）。
+/// Cell 是九宮格大地圖的格號（1～9，左上到右下）；0 表示不在九宮格裡（試做或地下城）。</summary>
+internal sealed record Scene3DEntry(string Id, string Name, string Page, string Source, string Map, int Cell)
 {
+    private const int GridSize = 3;
+
+    /// <summary>九宮格裡某個方向的格號；超出邊界或目前場景不在九宮格時是 0。</summary>
+    public int CellToward(MapPageDirection direction)
+    {
+        if (Cell is < 1 or > GridSize * GridSize) return 0;
+        var (column, row) = ((Cell - 1) % GridSize, (Cell - 1) / GridSize);
+        (column, row) = direction switch
+        {
+            MapPageDirection.Up => (column, row - 1),
+            MapPageDirection.Down => (column, row + 1),
+            MapPageDirection.Left => (column - 1, row),
+            _ => (column + 1, row),
+        };
+        return column is < 0 or >= GridSize || row is < 0 or >= GridSize ? 0 : row * GridSize + column + 1;
+    }
+
     public static IReadOnlyList<Scene3DEntry> Load(string? projectRoot)
     {
         var path = projectRoot is null ? "" : Path.Combine(projectRoot, "scenes-3d", "editor-scenes.json");
         if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject scenes) return Array.Empty<Scene3DEntry>();
         string Text(JsonNode? entry, string key) => entry?[key]?.GetValue<string>() ?? "";
         return scenes.Select(pair => new Scene3DEntry(pair.Key, Text(pair.Value, "name"), Text(pair.Value, "page"),
-            Text(pair.Value, "source"), Text(pair.Value, "map"))).ToList();
+            Text(pair.Value, "source"), Text(pair.Value, "map"), pair.Value?["cell"]?.GetValue<int>() ?? 0)).ToList();
     }
 
     public string ScenePath(string projectRoot) => Path.Combine(projectRoot, "public", "maps", Map + ".scene.json");

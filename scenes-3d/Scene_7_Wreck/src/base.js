@@ -13,7 +13,7 @@ const ruins=group('Pillars'),air=group('Atmosphere')
 function mesh(g,m,parent=ruins,name=''){let o=new T.Mesh(g,m);o.name=name;parent.add(o);o.castShadow=o.receiveShadow=true;return o}
 const std=(color,p={})=>new T.MeshStandardMaterial({color,roughness:.85,...p})
 const flat=(color,p={})=>new T.MeshBasicMaterial({color,...p})
-const [slabs,ash,botany]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
+const [slabs,ash,botany,sandColor,sandHeight,wasteColor,wasteHeight]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
 function tex(im,x=0,y=0,w=im.width,h=im.height,raw=false){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  cv.getContext('2d').drawImage(im,x,y,w,h,0,0,w,h)

@@ -5,8 +5,12 @@ Scene_7 墜箱柱林（暫名，試做版）
 - 沙灘到集裝箱約 55 公尺。左端轉角平台與墜毀地各是一塊較大的腹地。
 - 由綠轉枯，石柱都高過旁邊的地面，盡頭是墜毀的集裝箱。
 不要再用六角柱或自創造型，也不要改成藍色雲海色調。
-與 Scene_7（霧骨柱林）各自獨立，尚未登記到 MapEditor，也未接入遊戲。
+與 Scene_7（霧骨柱林）各自獨立，可在 MapEditor 的「3D 場景」選單（07）開啟鋪設，尚未接入遊戲。
 執行 node build.cjs 產生 output/Scene_7_Wreck/Scene_7_Wreck.html。網址加 #free 為自由視角，#walk 可用 WASD 或點地行走，#capsule 可改用膠囊。主角為 3D 角色 Holt（重建時需有 scenes-3d/_shared/holt/Holt-game.glb）。點地面、WASD 或左搖桿走動，按住 Shift 或 L2 小跑。
 src/field.js 決定地形：decks 是各層平台（單位為一塊石板 0.94 公尺，[x1,x2,z1,z2]，邊緣會逐塊崩缺）、levels 各層高度、stairs 樓梯、outcrops 地面石叢、lane 主要路線、crash 集裝箱位置。
-src/haze.js 決定霧與石材顏色。src/ground.js 產生地面質感：sandTile 是沙紋與貝殼碎屑，wasteTile 是灰紫裂土，載入時計算，依高度做出受光凹凸；wetness 是水線濕沙。src/rocks.js 以 Scene_6 的 slab() 產生方柱地面、沙土覆層、樓梯與石柱；covers 會剔除在 40° 視角下擋住路面的石柱。
+src/haze.js 決定霧與石材顏色。src/ground.js 把地面貼圖鋪上地面；wetness 是水線濕沙。src/rocks.js 以 Scene_6 的 slab() 產生方柱地面、沙土覆層、樓梯與石柱；covers 會剔除在 40° 視角下擋住路面的石柱。
+地面貼圖在 assets/，可直接換圖，換好後重新執行 node build.cjs：
+- sand-color、sand-height：沙地（一張鋪 5.6 公尺）。waste-color、waste-height：灰紫裂土（一張鋪 6.4 公尺）。鋪設大小是 src/ground.js 的 SAND、WASTE。
+- color 是疊在地面底色上的明暗，中間灰（128）等於不變，越亮地面越亮；底色與灰紫色調由 src/haze.js 決定。height 是凹凸，白色為高、黑色為低。
+- 要用四邊可無縫相接的正方形圖，建議 1024×1024，不要有透明。檔名不變，png、jpg、webp 皆可，同名只留一張。
 src/lake.js 是水：移植 Scene_4_Grove 的 lagoon.js（水面波紋碎光、水下網紋與深淺、倒影），buildShelf 以共通方塊鋪水下礁石，sandFall 是沙坡入水的剖面。水外緣仍融入本場景的灰紫霧。src/shore.js 只剩岸邊石塊、水底沙坡與溢水。

@@ -198,6 +198,38 @@ public sealed partial class MainForm
         Pump(() => Script("layout3d.npcs.at(layout3d.layout.npcs[0])?.body!=null")!.GetValue<bool>(), 20, "迴聲的 3D 模型沒有出現。");
         log("滑鼠放置 NPC、連結、鋪設路線");
 
+        // 鏡頭點：滑鼠放置、從條件視窗收到條件、演出時間軸可選，存檔讀回
+        JsonNode? Aim() => (_scene3D!.Layout["cameraPoints"] as JsonArray)?.FirstOrDefault();
+        ClickElement("[data-tool=cameraPoints]");
+        ClickGround(-1.5, 2.5);
+        Pump(() => Aim() is not null, 5, "鏡頭點沒有放上去。");
+        var aim = Aim()!["id"]!.GetValue<string>();
+        PostCameraNeed(aim, new InteractionUseRequirement { Kind = "questStage", StageMode = "UnlockFromStage", QuestId = "QUEST_X", StageId = "STAGE_X" });
+        Pump(() => Aim()!["need"]?["stageId"]?.GetValue<string>() == "STAGE_X", 5, "鏡頭點沒有收到條件。");
+        Require(CameraPoints().Single().Id == aim, "時間軸的鏡頭點清單不正確。");
+        using (var timeline = new CutsceneEditorForm(
+            new StoryCutscene { Steps = { new CutsceneStep { Type = "cameraMove", Target = "point", Point3dId = aim } } },
+            _canvas.Document.NpcList, _canvas.Document.TeleportPoints, _canvas.NpcActionChoices, CameraPoints()))
+        {
+            timeline.StartPosition = FormStartPosition.Manual;
+            timeline.Location = new Point(-20000, -20000);
+            timeline.Show(this);
+            Application.DoEvents();
+            using var picture = new Bitmap(timeline.Width, timeline.Height);
+            timeline.DrawToBitmap(picture, new Rectangle(Point.Empty, timeline.Size));
+            picture.Save(Path.Combine(folder, "form-timeline.png"));
+            Require(timeline.Result!.Steps[0].Point3dId == aim, "時間軸沒有保留鏡頭點。");
+            timeline.Hide();
+        }
+        var staged = StoryRecordForm.Clone(_canvas.Document.StoryTriggers[0]);
+        staged.Cutscene = new StoryCutscene { Steps = { new CutsceneStep { Type = "cameraMove", Target = "point", Point3dId = aim } } };
+        ApplyStory(staged, placeIn2D: false);
+        Require(SaveDocument(), "鏡頭點存檔失敗。");
+        Require(Scene3DDocument.Load(path3D, "Scene_3").Layout["cameraPoints"]!.AsArray()[0]!["need"]!["questId"]!.GetValue<string>() == "QUEST_X"
+            && SceneJson.Load(scenePath).StoryTriggers.First(item => item.Id == staged.Id).Cutscene!.Steps[0].Point3dId == aim, "鏡頭點或時間軸沒有存進檔案。");
+        PostStories();
+        log("鏡頭點放置、條件、時間軸");
+
         void Capture(string file)
         {
             using var stream = File.Create(Path.Combine(folder, file));
@@ -255,6 +287,26 @@ public sealed partial class MainForm
             }
             log($"{entry.Id} {entry.Name}：可開啟{(has2D ? "，共用 2D 內容" : "，只有 3D")}，獨立物件 {Script("layout3d.objectCount")}");
         }
+
+        // 九宮格箭頭：01 → 04 → 07，再從 07 回到 04；08 是空格不能按
+        void Go(string direction, string expected)
+        {
+            Pump(() => Script($"!!document.querySelector('#meGo [data-side={direction}]')")!.GetValue<bool>(), 5, "沒有箭頭 " + direction);
+            ClickElement($"#meGo [data-side={direction}]");
+            Pump(() => _canvas.Document.SceneId == expected && _web3DReady, 120, $"箭頭 {direction} 沒有切到 {expected}");
+        }
+        OpenScene3D(Scene3DEntry.Load(projectRoot).First(entry => entry.Id == "Scene_1"));
+        Pump(() => _web3DReady, 120, "Scene_1 沒有就緒");
+        Go("down", "Scene_4_Grove");
+        Go("down", "Scene_7_Wreck");
+        Pump(() => Script("document.querySelectorAll('#meGo button').length")!.GetValue<int>() == 2, 5, "07 的箭頭數量不對。");
+        Require(Script("document.querySelector('#meGo [data-side=right]').disabled")!.GetValue<bool>(), "08 還沒有場景，箭頭卻能按。");
+        Capture("arrows.png");
+        Go("up", "Scene_4_Grove");
+        Go("right", "Scene_5_Lagoon");
+        Go("right", "Scene_6");
+        Require(!_only3DScene && _mode3D, "切回有 2D 地圖的場景時狀態不對。");
+        log("九宮格箭頭切換");
 
         // 沒有 2D 地圖的場景：新增出入口與落點，存到測試資料夾再讀回
         var alone = Path.Combine(folder, "Scene_7.scene.json");

@@ -16,6 +16,7 @@ public sealed class StoryRecordForm : Form
     private readonly bool _only3D;
     /// <summary>還沒放到 2D 的 NPC</summary>
     private readonly IReadOnlyList<SceneNpc> _npcs3D;
+    private readonly IReadOnlyList<(string Id, string Name)> _cameraPoints;
     private readonly Label _summary = new();
     private readonly TextBox _label = new();
     /// <summary>套用時把欄位寫回紀錄；回傳錯誤訊息時不關閉視窗。</summary>
@@ -36,8 +37,10 @@ public sealed class StoryRecordForm : Form
         IReadOnlyList<string> speakers,
         Func<SceneNpc, IReadOnlyList<(string Id, string Name)>> actionsFor,
         IReadOnlyList<SceneNpc>? npcs3D = null,
-        IReadOnlyList<(string Id, string Name)>? characters = null)
+        IReadOnlyList<(string Id, string Name)>? characters = null,
+        IReadOnlyList<(string Id, string Name)>? cameraPoints = null)
     {
+        _cameraPoints = cameraPoints ?? Array.Empty<(string, string)>();
         _only3D = only3D;
         _npcs3D = npcs3D ?? Array.Empty<SceneNpc>();
         Record = JsonSerializer.Deserialize(JsonSerializer.Serialize(record, record.GetType(), SceneJson.Options), record.GetType(), SceneJson.Options)!;
@@ -181,7 +184,7 @@ public sealed class StoryRecordForm : Form
         void Summary() => ShowSummary(item, item.Cutscene is { Steps.Count: > 0 } scene ? $"演出 {scene.Steps.Count} 個步驟" : "沒有演出步驟");
         AddButton("演出時間軸…", 16, _top + 6, 200, (_, _) =>
         {
-            using var editor = new CutsceneEditorForm(item.Cutscene, _scene.NpcList.Concat(_only3D ? _npcs3D : Array.Empty<SceneNpc>()).ToList(), _scene.TeleportPoints, actionsFor)
+            using var editor = new CutsceneEditorForm(item.Cutscene, _scene.NpcList.Concat(_only3D ? _npcs3D : Array.Empty<SceneNpc>()).ToList(), _scene.TeleportPoints, actionsFor, _cameraPoints, _only3D)
             {
                 Text = $"演出時間軸 · {item.Label}（{item.Id}）",
             };

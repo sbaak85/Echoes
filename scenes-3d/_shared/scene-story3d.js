@@ -12,7 +12,21 @@ function createSceneStory(data){
  // also has a step before it: the previous one is done, this one still waits for that story.
  const started=new Set((data.records?.storyTriggers||[]).flatMap(r=>r.startQuestIds||[]))
  const steps=quests.flatMap(q=>[...started.has(q.id)?[{quest:q,stage:0,done:0,waiting:true}]:[],...q.stages.flatMap((s,si)=>Array.from({length:Math.max(1,s.objectives.length)},(_,done)=>({quest:q,stage:si,done})))])
- const setRecords=next=>{for(const k of ['interactables','storyTriggers','connections','entryPoints','teleportPoints','itemPoints','movementGuides','npcs'])records[k]=next?.[k]||[]}
+ const setRecords=next=>{
+  for(const k of ['interactables','storyTriggers','connections','entryPoints','teleportPoints','itemPoints','movementGuides','npcs'])records[k]=next?.[k]||[]
+  for(const r of [...records.interactables,...records.connections])for(const [k,part] of [['dialogue','line'],['failureDialogue','failure-line'],['survivalFailureDialogue','survival-failure-line'],['completionDialogue','completion-line']])nameLines(r[k]?.lines,r.id+'-'+part)
+ }
+ // Older lines have no ID yet. They get the one MapEditor's dialogue window would give them
+ // (DialogueEditorForm.EnsureLineIds), in this page's copy only, so camera points can name them.
+ function nameLines(list,prefix){
+  const taken=new Set((list||[]).map(l=>l.lineId?.trim().toLowerCase()).filter(Boolean)),kept=new Set();let n=1
+  for(const l of list||[]){
+   const id=l.lineId?.trim()
+   if(id&&!kept.has(id.toLowerCase())){kept.add(id.toLowerCase());continue}
+   let made;do made=prefix+'-'+String(n++).padStart(3,'0');while(taken.has(made.toLowerCase()))
+   l.lineId=made;taken.add(made.toLowerCase());kept.add(made.toLowerCase())
+  }
+ }
  setRecords(data.records)
  const stageIndex=(q,id)=>q?q.stages.findIndex(s=>s.id===id):-1
  const place=id=>{const q=quests.find(q=>q.id===id);const order=q?quests.indexOf(q)-quests.indexOf(step.quest):1;return {q,order:order||(step.waiting?1:0)}}
@@ -51,6 +65,7 @@ function createSceneStory(data){
   for(const r of records.interactables)if(r.interactionLimitMode==='once'&&done.has(r.id))used.set(r.id,1)
   for(const r of records.storyTriggers)if((r.startQuestIds||[]).some(id=>place(id).order<=0))used.set(r.id,1)
  }
+ const indexOfObjective=id=>steps.findIndex(s=>!s.waiting&&s.quest.stages[s.stage].objectives.findIndex(o=>o.id===id)===s.done)
  // Same rule as isSceneNpcPresent (app/scene-npcs.ts), also used for a walk's starting condition.
  // With no quest progress chosen there is nothing to judge by: `open` decides.
  const holds=(need,open=true)=>{
@@ -94,9 +109,19 @@ function createSceneStory(data){
  }
  return {records,steps,quests,setRecords,holds,read:id=>lines(section(id)),setOnStage:f=>{onStage=f},linked,open,interaction,play,trigger,unmet,itemReady,section,
   take:r=>taken.add(r.id),reset:assumePast,
+  // What the player has done, to carry into another scene (scene-world3d.js). Steps are named, not
+  // numbered: which steps wait for a story differs from scene to scene.
+  save:()=>({quest:step&&{id:step.quest.id,stage:step.stage,done:step.done,waiting:!!step.waiting},used:[...used],taken:[...taken],supplied}),
+  restore:s=>{
+   if(typeof s.quest==='string'){step=s.quest==='last'?steps[steps.length-1]:steps[indexOfObjective(s.quest.slice(10))]||null;assumePast();return}
+   const q=s.quest,at=q&&steps.filter(x=>x.quest.id===q.id&&x.stage===q.stage&&x.done===q.done)
+   step=at?(at.find(x=>!!x.waiting===!!q.waiting)||at[0]||null):null
+   assumePast();supplied=s.supplied!==false
+   for(const [id,n] of s.used||[])used.set(id,Math.max(n,used.get(id)||0));for(const id of s.taken||[])taken.add(id)
+  },
   itemName:id=>data.items?.[id]||id,exitReady:r=>!unmet(r,'interaction').length,
   setStep:i=>{step=steps[i]||null;assumePast()},
   // The moment an objective has just become available.
-  stepOf:id=>steps.findIndex(s=>!s.waiting&&s.quest.stages[s.stage].objectives.findIndex(o=>o.id===id)===s.done),setSupplied:v=>{supplied=v},
+  stepOf:indexOfObjective,setSupplied:v=>{supplied=v},
   get step(){return step},get supplied(){return supplied}}
 }

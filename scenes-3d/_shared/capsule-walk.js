@@ -416,9 +416,9 @@ void main(){
  const interactables=[]
  // cfg.interactKey: keyboard key for the nearest interaction; null turns it off (default 'e').
  const interactKey=cfg.interactKey===undefined?'e':cfg.interactKey&&cfg.interactKey.toLowerCase()
- let pending=null,busy=false
+ let pending=null,busy=false,staged=null
  // The scene can hold the player still, for example while dialogue is open.
- const stopped=()=>busy||!!hooks.locked?.()
+ const stopped=()=>busy||!!staged||!!hooks.locked?.()
  const val=v=>typeof v==='function'?v():v
  function inside(poly,x,z){
   let hit=false
@@ -510,7 +510,7 @@ void main(){
  const editing=()=>!!hooks.editing?.()
  const live=()=>enabled&&!!grid&&!editing()
  function cancelDestination(){path=[];held=tap=null;pending=null}
- function clear(){keys.clear();cancelDestination();over=false;padA=navHeld=true}
+ function clear(){keys.clear();cancelDestination();endMarch();over=false;padA=navHeld=true}
  function settle(x,z,y){
   const node=nearest(x,z,y,4)
   if(node<0)return false
@@ -526,19 +526,21 @@ void main(){
   if(Number.isFinite(yaw))avatar?.locomotion.setYaw(yaw)
  }
  // Put the player somewhere else at once (teleport and entry points).
- function place(x,z,y,yaw){
+ function place(x,z,y,yaw,centred=true){
   clear();guideLock=guideSkip=null;guideRoute=false
   if(!settle(x,z,y))return false
   avatar?.locomotion.stand?.()
   if(Number.isFinite(yaw))avatar?.locomotion.setYaw(yaw)
-  recenter();return true
+  if(centred)recenter()
+  return true
  }
+ const walkZoom=()=>Math.max(controls.minZoom,Math.min(controls.maxZoom,camera.top/(cfg.half||5.4)))
  // Keep the camera's direction; centre on the capsule at a walking scale.
  function recenter(){
   if(!live())return
   const shift=feet.clone().setY(feet.y+.5).sub(controls.target)
   controls.target.add(shift);camera.position.add(shift)
-  camera.zoom=Math.max(controls.minZoom,Math.min(controls.maxZoom,camera.top/(cfg.half||5.4)))
+  camera.zoom=walkZoom()
   camera.updateProjectionMatrix();controls.update()
  }
  function apply(on){
@@ -607,7 +609,7 @@ void main(){
   const z=axis(1)+pressed('s','arrowdown')-pressed('w','arrowup')
   const halt=stopped(),manual=!halt&&Math.hypot(x,z)>.001,owner=hooks.owner()
   if(halt){
-   held=null;if(!busy)path=[]
+   held=null;if(!busy&&!staged)path=[]
   }else if(manual){
    if(owner!=='walk')hooks.claim('walk')
    path=[];held=null;pending=null
@@ -847,6 +849,7 @@ void main(){
   dt=Math.min(dt,.08);blockers=cfg.blockers?.()||[]
   const input=readInput(dt),before=walk
   canvas.style.cursor=hooks.owner()==='mouse'&&!over?'':'none'
+  if(staged&&!path.length&&(!avatar||avatar.locomotion.state==='idle'))endMarch()
   if(avatar)avatarStep(dt,input)
   else{
    const n=Math.ceil(dt/.012)
@@ -866,6 +869,26 @@ void main(){
   pending=null;arriving=false
   path=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node)
   return path.length>0
+ }
+ // Walks led by the scene (coming in, going out): the player's own input waits until they end.
+ function endMarch(){const done=staged;staged=null;done?.()}
+ function march(x,z,y=ground){
+  endMarch()
+  if(!grid)return Promise.resolve()
+  const node=nearest(x,z,y,.6)
+  pending=null;arriving=false
+  path=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node,true)
+  if(!path.length)return Promise.resolve()
+  path[path.length-1]={x,z,y:grid.H[node]}
+  return new Promise(done=>{staged=done})
+ }
+ const face=yaw=>new Promise(done=>{if(!playUse({yaw,loops:0,onDone:done}))done()})
+ // Ground height at the end of a straight walk, or null when something is in the way.
+ function straight(a,b){
+  const from=nodeAt(a.x,a.z,a.y);if(from<0)return null
+  let y=grid.H[from];const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/(grid.cell*.5))
+  for(let s=1;s<=n;s++){const node=nodeAt(a.x+(b.x-a.x)*s/n,a.z+(b.z-a.z)*s/n,y);if(node<0)return null;y=grid.H[node]}
+  return y
  }
  function playUse(o={}){
   if(!avatar||busy||avatar.locomotion.state!=='idle')return false
@@ -922,8 +945,9 @@ void main(){
   g.fillStyle='#ffe14d';const [sx,sz]=s(feet.x,feet.z);g.fillRect(sx-3,sz-3,7,7)
   return c.toDataURL()
  }
- Object.assign(api,{live,reset,walkTo,playUse,visible,place,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,removeInteractable,interactables,surface,groundAt,nearest,centre,inside,LAYERS,maxStep,
+ Object.assign(api,{live,reset,march,face,straight,halt:clear,walkTo,playUse,visible,place,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,removeInteractable,interactables,surface,groundAt,nearest,centre,inside,LAYERS,maxStep,
   interact:id=>{const it=interactables.find(i=>i.id===id);return !!it&&!busy&&approach(it,null)}})
+ Object.defineProperty(api,'walkZoom',{get:walkZoom})
  Object.defineProperty(api,'busy',{get:()=>busy})
  // Metres still to go on a route set by walkTo or a click; 0 when steered by hand.
  Object.defineProperty(api,'ahead',{get:()=>{let at=feet,sum=0;for(const p of path){sum+=Math.hypot(p.x-at.x,p.z-at.z);at=p}return sum}})

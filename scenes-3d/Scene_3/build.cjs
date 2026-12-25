@@ -19,8 +19,8 @@ const echo=holt&&fs.existsSync(echoGLB)&&fs.existsSync(echoMeta)
 if(!echo)console.log('Echo game GLB not found in scenes-3d/_shared/echo; Holt walks alone')
 const shared3d=require('../_shared/scene-data.cjs')
 shared3d.gameModules(imports)
-const files=['base','batch','basalt','ground','canopy','library','ithaca','equipment','grove','starfruit','embers','distant','audio','preset-view','editor','capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-layout3d','holt-avatar','echo-avatar','duo','capsule','main']
-const shared=new Set(['capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-layout3d','holt-avatar','echo-avatar'])
+const files=['base','batch','basalt','ground','canopy','library','ithaca','equipment','grove','starfruit','embers','distant','audio','preset-view','editor','capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-world3d','scene-layout3d','holt-avatar','echo-avatar','duo','capsule','main']
+const shared=new Set(['capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-world3d','scene-layout3d','holt-avatar','echo-avatar'])
 const treeBake=require('./src/heartwood.cjs')()
 const src=files.map(n=>(shared.has(n)?read('../_shared/'+n+'.js'):read('src/'+n+'.js')).replace('/*HEARTWOOD_DATA*/',()=>JSON.stringify(treeBake))).join('\n')
 const images=['materials.png','leaves.png','meadow.jpg','ground-relief.jpg','ceramic.jpg','stratus.jpg'].map(f=>uri('assets/'+f,f.endsWith('.png')?'image/png':'image/jpeg'))

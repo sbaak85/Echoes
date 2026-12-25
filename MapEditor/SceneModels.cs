@@ -1242,6 +1242,8 @@ public sealed class CutsceneStep
     public string? Facing { get; set; }
     public string? Target { get; set; }
     public string? PointId { get; set; }
+    /// <summary>3D 場景裡的鏡頭點（.scene3d.json 的 cameraPoints）；只有 3D 使用，2D 遊戲不讀</summary>
+    public string? Point3dId { get; set; }
     public float? X { get; set; }
     public float? Y { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -1303,7 +1305,8 @@ public sealed class CutsceneStep
             "cameraMove" => (Target switch
             {
                 "npc" => $"NPC {NpcId}{(Follow ? " 跟隨" : "")}",
-                "point" => PointId is { Length: > 0 } ? $"標記點 {PointId}" : $"座標 {X:0},{Y:0}",
+                "point" => (Point3dId is { Length: > 0 } ? $"3D 鏡頭點 {Point3dId}" : "")
+                    + (PointId is { Length: > 0 } ? $" 標記點 {PointId}" : X is null && Y is null && Point3dId is { Length: > 0 } ? "" : $" 座標 {X:0},{Y:0}"),
                 _ => "主角",
             }) + $" · {DurationSeconds ?? 1:0.##}s · ×{Zoom ?? 1:0.##}",
             "cameraReturn" => $"{DurationSeconds ?? 1:0.##}s",

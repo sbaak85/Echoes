@@ -262,6 +262,9 @@ by `storyIds`, so the 2D and 3D versions share one copy.
 - `interactables`: `id`, `label`, `storyIds`, optional `objectId`, `polygon` (`{x,y,z}` corners), `height`,
   `points` (standing points, optional `yaw`), `lookAt`, `hint`, `arriveRadius`, `useRadius`, `loops`. With
   `objectId`, all positions are in that object's local space. Radii are always world metres.
+  - `minimap` (optional): the minimap marker of this placement, 3D only. `true` marks the middle of the object or
+    area, `{x,y,z}` a place of its own (areas; the editor shows it as a pin to drag), `false` no marker. Without it
+    the linked records' `showOnMinimap` decides. Nothing here changes the 2D minimap.
 - `storyTriggers`: `id`, `label`, `storyIds`, `polygon`, `height`; entered with the character's feet.
 - `connections`: `id`, `label`, `storyIds`, `polygon`, `height`, `points`, optional `hint`.
 - `entryPoints` / `teleportPoints` / `itemPoints`: `id`, `label`, `storyIds`, `x`, `y`, `z`, optional `yaw`.
@@ -280,7 +283,16 @@ by `storyIds`, so the 2D and 3D versions share one copy.
     Others are shown as a plain figure. `look-turn` turns 135 degrees to the left in 3D.
 - `storyTriggers[].cutscene` runs in 3D from the same record and scheduler (`scenes-3d/_shared/scene-cutscene3d.js`).
   `zoom` multiplies the current scale, `amplitude` pixels become 0.012 m each, a `cameraMove` to a `pointId` needs that
-  teleport point placed in 3D (`x`/`y` are 2D only); audio, flag and quest steps are not carried out.
+  teleport point placed in 3D (`x`/`y` are 2D only, use a camera point); audio, flag and quest steps are not carried out.
+- `cameraPoints` (3D only, no 2D record): `id` (the user's own number), `label`, `x`, `y`, `z` (the exact aim, may hang in the
+  air), `zoom` (times the walking scale), `seconds` (travel), `lines` (dialogue line IDs), `hold` (`line` or `talk`),
+  optional `need` (one `questStage` requirement; not met = the point is ignored).
+  - While a listed line is on screen the camera turns to the point; after the line, or after the whole talk with
+    `hold: "talk"`, it returns to what it showed before.
+  - A cutscene's `cameraMove` with `target: "point"` may carry `point3dId`, the ID of a camera point. 3D uses it instead
+    of `pointId` / `x` / `y`, with the step's own time and zoom; the 2D game ignores the field.
+  - Interaction and exit lines without a `lineId` answer to the ID MapEditor's dialogue window would give them
+    (`<record>-line-001`, `-failure-line-`, `-survival-failure-line-`, `-completion-line-`).
 - Exits, points and guides have exactly one `storyIds` entry: the scene JSON record holding target, blackout,
   item, spawn rule and so on. Quests, cutscenes and exits keep referring to that record's ID.
 - `noWalk` / `walkable`: `id`, `label`, `polygon`, `height`; corrections to the automatically baked
