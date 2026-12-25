@@ -218,6 +218,12 @@ function createLocomotion(model,animations,meta){
   return clips[run?'Jog8_v2_to_Idle_b':'Walk2_to_Idle_b'].distance
  }
  function setYaw(y){yaw=y}
+ // Moved somewhere else at once: stand still there, whatever he was doing. A Use cut short still ends.
+ function stand(){
+  const done=use?.onDone
+  use=null;fade=null;held=null;waitStop=false;state='idle';idleName='Idle_b';idleT=0;idleLoops=0;v=0
+  apply();done?.()
+ }
  apply()
- return {update,blocked,stopDistance,setYaw,startUse,get busy(){return !!use},get state(){return state},get speed(){return v},get yaw(){return yaw},mixer,speeds:{VW,VF,VJ}}
+ return {update,blocked,stopDistance,setYaw,stand,startUse,get busy(){return !!use},get state(){return state},get speed(){return v},get yaw(){return yaw},mixer,speeds:{VW,VF,VJ}}
 }

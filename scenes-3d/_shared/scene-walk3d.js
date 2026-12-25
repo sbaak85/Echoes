@@ -8,8 +8,24 @@ function installSceneWalk(cfg){
   hooks:{...cfg.hooks,editing:()=>!!cfg.hooks.editing?.()||layout.editing,locked:()=>layout.locked}})
  layout.attach(walker)
  const step=walker.update
- walker.update=dt=>{step(dt);layout.update(performance.now()/1000)}
+ let follow=null
+ walker.update=dt=>{step(dt);follow?.();layout.update(performance.now()/1000)}
+ // Holt replaces the capsule when the build includes him (walkModules, holt:true). Add #capsule to keep the capsule.
+ if(SCENE3D.holt&&location.hash!=='#capsule')loadHolt(SCENE3D.holt.glb,SCENE3D.holt.meta).then(holt=>{
+  walker.setAvatar(holt);follow=sunFollower(walker);window.holt=holt
+ }).catch(e=>console.error('Holt',e))
  return walker
+}
+// Scene shadows are rendered once; refresh them every frame so the player's shadow follows him.
+// The sun's shadow camera tracks him to keep the shadow sharp wherever he walks.
+// The free view and the editors get the scene's own fixed sun back.
+function sunFollower(walker){
+ const home=sun.target.position.clone(),offset=sun.position.clone().sub(home);let on=false
+ const aim=p=>{sun.target.position.copy(p);sun.position.copy(p).add(offset);sun.target.updateMatrixWorld();renderer.shadowMap.needsUpdate=true}
+ return ()=>{
+  if(walker.live()){on=true;aim(walker.feet)}
+  else if(on){on=false;aim(home)}
+ }
 }
 // Separate, named, prop-sized things that can be made interactive. Terrain and foliage are merged
 // into large meshes and are left out; ids count same-named parts in build order.

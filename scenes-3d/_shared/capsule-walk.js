@@ -522,12 +522,14 @@ void main(){
   clear()
   const [x,z,y,yaw]=val(cfg.spawn)
   settle(x,z,y)
+  avatar?.locomotion.stand?.()
   if(Number.isFinite(yaw))avatar?.locomotion.setYaw(yaw)
  }
  // Put the player somewhere else at once (teleport and entry points).
  function place(x,z,y,yaw){
   clear();guideLock=guideSkip=null;guideRoute=false
   if(!settle(x,z,y))return false
+  avatar?.locomotion.stand?.()
   if(Number.isFinite(yaw))avatar?.locomotion.setYaw(yaw)
   recenter();return true
  }

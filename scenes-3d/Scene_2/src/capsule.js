@@ -1,5 +1,5 @@
 // Placement (stories, exits, walk zones): scenes-3d/_shared/scene-layout3d.js, edited in MapEditor's 3D mode.
-// Placeholder capsule walking (scenes-3d/_shared/capsule-walk.js). Spawn: west trail head, the way in from Scene_1.
+// Walking (scenes-3d/_shared/capsule-walk.js) with Holt as the player; add #capsule to the address for the plain capsule. Spawn: west trail head, the way in from Scene_1.
 // Add #free to the address for the original free-orbit preview.
 const capsuleWalker=installSceneWalk({
  label:'月露原野',spawn:[-11.2,2.85],

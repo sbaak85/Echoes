@@ -43,13 +43,24 @@ function sceneData(map){
 // Everything a scene needs to walk and to be laid out: concatenate the result where the scene used
 // to include capsule-walk.js and call installSceneWalk (scene-walk3d.js) instead of installCapsuleWalk.
 // Pass the page's import map; the condition rules are added to it.
-function walkModules(id,imports,{ownPointerImport=false}={}){
+// holt: the player is Holt (holt-avatar.js) instead of the capsule, when his game GLB is there.
+function walkModules(id,imports,{ownPointerImport=false,holt=false}={}){
  const map=json(path.join(__dirname,'..','editor-scenes.json'))[id]?.map||id,shared=f=>fs.readFileSync(path.join(__dirname,f),'utf8')
  gameModules(imports)
  let walk=shared('capsule-walk.js')
  // A scene that already imports the pointer renderer cannot import the same names twice.
  if(ownPointerImport)walk=walk.replace(/^import \{[^}]*\} from 'game-pointer'\r?\n/m,'')
+ const player=holt?holtPlayer(imports,shared):{}
  return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-layout3d.js'),
-  'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+'}',shared('scene-walk3d.js')].join('\n;\n')
+  'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+'}',...player.code||[],shared('scene-walk3d.js')].join('\n;\n')
+}
+// Holt's model and the loader it needs; a missing GLB leaves the capsule.
+function holtPlayer(imports,shared){
+ const glb=path.join(__dirname,'holt','Holt-game.glb'),meta=path.join(__dirname,'holt','Holt-game.json')
+ if(!fs.existsSync(glb)||!fs.existsSync(meta)){console.log('Holt game GLB not found in scenes-3d/_shared/holt; the capsule stays');return {}}
+ const js=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64')
+ imports['gltf-utils']=js(shared('vendor/BufferGeometryUtils.js'))
+ imports['gltf-loader']=js(shared('vendor/GLTFLoader.js').replace("'../utils/BufferGeometryUtils.js'","'gltf-utils'"))
+ return {code:[shared('holt-avatar.js')],data:',holt:{glb:'+JSON.stringify('data:model/gltf-binary;base64,'+fs.readFileSync(glb).toString('base64'))+',meta:'+shared('holt/Holt-game.json')+'}'}
 }
 module.exports={sceneData,gameModules,walkModules,load,KINDS}
