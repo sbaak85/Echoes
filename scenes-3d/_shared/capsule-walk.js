@@ -730,7 +730,7 @@ void main(){
    const l=Math.hypot(input.vx,input.vz)
    if(l>1e-4){dirX=input.vx/l;dirZ=input.vz/l;mag=input.mag}
   }else if(path.length){
-   while(path.length>1&&Math.hypot(path[0].x-feet.x,path[0].z-feet.z)<.12)path.shift()
+   while(path.length>1&&Math.hypot(path[0].x-feet.x,path[0].z-feet.z)<.12&&visible({x:feet.x,z:feet.z,y:ground},path[1],true))path.shift()
    const t=path[0],dx=t.x-feet.x,dz=t.z-feet.z,d=Math.hypot(dx,dz)
    let left=d
    for(let i=1;i<path.length;i++)left+=Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z)
@@ -764,9 +764,17 @@ void main(){
   const bx=feet.x,bz=feet.z,n=Math.ceil(dt/.012),step=m.speed*dt/n
   for(let i=0;i<n;i++){
    const x=feet.x+m.dirX*step,z=feet.z+m.dirZ*step
+   if(auto&&!guideLock&&path.length){
+    // Turning takes a curve. Allow it only while the next corner stays in a straight walk's reach;
+    // otherwise keep to the planned line, which is known to be free (narrow ledges, high steps).
+    const t=path[0],d=Math.hypot(t.x-feet.x,t.z-feet.z)
+    if(path.length>1&&d<=step&&tryMove(t.x,t.z)){path.shift();continue}
+    const node=nodeAt(x,z,ground)
+    if(node>=0&&visible({x,z,y:grid.H[node]},t,true)&&tryMove(x,z))continue
+    if(d>1e-4&&tryMove(feet.x+(t.x-feet.x)/d*Math.min(d,step),feet.z+(t.z-feet.z)/d*Math.min(d,step)))continue
+   }
    if(tryMove(x,z))continue
-   // Turning takes a curve, so a route round a corner can brush the obstacle: go on along the
-   // route itself, which is known to be free, before sliding along the wall.
+   // Go on along the route itself before sliding along the wall.
    if(auto&&tryMove(feet.x+dirX*step,feet.z+dirZ*step))continue
    if(!tryMove(x,feet.z))tryMove(feet.x,z)
   }

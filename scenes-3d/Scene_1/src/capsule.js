@@ -1,5 +1,5 @@
 // Placement (stories, exits, walk zones): scenes-3d/_shared/scene-layout3d.js, edited in MapEditor's 3D mode.
-// Placeholder capsule walking (scenes-3d/_shared/capsule-walk.js). Spawn: east bridge landing, the track from Scene_2.
+// Walking (scenes-3d/_shared/capsule-walk.js) with Holt as the player; add #capsule to the address for the plain capsule. Spawn: east bridge landing, the track from Scene_2.
 // Add #free to the address for the original free-orbit preview.
 const capsuleWalker=installSceneWalk({
  label:'星眠樹巢',spawn:[21,-2.2],

@@ -21,8 +21,9 @@ src/ambience.js 使用 Web Audio 合成瀑布、水泡、溪流、風與遠處�
 近景會淡化門前水簾，B、C 另外降低水花亮度以便看清底部。全景用 #scene-a、#scene-b、#scene-c。
 版本 A 的來源在 src/sanctuary.js，版本 B、C 及切換邏輯在 src/sanctuary-variants.js。
 
-膠囊踩磚試玩
+踩磚試玩
 建置完成後在本目錄執行 node preview.cjs，開啟 http://127.0.0.1:3179/Scene09.html#tiles 。
 從樓梯底部出發，左鍵點地或按住移動，也可使用 WASD、方向鍵或手把左搖桿。右鍵旋轉、中鍵平移，R 重新挑戰。
-踩中 8 個不同的有效字會開門。途中踩錯會熄滅所有刻印並取消自動行走，膠囊留在原地。
+踩中 8 個不同的有效字會開門。途中踩錯會熄滅所有刻印並取消自動行走，角色留在原地。
+主角為 3D 角色 Holt（重建時需有 scenes-3d/_shared/holt/Holt-game.glb）。點地面、WASD 或左搖桿走動，按住 Shift 或 L2 小跑。點地時沿直線走，並停在點選的位置，避免誤踩旁邊的字。網址用 #capsule 可改回膠囊。
 做法、配置與測試請見 ../../docs/daily-summaries/2026-12-15-四場景更新與Scene09石門謎題做法.md

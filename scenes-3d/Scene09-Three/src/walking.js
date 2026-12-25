@@ -1,6 +1,7 @@
 import {drawGamePointerCursor,drawGameTapEffect,drawGameHeldPointerIndicator,GAMEPAD_CURSOR_SPEED,
  POINTER_HOLD_INDICATOR_DELAY_SECONDS,POINTER_RETARGET_INTERVAL_SECONDS,TOUCH_EFFECT_DURATION_MS} from 'game-pointer'
 
+let tileWalker=null
 function createWalker(onStep){
  const ground=walkFloor(),canvas=renderer.domElement
  const actor=group('Walking capsule'),feet=actor.position
@@ -18,10 +19,13 @@ function createWalker(onStep){
  overlay.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:30;width:100%;height:100%'
  const keys=new Set(),mouse={x:0,y:0},virtual={x:innerWidth/2,y:innerHeight/2}
  const originalButtons={...controls.mouseButtons},originalLabel=canvas.getAttribute('aria-label')
+ let avatar=null,auto=false,arriving=false,landed=false
  let enabled=false,held=null,path=[],lastTile=null,tap=null,over=false,walk=0,padA=false,navHeld=false
  const live=()=>enabled&&!window.objectEditor.editing
  function cancelDestination(){
-  path=[];held=tap=null
+  // A wrong tile ends a click route at once: Holt settles there instead of braking onto the next tile.
+  if(avatar&&auto)avatar.locomotion.blocked()
+  path=[];held=tap=null;auto=arriving=false
  }
  function clear(){
   keys.clear();cancelDestination();over=false
@@ -31,6 +35,7 @@ function createWalker(onStep){
   // Start at the scene entrance: the far end of the upper path, above both stair flights.
   clear();lastTile=null;feet.set(-2,1.824,-8.3);body.position.y=.51
   foot.material.color.set(0x71faff)
+  avatar?.locomotion.stand();avatar?.locomotion.setYaw(0)
  }
  function enable(on){
   enabled=actor.visible=on
@@ -42,7 +47,7 @@ function createWalker(onStep){
  }
  function go(p,show=true){
   const goal=ground.pick(p.x,p.y)
-  path=goal?ground.route(feet,goal):[]
+  path=goal?ground.route(feet,goal):[];arriving=false
   if(show)tap={x:p.x,y:p.y,goal,ok:path.length>0,age:0}
  }
  function start(p,id){
@@ -115,11 +120,14 @@ function createWalker(onStep){
   }
   const fast=keys.has('shift')||down(6)||((pad&&pad.buttons[6]?.value)||0)>=.35
   const speed=2.05*(fast?1.4:1)
-  if(!manual)return {speed}
+  // Holt reads the stick depth for walk -> fast walk -> jog. Keys walk, or jog with Shift.
+  const kb=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k))
+  const mag=kb?(fast?1:.55):min(1,Math.hypot(axis(0),axis(1)))
+  if(!manual)return {speed,fast,mag:0}
   const right=new V(1,0,0).applyQuaternion(camera.quaternion)
   const downSlope=z/max(.24,cos(controls.getPolarAngle()))
   const f=speed*min(1,Math.hypot(x,z))/Math.hypot(x,downSlope)
-  return {speed,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
+  return {speed,fast,mag,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
  }
  function advance(dt,input){
   let {vx,vz,speed}=input
@@ -132,12 +140,16 @@ function createWalker(onStep){
    if(dist<=speed*dt)path.shift()
   }
   if(vx===undefined)return
-  const x=feet.x+vx*dt,z=feet.z+vz*dt
+  moveBy(vx*dt,vz*dt)
+ }
+ // Shared by the capsule and Holt: slide along the edges and report the tile underfoot.
+ function moveBy(dx,dz){
+  const x=feet.x+dx,z=feet.z+dz
   const beforeX=feet.x,beforeZ=feet.z
   if(ground.fits(x,z)){feet.x=x;feet.z=z}
   else if(ground.fits(x,feet.z))feet.x=x
   else if(ground.fits(feet.x,z))feet.z=z
-  if(beforeX===feet.x&&beforeZ===feet.z){path=[];return}
+  if(beforeX===feet.x&&beforeZ===feet.z){path=[];return false}
   walk+=Math.hypot(feet.x-beforeX,feet.z-beforeZ)
   const tile=ground.contact(feet.x,feet.z)
   if(tile!==lastTile){
@@ -145,7 +157,59 @@ function createWalker(onStep){
    if(tile)onStep(tile)
    foot.material.color.set(tile?(tile.pair.length?0xffd56d:0xff604b):0x71faff)
   }
+  return true
  }
+ // ---- Holt (scenes-3d/_shared/holt-avatar.js) ----
+ function setAvatar(a){
+  avatar=a
+  body.visible=foot.visible=false
+  shade.scale.setScalar(.82);shade.material.opacity=.3
+  a.locomotion.setYaw(0);actor.add(a.root)
+ }
+ // The locomotion sets speed and pose. On a click route the feet keep to the planned line and end
+ // exactly on the target, because half a step aside can be a different letter.
+ function avatarStep(dt,input){
+  const gait=avatar.locomotion
+  let dirX=0,dirZ=0,mag=0,arrive=false
+  auto=input.vx===undefined&&path.length>0
+  if(input.vx!==undefined){
+   const l=Math.hypot(input.vx,input.vz)
+   if(l>1e-4){dirX=input.vx/l;dirZ=input.vz/l;mag=input.mag}
+   landed=false
+  }else if(auto){
+   landed=false
+   let left=0,from=feet
+   for(const p of path){left+=distance(from,p);from=p}
+   const d=distance(feet,path[0])
+   if(d>1e-4){dirX=(path[0].x-feet.x)/d;dirZ=(path[0].z-feet.z)/d}
+   // Brake only from a full stride; a hop shorter than the braking distance is one small step.
+   arrive=arriving=arriving||gait.state==='move'&&left<=gait.stopDistance()
+   mag=arrive?0:input.fast&&left>1?1:.55
+  }
+  const m=gait.update(dt,{dirX,dirZ,mag,fast:input.fast&&mag>.55,arrive})
+  avatar.root.rotation.y=gait.yaw
+  if(arrive&&gait.state==='idle'){path=[];auto=arriving=false}
+  // On the target already: the rest of the braking step is played on the spot.
+  if(!(m.speed>0)||landed)return
+  const n=Math.ceil(dt/.012)
+  const step=m.speed*dt/n
+  let moved=false
+  for(let i=0;i<n;i++){
+   if(auto){
+    const target=path[0]
+    if(!target)break
+    const dx=target.x-feet.x,dz=target.z-feet.z,d=Math.hypot(dx,dz),s=min(1,step/max(d,1e-6))
+    if(s===1)path.shift()
+    const ok=d<1e-6||moveBy(dx*s,dz*s)
+    moved=moved||ok
+    if(!auto)return // the tile underfoot ended the route
+    if(!path.length){landed=true;arriving=auto=false;if(gait.state==='start'||gait.state==='move'||!ok)gait.blocked();break}
+   }else if(moveBy(m.dirX*step,m.dirZ*step))moved=true
+   else break
+  }
+  if(!moved)gait.blocked()
+ }
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
  function follow(){
   const pos=feet.clone();pos.y+=.55;pos.project(camera)
   const dx=pos.x-max(-.75,min(.75,pos.x)),dy=pos.y-max(-.68,min(.68,pos.y))
@@ -181,12 +245,16 @@ function createWalker(onStep){
   canvas.style.cursor=owner==='mouse'&&!over?'':'none'
   // Substeps prevent missing a footprint between rendered frames.
   const n=Math.ceil(dt/.012)
-  for(let i=0;i<n;i++)advance(dt/n,input)
+  if(avatar)avatarStep(dt,input)
+  else for(let i=0;i<n;i++)advance(dt/n,input)
   const h=ground.floorAt(feet.x,feet.z).y
-  feet.y=lastTile?lastTile.y+lastTile.tile.position.y:h
+  const y=lastTile?lastTile.y+lastTile.tile.position.y:h
+  feet.y=avatar?feet.y+(y-feet.y)*min(1,dt*22):y
   body.position.y=.51+(walk>before ? .018*abs(sin(walk*6)) : 0)
   if(walk>before)follow()
+  // Scene shadows are rendered once; keep his up to date. The fixed sun already covers the whole walk.
+  if(avatar)renderer.shadowMap.needsUpdate=true
   draw(dt)
  }
- return {reset,enable,update,cancelDestination}
+ return tileWalker={reset,enable,update,cancelDestination,setAvatar,live,feet,walkTo:(x,z)=>{const y=ground.floorAt(x,z)?.y;path=ground.route(feet,{x,y,z});arriving=false;return path.length},get avatar(){return avatar},get tile(){return lastTile}}
 }

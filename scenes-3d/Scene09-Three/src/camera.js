@@ -8,8 +8,8 @@ controls.minZoom=.64;controls.maxZoom=5.5;controls.minPolarAngle=.27;controls.ma
 controls.zoomToCursor=true
 controls.maxTargetRadius=5.5
 controls.update();controls.saveState()
-// The capsule walk opens by default. #gate*, #scene-* and #free keep the earlier free-orbit previews.
-const walkPreview=()=>location.hash===''||location.hash==='#'||location.hash==='#tiles'
+// The walk opens by default, with Holt (#capsule keeps the plain capsule). #gate*, #scene-* and #free keep the earlier free-orbit previews.
+const walkPreview=()=>location.hash===''||['#','#tiles','#capsule'].includes(location.hash)
 function home(){const d=controls.enableDamping;controls.enableDamping=false;controls.update();controls.reset();controls.enableDamping=d}
 renderer.domElement.addEventListener('dblclick',e=>{if(!walkPreview())home()})
 let pixelBudget=3000000

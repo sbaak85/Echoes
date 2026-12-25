@@ -11,7 +11,7 @@ imports['game-pointer']=uri(ts.transpile(read('../../app/game-pointer-visuals.ts
 const sources=[asset('../Scene_6/assets/materials.png','image/png'),asset('../Scene_5/assets/crater-regolith.jpg','image/jpeg'),asset('../Scene_6/assets/leaves.png','image/png')]
 const code=['const sources='+JSON.stringify(sources),local('base'),six('batch.js'),local('lake'),local('haze'),local('ground'),six('basalt.js').replace('commonShader(','blockStone('),local('field'),local('rocks'),local('flora'),
  read('../Scene_5_Lagoon/src/canopy.js'),local('planting'),local('relics'),local('shore'),local('wreck'),read('../Scene_7/src/wind.js'),six('preset-view.js'),six('sound-control.js'),
- shared3d.walkModules('Scene_7_Wreck',imports),local('main')].join('\n;\n')
+ shared3d.walkModules('Scene_7_Wreck',imports,{holt:true}),local('main')].join('\n;\n')
 const html=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>遠星迴聲 · 墜箱柱林 | Scene 07</title>

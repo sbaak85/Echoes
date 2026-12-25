@@ -17,7 +17,7 @@ const code=[
  local('wood').replace('/*WOOD*/',()=>JSON.stringify(timber)),
  local('tower'),local('aquatic'),local('lagoon'),local('terrain'),local('planting'),
  local('canopy'),local('ambience'),six('preset-view.js'),six('sound-control.js'),
- shared3d.walkModules('Scene_5_Lagoon',imports),local('main')
+ shared3d.walkModules('Scene_5_Lagoon',imports,{holt:true}),local('main')
 ].join('\n;\n')
 const html=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

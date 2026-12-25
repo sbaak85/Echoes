@@ -11,7 +11,7 @@ buildWreck(relicKit)
 buildMist()
 soil.flush(true,true);mass.flush()
 for(const s of surfaces)s.flush()
-// The offline file opens on the complete composition. #walk enables the capsule.
+// The offline file opens on the complete composition. #walk plays as Holt, #capsule with the plain capsule.
 if(!location.hash)location.hash="free"
 view.addEventListener('dblclick',home)
 const capsuleWalker=installSceneWalk({

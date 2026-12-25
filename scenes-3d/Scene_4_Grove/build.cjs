@@ -18,7 +18,7 @@ const code=[
  coast('wood').replace('/*WOOD*/',()=>JSON.stringify(timber)),
  local('aquatic'),local('lagoon'),local('terrain'),local('planting'),local('fig'),local('shrine'),local('sunbreak'),
  coast('canopy'),coast('ambience'),six('preset-view.js'),six('sound-control.js'),
- shared3d.walkModules('Scene_4_Grove',imports),local('main')
+ shared3d.walkModules('Scene_4_Grove',imports,{holt:true}),local('main')
 ].join('\n;\n')
 const html=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
