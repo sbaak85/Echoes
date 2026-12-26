@@ -1,0 +1,27 @@
+沉水聖殿 • 岩洞版
+
+在 output/Sanctum_Cavern 開啟 Sanctum.blend，可用 Blender 的相機視圖與 Cycles 檢視。場景按岩床、下行主路、拱廊、圓台、對岸殘道、植被、水體、燈火與攝影等分成 11 個集合。六張貼圖已隨檔案封裝。主鏡頭 01 • Descent 為 1400 × 1840，另有 02 • Orrery 基台與 03 • Naiad 瀑布鏡頭。對應的成圖為 main.png、dais.png、falls.png。
+
+直接開啟 Sanctum.html 可以離線預覽。也可在專案根目錄用 PowerShell 執行
+node scenes-3d/Sunken_Sanctum/cavern/serve.cjs
+
+http://127.0.0.1:3386/Sanctum.html#free     全景。拖曳旋轉、滾輪縮放、雙擊回到構圖，按 R 循環固定視角。
+http://127.0.0.1:3386/Sanctum.html#entrance  從右上拱門出發。以 WASD 或方向鍵移動，亦可點選地面尋路。
+http://127.0.0.1:3386/Sanctum.html#walk     從全景測試入口到右岸斷階。
+http://127.0.0.1:3386/Sanctum.html#west     從左岸階梯出發，走到階梯口的落腳石板為止。
+http://127.0.0.1:3386/Sanctum.html#falls    近看雙層拱廊和跌水。
+http://127.0.0.1:3386/Sanctum.html#altar    近看湖中基台。
+
+場景依主鏡頭方向剖開，從背側旋轉可能看到布景外緣。右岸第三段階梯已塌斷。湖中兩柱尚未架板，入口與左岸分開測試。左岸與基台之間是一塊獨立跳石，兩側隔水約 0.7 m，跳躍動作尚未製作，膠囊走不過去。預覽用膠囊測試通行，不含正式遊戲角色與事件。GLB 只帶靜態網格和貼圖，瀏覽器另行套用水體著色器、倒影與燈光，畫面會和 Cycles 不同。
+
+重新生成
+在專案根目錄執行。export 會重新產生 Sanctum.blend、Sanctum.glb、stage.json 與檢查資料。手動編修過的 .blend 請先另存。移除 render main dais falls 可略過成圖。此腳本從空場景開始，請在獨立的 Blender 背景程序執行。
+& 'I:/Blender/blender-5.3.1-windows-x64/blender.exe' -b --factory-startup --python-exit-code 1 -P scenes-3d/Sunken_Sanctum/cavern/create.py -- export render main dais falls
+node scenes-3d/Sunken_Sanctum/cavern/build.cjs
+
+建模需要 Sunken_Sanctum/assets 的 sanctum 系列材質及 Scene_6/assets/leaves.png。打包需要 Node.js、TypeScript 與專案內共用的 Three.js 及行走模組。若只改動預覽程式，沿用同次輸出的 GLB 和 stage.json，重跑 build.cjs 即可。
+
+離線檢查
+verify.cjs 透過 Playwright 與本機 Chrome 開啟 HTML，輸出 view-*.png、逐段往返連通性、網格可行走寬度與輸入測試結果。使用本機 Codex 執行環境時可執行
+$env:NODE_PATH="$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules"
+node scenes-3d/Sunken_Sanctum/cavern/verify.cjs

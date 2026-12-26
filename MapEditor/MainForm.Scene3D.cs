@@ -176,6 +176,7 @@ public sealed partial class MainForm
     {
         _scene3D = null;
         _dirty3D = false;
+        _renamedEntries.Clear();
         _web3DReady = false;
         _mode2DButton.Enabled = !_only3DScene;
         if (!_mode3D) return;
@@ -270,6 +271,7 @@ public sealed partial class MainForm
                     ["type"] = "load",
                     ["layout"] = JsonNode.Parse(_scene3D.Layout.ToJsonString()),
                     ["stories"] = DescribeStories(),
+                    ["only3D"] = DescribeOnly3D(),
                     ["pages"] = DescribePages(),
                 });
                 _panel3DMessage.Visible = false;
@@ -286,6 +288,9 @@ public sealed partial class MainForm
                 break;
             case "editStory":
                 EditStory(Text("kind"), Text("id"));
+                break;
+            case "deleteStory":
+                AskDeleteStory(Text("kind"), Text("id"));
                 break;
             case "goPage":
                 if (Scene3DEntry.Load(_projectRoot).FirstOrDefault(entry => entry.Id == Text("id")) is { } next) OpenScene3D(next);
@@ -328,7 +333,7 @@ public sealed partial class MainForm
     private void PostStories(string? kind = null, string? created = null, string? placementId = null)
     {
         if (_scene3D is null) return;
-        var message = new JsonObject { ["type"] = "stories", ["stories"] = DescribeStories() };
+        var message = new JsonObject { ["type"] = "stories", ["stories"] = DescribeStories(), ["only3D"] = DescribeOnly3D() };
         if (created is not null)
         {
             message["kind"] = kind;
@@ -358,8 +363,14 @@ public sealed partial class MainForm
         if (source is null) return;
         using var form = CreateStoryForm(source, only3D: index < 0);
         if (form.ShowDialog(this) != DialogResult.OK) return;
-        ApplyStory(form.Record, form.PlaceIn2D);
-        PostStories();
+        AcceptStory(form, id);
+    }
+
+    private void AcceptStory(StoryRecordForm form, string id)
+    {
+        ApplyStory(form.Record, form.PlaceIn2D, id);
+        if (StoryKinds.Id(form.Record) is var renamed && renamed != id) EntryRenamed(id, renamed);
+        else PostStories();
     }
 
     private void NewStory(string kind, string label, string placementId)
@@ -371,7 +382,8 @@ public sealed partial class MainForm
 
     private StoryRecordForm CreateStoryForm(object record, bool only3D) =>
         new(record, only3D, has2DMap: !_only3DScene, _projectRoot, _canvas.Document, CollectSceneSpeakers(), _canvas.NpcActionChoices,
-            _scene3D!.Stories["npcs"].Cast<SceneNpc>().ToList(), _canvas.NpcCharacterChoices(), CameraPoints());
+            _scene3D!.Stories["npcs"].Cast<SceneNpc>().ToList(), _canvas.NpcCharacterChoices(), CameraPoints(),
+            _scene3D.Stories["teleportPoints"].Cast<SceneTeleportPoint>().ToList(), EntryIdProblem, id => StoryUses("entryPoints", id));
 
     /// <summary>3D 頁面放好的鏡頭點（編號、名稱）。</summary>
     private IReadOnlyList<(string Id, string Name)> CameraPoints() =>
@@ -443,12 +455,12 @@ public sealed partial class MainForm
         PostStories(kind.Name, StoryKinds.Id(record), placementId);
     }
 
-    /// <summary>寫回編輯後的內容：2D 已有的改 2D 那一份（可在 2D 復原），其餘留在 3D 檔。</summary>
-    private void ApplyStory(object record, bool placeIn2D)
+    /// <summary>寫回編輯後的內容：2D 已有的改 2D 那一份（可在 2D 復原），其餘留在 3D 檔。改過 ID 時傳入原本的 ID。</summary>
+    private void ApplyStory(object record, bool placeIn2D, string? originalId = null)
     {
         var kind = StoryKinds.Of(record);
         var document = _canvas.Document;
-        var id = StoryKinds.Id(record);
+        var id = originalId ?? StoryKinds.Id(record);
         IList shared = kind.In(document), only3D = _scene3D!.Stories[kind.Name];
         var index = StoryKinds.IndexOf(shared, id);
         if (index >= 0)
@@ -460,6 +472,7 @@ public sealed partial class MainForm
             var at = StoryKinds.IndexOf(only3D, id);
             if (placeIn2D)
             {
+                KeepTeleportsOn3D(record);
                 StoryKinds.PlaceNear(record, document.PlayerSpawn.X, document.PlayerSpawn.Y);
                 _canvas.MutateDocument(() => shared.Add(record));
                 only3D.RemoveAt(at);
@@ -473,11 +486,17 @@ public sealed partial class MainForm
     private void SaveScene3D(string scenePath)
     {
         if (_scene3D is null) return;
+        WriteScene3D(scenePath);
+        UpdateExitTargets(scenePath);
+    }
+
+    private void WriteScene3D(string scenePath)
+    {
         var path = Scene3DDocument.PathFor(scenePath);
         if (!_dirty3D && File.Exists(path)) return;
         // 只開過 3D 畫面、沒有鋪設內容時不產生空檔。
-        if (!_dirty3D && _scene3D.Layout.Count <= 2) return;
-        _scene3D.Save(path);
+        if (!_dirty3D && _scene3D!.Layout.Count <= 2) return;
+        _scene3D!.Save(path);
         _dirty3D = false;
     }
 

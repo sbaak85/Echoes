@@ -97,7 +97,9 @@ function installSceneLayout(cfg){
   const teller=!after&&r.npcId&&npcs.placed(r.npcId);if(teller)npcs.listen(teller,true)
   talk({title:r.label,lines:result.lines,choice:result.choice,done:()=>{
    after?.();if(teller)npcs.listen(teller,false)
-   if(result.ok&&r.completionTeleportPointId)setTimeout(()=>teleport(r.completionTeleportPointId),1000*(r.completionTeleportDelaySeconds||0))
+   // completionTeleportPoint3dId: a point only the 3D scene has, instead of the one the 2D game uses.
+   const to=r.completionTeleportPoint3dId||r.completionTeleportPointId
+   if(result.ok&&to)setTimeout(()=>teleport(to),1000*(r.completionTeleportDelaySeconds||0))
   }})
  }
 
@@ -248,7 +250,7 @@ function installSceneLayout(cfg){
  }
  function spawn(){
   const s=layout.playerSpawn
-  return s?[s.x,s.z,s.y,rad(s.yaw||0)]:cfg.spawn
+  return s?[s.x,s.z,s.y,rad(s.yaw||0)]:typeof cfg.spawn==='function'?cfg.spawn():cfg.spawn
  }
  const within=it=>{const f=walker.feet,[y0,y1]=range(it);return f.y>=y0&&f.y<=y1&&walker.inside(it.polygon,f.x,f.z)}
  // Zones are tested on entering, and again if the quest progress changes meanwhile (as in 2D).
@@ -328,6 +330,7 @@ function installSceneLayout(cfg){
  // Started from the NPC's panel, not from the bar.
  const NPC_PATH='點地面依序加入路線節點；右鍵、Enter 或 Esc 結束。節點之間會自動繞開障礙'
  let tool='select',sel=null,part=null,draft=[],hoverPoint=null,hoverObject=null,drag=null,press=null
+ let only3D={}   // ids of the records that only the 3D file has, by kind
  let watch=null,undoStack=[],redoStack=[],showWalk=false,walkMesh=null,walkTimer=0,spaceDown=false
  const hidden=new Set()
  const SPOTS=['entryPoints','teleportPoints','itemPoints','npcs','cameraPoints'],isSpot=kind=>kind==='spawn'||SPOTS.includes(kind)
@@ -413,6 +416,15 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   to.push(snap());layout=fill(JSON.parse(from.pop()));part=null
   if(!item())sel=null
   changed()
+ }
+ // A record was deleted (to: null) or got a new ID in one of MapEditor's windows, which the undo steps here
+ // know nothing about. They are corrected too, so undo cannot bring back a link to nothing.
+ function relink(kind,from,to){
+  const fix=o=>{for(const it of o[kind]||[])if(it.storyIds)it.storyIds=it.storyIds.flatMap(id=>!sameId(id,from)?[id]:to?[to]:[]);return o}
+  const before=snap();fix(layout)
+  const steps=s=>s.map(t=>JSON.stringify(fix(JSON.parse(t)))).filter((t,i,all)=>t!==(all[i+1]??snap()))
+  undoStack=steps(undoStack);redoStack=steps(redoStack)
+  if(before===snap())refresh();else changed()
  }
  const undo=()=>travel(undoStack,redoStack),redo=()=>travel(redoStack,undoStack)
 
@@ -846,7 +858,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   const used=new Set(layout[kind].flatMap(i=>i.storyIds||[])),free=stories[kind].filter(s=>!it.storyIds.includes(s.id)),many=['interactables','storyTriggers'].includes(kind)
   const find=id=>stories[kind].find(s=>s.id===id),word=many?'劇情':'設定'
   return `<h3>${many?'劇情內容':KINDS[kind].name+'內容'}（與 2D 共用）</h3>`
-   +it.storyIds.map((id,i)=>{const s=find(id);return `<div class="me-story"><span title="${esc(id)}　${esc(s?.dialogue?.lines?.[0]?.text||'')}">${esc(s?s.label+(s.dialogue?.lines?.[0]?.text?'｜'+s.dialogue.lines[0].text:''):'找不到：'+id)}</span><button data-story-edit="${esc(id)}" ${s&&host?'':'disabled'}>編輯…</button><button data-story-drop="${i}" title="只取消連結，不刪除劇情">取消連結</button></div>`}).join('')
+   +it.storyIds.map((id,i)=>{const s=find(id);return `<div class="me-story"><span title="${esc(id)}　${esc(s?.dialogue?.lines?.[0]?.text||'')}">${esc(s?s.label+(s.dialogue?.lines?.[0]?.text?'｜'+s.dialogue.lines[0].text:''):'找不到：'+id)}</span><button data-story-edit="${esc(id)}" ${s&&host?'':'disabled'}>編輯…</button><button data-story-drop="${i}" title="只取消連結，不刪除劇情">取消連結</button><button data-story-delete="${esc(id)}" title="從場景檔刪除這段內容，會先詢問" ${s&&host?'':'disabled'}>刪除…</button></div>`}).join('')
    +(!many&&it.storyIds.length?'':`<div class="me-row"><select data-story-add><option value="">連結現有${word}…</option>${free.map(s=>`<option value="${esc(s.id)}">${used.has(s.id)?'':'（未擺放）'}${esc(s.label)}　${esc(s.id)}</option>`).join('')}</select></div><div class="me-row"><button data-act="newStory" ${host?'':'disabled'}>新增${word}…</button></div>`)
  }
  // An NPC's route and the ring players walk round. What sets the walk off belongs to the record.
@@ -921,7 +933,9 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   // Stories told by a placed NPC need no place of their own.
   const waiting=kind=>{const used=new Set(layout[kind].flatMap(i=>i.storyIds||[]));return stories[kind].filter(s=>!used.has(s.id)&&!(s.npcId&&npcs.placed(s.npcId))).length}
   const left=LISTS.filter(k=>stories[k]).map(k=>[k,waiting(k)]).filter(([,n])=>n)
+  const idle=Object.keys(only3D).flatMap(k=>{const used=new Set(layout[k].flatMap(i=>i.storyIds||[]));return stories[k].filter(s=>only3D[k].includes(s.id)&&!used.has(s.id)&&!(s.npcId&&npcs.placed(s.npcId))).map(s=>({k,s}))})
   html+=`<p class="me-note">${left.length?'2D 已有、3D 尚未擺放：'+left.map(([k,n])=>KINDS[k].name+' '+n).join('，'):'2D 的項目都已擺放'}</p>`
+  if(idle.length)html+='<h3>只存在 3D、沒有使用的內容</h3>'+idle.map(({k,s})=>`<div class="me-story"><span title="${esc(s.id)}">[${KINDS[k].name}] ${esc(s.label)}</span><button data-story-kind="${k}" data-story-edit="${esc(s.id)}" ${host?'':'disabled'}>編輯…</button><button data-story-kind="${k}" data-story-delete="${esc(s.id)}" ${host?'':'disabled'}>刪除…</button></div>`).join('')
   if(it&&sel.kind==='spawn')html+='<h3>出生點</h3>'+num('yaw','面向',it.yaw,'度',-360,360,15)+`<p class="me-note">X ${it.x.toFixed(2)}　Y ${it.y.toFixed(2)}　Z ${it.z.toFixed(2)}</p>`
   else if(it){
    html+=`<h3>${KINDS[sel.kind].name}設定</h3><label class="me-field"><span>名稱</span><input data-text="label" value="${esc(it.label)}"></label><p class="me-note">${esc(it.id)}${it.objectId?'　綁定物件：'+esc(objectOf(it)?.userData.label||it.objectId+'（找不到）'):''}</p>`
@@ -959,10 +973,12 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   const row=e.target.closest('[data-kind]'),b=e.target.closest('button'),it=item()
   if(row&&tool==='npcPath')setTool('select')
   if(row){sel={kind:row.dataset.kind,id:row.dataset.id};part=null;hidden.delete(sel.kind);refresh();reveal();return}
-  if(!b||!it)return
+  if(!b)return
   b.blur()
-  if(b.dataset.storyEdit)post({type:'editStory',kind:sel.kind,id:b.dataset.storyEdit})
-  else if(b.dataset.storyDrop)edit(()=>it.storyIds.splice(+b.dataset.storyDrop,1))
+  const story=b.dataset.storyEdit||b.dataset.storyDelete
+  if(story){post({type:b.dataset.storyEdit?'editStory':'deleteStory',kind:b.dataset.storyKind||sel.kind,id:story});return}
+  if(!it)return
+  if(b.dataset.storyDrop)edit(()=>it.storyIds.splice(+b.dataset.storyDrop,1))
   else if(b.dataset.act==='cameraLook')cutscene.look(it)
   else if(b.dataset.act==='cameraNeed')post({type:'askNeed',id:it.id,label:it.label,need:it.need||null})
   else if(b.dataset.act==='cameraNeedClear')edit(()=>{delete it.need})
@@ -1230,15 +1246,16 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  // ---- MapEditor bridge
  function receive(m){
   if(m.type==='load'){
-   setPages(m.pages)
+   setPages(m.pages);only3D=m.only3D||{}
    cutscene.stop();story.setRecords(m.stories);layout=fill(m.layout);undoStack=[];redoStack=[];sel=part=null;draft=[]
    register();refresh();if(walker?.grid)walker.rebake()
   }
   if(m.type==='stories'){
-   story.setRecords(m.stories)
+   story.setRecords(m.stories);only3D=m.only3D||{}
    const it=m.created&&layout[m.kind]?.find(i=>i.id===m.placementId)
    if(it)edit(()=>it.storyIds.push(m.created));else refresh()
   }
+  if(m.type==='relink'){story.setRecords(m.stories);only3D=m.only3D||{};relink(m.kind,m.from,m.to)}
   if(m.type==='need'){const it=layout.cameraPoints.find(p=>p.id===m.id);if(it)edit(()=>{it.need=m.need})}
   if(m.type==='command')run(m.name)
   if(m.type==='notice')say(m.text)

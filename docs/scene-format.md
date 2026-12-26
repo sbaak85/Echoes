@@ -293,6 +293,9 @@ by `storyIds`, so the 2D and 3D versions share one copy.
     of `pointId` / `x` / `y`, with the step's own time and zoom; the 2D game ignores the field.
   - Interaction and exit lines without a `lineId` answer to the ID MapEditor's dialogue window would give them
     (`<record>-line-001`, `-failure-line-`, `-survival-failure-line-`, `-completion-line-`).
+  - `point3dId` may also be the ID of a teleport point record that only the 3D file has. An interaction's
+    `completionTeleportPoint3dId` works the same way: 3D goes there instead of to `completionTeleportPointId`, and the
+    2D game ignores it.
 - Exits, points and guides have exactly one `storyIds` entry: the scene JSON record holding target, blackout,
   item, spawn rule and so on. Quests, cutscenes and exits keep referring to that record's ID.
 - `noWalk` / `walkable`: `id`, `label`, `polygon`, `height`; corrections to the automatically baked

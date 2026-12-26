@@ -17,6 +17,8 @@ public sealed class StoryRecordForm : Form
     /// <summary>還沒放到 2D 的 NPC</summary>
     private readonly IReadOnlyList<SceneNpc> _npcs3D;
     private readonly IReadOnlyList<(string Id, string Name)> _cameraPoints;
+    /// <summary>還沒放到 2D 的傳送點</summary>
+    private readonly IReadOnlyList<SceneTeleportPoint> _teleports3D;
     private readonly Label _summary = new();
     private readonly TextBox _label = new();
     /// <summary>套用時把欄位寫回紀錄；回傳錯誤訊息時不關閉視窗。</summary>
@@ -38,8 +40,12 @@ public sealed class StoryRecordForm : Form
         Func<SceneNpc, IReadOnlyList<(string Id, string Name)>> actionsFor,
         IReadOnlyList<SceneNpc>? npcs3D = null,
         IReadOnlyList<(string Id, string Name)>? characters = null,
-        IReadOnlyList<(string Id, string Name)>? cameraPoints = null)
+        IReadOnlyList<(string Id, string Name)>? cameraPoints = null,
+        IReadOnlyList<SceneTeleportPoint>? teleports3D = null,
+        Func<string, string, string?>? entryIdProblem = null,
+        Func<string, IReadOnlyList<string>>? entryUses = null)
     {
+        _teleports3D = teleports3D ?? Array.Empty<SceneTeleportPoint>();
         _cameraPoints = cameraPoints ?? Array.Empty<(string, string)>();
         _only3D = only3D;
         _npcs3D = npcs3D ?? Array.Empty<SceneNpc>();
@@ -68,7 +74,7 @@ public sealed class StoryRecordForm : Form
             case SceneInteractable item: BuildInteraction(item, speakers); break;
             case StoryTriggerZone item: BuildTrigger(item, actionsFor); break;
             case SceneConnection item: BuildExit(item, only3D, speakers); break;
-            case SceneEntryPoint item: BuildLabel(item.Label, value => item.Label = value); break;
+            case SceneEntryPoint item: BuildEntry(item, entryIdProblem, entryUses); break;
             case SceneTeleportPoint item: BuildTeleport(item); break;
             case SceneItemPoint item: BuildItemPoint(item); break;
             case SceneNpc item: BuildNpc(item, characters ?? Array.Empty<(string, string)>(), actionsFor); break;
@@ -125,7 +131,7 @@ public sealed class StoryRecordForm : Form
         // 2D 共用的對話只能指定 2D 也有的 NPC，否則 2D 場景檔會找不到人
         var people = _scene.NpcList.Concat(_only3D ? _npcs3D : Array.Empty<SceneNpc>()).ToList();
         var teller = AddChoice("對話對象", people.Select(npc => new Choice(npc.Id, $"{npc.Label}（{npc.Id}）")).Prepend(new Choice("", "（不指定）")), item.NpcId ?? "");
-        void Summary() => ShowSummary(item, Lines(item.Dialogue));
+        void Summary() => ShowSummary(item, Lines(item.Dialogue) + TeleportNote(item));
         AddButton("對話腳本…", 16, _top + 6, 200, (_, _) =>
         {
             using var editor = new DialogueEditorForm(item.Dialogue, item.FailureDialogue, item.SurvivalFailureDialogue,
@@ -144,8 +150,8 @@ public sealed class StoryRecordForm : Form
                 item.SurvivalEffects.Clone(), item.DailyInteractionLimit, item.InteractionLimitMode,
                 Requirements(item.UseRequirements), Rewards(item), QuestCatalog.Load(_projectRoot),
                 allowAttemptWhenRequirementsUnmet: item.AllowAttemptWhenRequirementsUnmet,
-                teleportPoints: _scene.TeleportPoints,
-                completionTeleportPointId: item.CompletionTeleportPointId,
+                teleportPoints: TeleportChoices(),
+                completionTeleportPointId: item.CompletionTeleportPoint3dId ?? item.CompletionTeleportPointId,
                 completionTeleportDelaySeconds: item.CompletionTeleportDelaySeconds,
                 showCompletionTeleportOption: true,
                 completionIllustration: item.CompletionIllustration,
@@ -153,9 +159,12 @@ public sealed class StoryRecordForm : Form
             if (editor.ShowDialog(this) != DialogResult.OK) return;
             ApplyEffects(item, editor);
             item.AllowAttemptWhenRequirementsUnmet = editor.AllowAttemptWhenRequirementsUnmet;
-            item.CompletionTeleportPointId = string.IsNullOrWhiteSpace(editor.CompletionTeleportPointId)
-                ? null : editor.CompletionTeleportPointId.Trim();
-            item.CompletionTeleportDelaySeconds = item.CompletionTeleportPointId is null
+            var target = string.IsNullOrWhiteSpace(editor.CompletionTeleportPointId) ? null : editor.CompletionTeleportPointId.Trim();
+            // 共用的互動選了只有 3D 的傳送點：只改 3D，2D 維持原本的設定
+            var only3DPoint = !_only3D && target is not null && _teleports3D.Any(point => point.Id.Equals(target, StringComparison.OrdinalIgnoreCase));
+            item.CompletionTeleportPoint3dId = only3DPoint ? target : null;
+            if (!only3DPoint) item.CompletionTeleportPointId = target;
+            item.CompletionTeleportDelaySeconds = target is null
                 ? 0 : Math.Clamp(editor.CompletionTeleportDelaySeconds, 0, 3600);
             item.CompletionIllustration = editor.CompletionIllustration?.Clone();
             Summary();
@@ -174,6 +183,36 @@ public sealed class StoryRecordForm : Form
         });
     }
 
+    /// <summary>這個場景的所有傳送點；共用的內容會標出 2D 沒有的。</summary>
+    private IReadOnlyList<SceneTeleportPoint> TeleportChoices() => _scene.TeleportPoints
+        .Concat(_teleports3D.Select(point => new SceneTeleportPoint { Id = point.Id, Label = _only3D ? point.Label : point.Label + "（只有 3D）" })).ToList();
+
+    private static string TeleportNote(SceneInteractable item)
+    {
+        var flat = item.CompletionTeleportPointId;
+        if (item.CompletionTeleportPoint3dId is { } own) return $"\n完成後傳送：3D 到 {own}，2D {(flat is null ? "不傳送" : "到 " + flat)}";
+        return flat is null ? "" : $"\n完成後傳送到 {flat}";
+    }
+
+    private void BuildEntry(SceneEntryPoint item, Func<string, string, string?>? problem, Func<string, IReadOnlyList<string>>? uses)
+    {
+        BuildLabel(item.Label, value => item.Label = value);
+        var current = item.Id;
+        var id = new TextBox { Text = current };
+        AddField("ID", id);
+        var links = uses?.Invoke(current) ?? Array.Empty<string>();
+        _summary.Text = links.Count == 0 ? "目前沒有出入口連到這裡，可以直接改 ID。"
+            : $"改 ID 後，存檔時會一起更新連到這裡的 {links.Count} 處：\n{string.Join("、", links.Take(3))}{(links.Count > 3 ? "…" : "")}";
+        _apply.Add(() =>
+        {
+            var next = id.Text.Trim();
+            if (next == current) return null;
+            if (problem?.Invoke(current, next) is { } reason) return reason;
+            item.Id = next;
+            return null;
+        });
+    }
+
     private void BuildTrigger(StoryTriggerZone item, Func<SceneNpc, IReadOnlyList<(string Id, string Name)>> actionsFor)
     {
         BuildLabel(item.Label, value => item.Label = value);
@@ -184,7 +223,10 @@ public sealed class StoryRecordForm : Form
         void Summary() => ShowSummary(item, item.Cutscene is { Steps.Count: > 0 } scene ? $"演出 {scene.Steps.Count} 個步驟" : "沒有演出步驟");
         AddButton("演出時間軸…", 16, _top + 6, 200, (_, _) =>
         {
-            using var editor = new CutsceneEditorForm(item.Cutscene, _scene.NpcList.Concat(_only3D ? _npcs3D : Array.Empty<SceneNpc>()).ToList(), _scene.TeleportPoints, actionsFor, _cameraPoints, _only3D)
+            // 共用的演出：2D 標記點只列 2D 有的，只有 3D 的傳送點和鏡頭點一起選
+            var spots = _only3D ? _cameraPoints : _cameraPoints.Concat(_teleports3D.Select(point => (point.Id, "傳送點 " + point.Label))).ToList();
+            using var editor = new CutsceneEditorForm(item.Cutscene, _scene.NpcList.Concat(_only3D ? _npcs3D : Array.Empty<SceneNpc>()).ToList(),
+                _only3D ? TeleportChoices() : _scene.TeleportPoints, actionsFor, spots, _only3D)
             {
                 Text = $"演出時間軸 · {item.Label}（{item.Id}）",
             };

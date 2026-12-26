@@ -435,6 +435,10 @@ public sealed class SceneInteractable : ITriggerConfiguration
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? CompletionTeleportPointId { get; set; }
 
+    /// <summary>3D 完成後改傳送到這個只存在 3D 場景的傳送點（.scene3d.json）；2D 遊戲不讀，仍用 CompletionTeleportPointId</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CompletionTeleportPoint3dId { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float CompletionTeleportDelaySeconds { get; set; }
 

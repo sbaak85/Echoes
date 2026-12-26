@@ -230,6 +230,128 @@ public sealed partial class MainForm
         PostStories();
         log("鏡頭點放置、條件、時間軸");
 
+        // 修改 Entry Point 的 ID：3D 連結、這個場景與其他場景的出入口一起更新，其他場景檔的其餘位元組不變
+        void Draw(Form window, string file)
+        {
+            window.StartPosition = FormStartPosition.Manual;
+            window.Location = new Point(-20000, -20000);
+            window.Show(this);
+            Application.DoEvents();
+            using var picture = new Bitmap(window.Width, window.Height);
+            window.DrawToBitmap(picture, new Rectangle(Point.Empty, window.Size));
+            picture.Save(Path.Combine(folder, file));
+        }
+        JsonNode? Placed(string kind) => (_scene3D!.Layout[kind] as JsonArray)?.FirstOrDefault();
+        void Link(string kind, string id)
+        {
+            Script($"(()=>{{const s=document.querySelector('[data-story-add]');s.value='{id}';s.dispatchEvent(new Event('change',{{bubbles:true}}))}})()");
+            Pump(() => Placed(kind)?["storyIds"]!.AsArray().Any(item => item!.GetValue<string>() == id) == true, 5, "沒有連結到 " + id);
+        }
+        int PageCount(string expression) => Script(expression)!.GetValue<int>();
+        var oldId = _canvas.Document.EntryPoints.First(point => point.Id.Contains("-3d-")).Id;
+        const string newId = "entry-scene3-renamed";
+        ClickElement("[data-tool=entryPoints]");
+        ClickGround(-2.5, 3.5);
+        Pump(() => Placed("entryPoints") is not null, 5, "Entry Point 沒有放上去。");
+        Link("entryPoints", oldId);
+        var back = (SceneConnection)CreateStory("connections", "回到自己");
+        back.TargetSceneId = "Scene_3"; back.TargetEntryPointId = oldId;
+        AddStory(back, placeIn2D: false, "");
+        var neighbour = Path.Combine(folder, "neighbour.scene.json");
+        var text = "{\r\n\t\"note\": \"" + oldId + "\", \"connections\" : [ {\"label\":\"鄰居出口\", \"targetEntryPointId\"  : \"" + oldId + "\", \"targetSceneId\":\"Scene_3\", \"x\": 1.50 },\n"
+            + " {\"label\":\"別的地圖\",\"targetSceneId\":\"Scene_9\",\"targetEntryPointId\":\"" + oldId + "\"} ] }\r\n";
+        File.WriteAllText(neighbour, text);
+        Require(StoryUses("entryPoints", oldId) is { Count: 2 } uses && uses[1].Contains("鄰居出口"), "沒有找出連到這裡的出入口。");
+        void Rename(string from, string to, string? file = null)
+        {
+            using var window = CreateStoryForm(_canvas.Document.EntryPoints.First(point => point.Id == from), only3D: false);
+            window.Controls.OfType<TextBox>().First(box => box.Text == from).Text = to;
+            Draw(window, file ?? "form-rename.png");
+            window.AcceptButton!.PerformClick();
+            Require(StoryKinds.Id(window.Record) == to, "視窗沒有套用新的 ID。");
+            AcceptStory(window, from);
+        }
+        Require(EntryIdProblem(oldId, "含 空白") is not null && EntryIdProblem(oldId, "ENTRY-SCENE3-FROM-SCENE2") is not null
+            && EntryIdProblem(oldId, newId) is null && EntryIdProblem(oldId, oldId.ToUpperInvariant()) is null, "Entry Point ID 的檢查不正確。");
+        Rename(oldId, "entry-scene3-between");
+        Rename("entry-scene3-between", newId, "form-rename2.png");
+        Pump(() => Placed("entryPoints")!["storyIds"]![0]!.GetValue<string>() == newId, 5, "3D 的連結沒有換成新 ID。");
+        Require(back.TargetEntryPointId == newId && File.ReadAllText(neighbour) == text, "這個場景的出入口沒有更新，或太早改到其他場景檔。");
+        Require(PageCount($"JSON.stringify(layout3d.layout).split('{oldId}').length-1") == 0, "3D 頁面還留著舊 ID。");
+        Thread.Sleep(80);
+        Command3D("undo");
+        Pump(() => Placed("entryPoints")!["storyIds"]!.AsArray().Count == 0, 5, "改 ID 後復原不正確。");
+        Thread.Sleep(80);
+        Command3D("redo");
+        Pump(() => Placed("entryPoints")!["storyIds"]!.AsArray() is { Count: 1 } ids && ids[0]!.GetValue<string>() == newId, 5, "重做帶回了舊 ID。");
+        Require(SaveDocument(), "改 ID 後存檔失敗。");
+        Require(File.ReadAllText(neighbour) == text.Replace("\"targetEntryPointId\"  : \"" + oldId, "\"targetEntryPointId\"  : \"" + newId), "其他場景檔沒有只換掉目標 ID。");
+        Require(SceneJson.Load(scenePath).EntryPoints.Any(point => point.Id == newId)
+            && ((SceneConnection)Scene3DDocument.Load(path3D, "Scene_3").Stories["connections"][0]!).TargetEntryPointId == newId, "新 ID 沒有存進檔案。");
+        log("修改 Entry Point ID，出入口一起更新");
+
+        // 傳送：共用的互動與演出可以選只有 3D 的傳送點，2D 的設定不變
+        var spot = (SceneTeleportPoint)CreateStory("teleportPoints", "只有 3D 的傳送點");
+        AddStory(spot, placeIn2D: false, "");
+        ClickElement("[data-tool=teleportPoints]");
+        ClickGround(-3.5, 4.5);
+        Pump(() => Placed("teleportPoints") is not null, 5, "傳送點沒有放上去。");
+        Link("teleportPoints", spot.Id);
+        var flatPoint = _canvas.Document.TeleportPoints.First().Id;
+        var mover = StoryRecordForm.Clone(_canvas.Document.Interactables.First(item => item.Id == story.Id));
+        mover.CompletionTeleportPointId = flatPoint;
+        mover.CompletionTeleportPoint3dId = spot.Id;
+        ApplyStory(mover, placeIn2D: false);
+        using (var window = CreateStoryForm(mover, only3D: false)) Draw(window, "form-teleport.png");
+        var mixed = StoryRecordForm.Clone(_canvas.Document.StoryTriggers[0]);
+        mixed.Cutscene = new StoryCutscene { Steps = { new CutsceneStep { Type = "cameraMove", Target = "point", Point3dId = spot.Id } } };
+        ApplyStory(mixed, placeIn2D: false);
+        // 只有 3D 的互動改放到 2D 時，2D 沒有的傳送點要留在 3D 專用欄位
+        var moved = (SceneInteractable)CreateStory("interactables", "放到 2D 的互動");
+        moved.CompletionTeleportPointId = spot.Id;
+        AddStory(moved, placeIn2D: true, "");
+        PostStories();
+        Require(SaveDocument(), "選了只有 3D 的傳送點後無法存檔。");
+        var reread = SceneJson.Load(scenePath);
+        Require(reread.Interactables.First(item => item.Id == mover.Id) is { } kept1 && kept1.CompletionTeleportPointId == flatPoint && kept1.CompletionTeleportPoint3dId == spot.Id
+            && reread.Interactables.First(item => item.Id == moved.Id) is { CompletionTeleportPointId: null } kept2 && kept2.CompletionTeleportPoint3dId == spot.Id, "傳送點沒有正確存檔。");
+        Require(StoryUses("teleportPoints", spot.Id).Count == 3, "沒有找出使用傳送點的地方。");
+        // 真的播放：互動完成後走到 3D 傳送點，演出鏡頭也找得到它
+        Script("layout3d.setPlay(true)");
+        Require(Script($"capsuleWalk.interact('{placement}')")!.GetValue<bool>(), "角色沒有走向互動物件。");
+        Pump(() =>
+        {
+            Script("layout3d.talking&&dispatchEvent(new KeyboardEvent('keydown',{key:'e',code:'KeyE',bubbles:true}))");
+            return Script($"(()=>{{const p=layout3d.layout.teleportPoints[0],f=capsuleWalk.feet;return Math.hypot(p.x-f.x,p.z-f.z)<.3}})()")!.GetValue<bool>();
+        }, 45, "互動完成後沒有傳送到 3D 傳送點。");
+        Script("layout3d.setPlay(false)");
+        log("互動與演出可用只有 3D 的傳送點");
+
+        // 刪除：3D 專用的從 3D 檔移除；共用的兩邊一起移除，2D 可復原；頁面的復原不會帶回連結
+        using (var window = new DeleteStoryForm("傳送點", spot.Label, spot.Id, false, StoryUses("teleportPoints", spot.Id), blocked: true)) Draw(window, "delete-blocked.png");
+        using (var window = new DeleteStoryForm("互動", "營火", "campfire", true, new[] { "任務「測試」" }, blocked: false)) Draw(window, "delete-shared.png");
+        using (var window = new DeleteStoryForm("互動", "貨櫃箱", "cargo", false, Array.Empty<string>(), blocked: false)) Draw(window, "delete-only3d.png");
+        AddStory(CreateStory("interactables", "沒有連結的互動"), placeIn2D: false, "");
+        Pump(() => PageCount("document.querySelectorAll('#meSide [data-story-kind=interactables][data-story-delete]').length") == 1, 5, "沒有列出未使用的 3D 內容。");
+        mover = _canvas.Document.Interactables.First(item => item.Id == mover.Id);
+        var before = _canvas.Document.Interactables.Count;
+        DeleteStory("interactables", mover.Id);
+        Require(_canvas.Document.Interactables.Count == before - 1 && _canvas.CanUndo && _dirty, "共用的互動沒有刪除。");
+        Pump(() => Items().First(item => item!["id"]!.GetValue<string>() == placement)!["storyIds"]!.AsArray().Count == 0, 5, "刪除後 3D 仍連著互動。");
+        for (var step = 0; step < 12; step++) { Thread.Sleep(60); Command3D("undo"); Pump(() => true, 1, ""); Script("1"); }
+        Require(PageCount($"JSON.stringify(layout3d.layout).split('{mover.Id}').length-1") == 0, "復原把刪掉的互動連結帶回來了。");
+        for (var step = 0; step < 12; step++) { Thread.Sleep(60); Command3D("redo"); Script("1"); }
+        Pump(() => Placed("teleportPoints") is not null && Items().Count == 1, 5, "重做沒有回到最後的鋪設。");
+        DeleteStory("interactables", StoryKinds.Id(_scene3D!.Stories["interactables"][0]!));
+        Require(_scene3D.Stories["interactables"].Count == 0 && _dirty3D, "3D 專用的互動沒有刪除。");
+        Pump(() => PageCount("document.querySelectorAll('#meSide [data-story-kind=interactables]').length") == 0, 5, "清單還留著刪掉的互動。");
+        Require(SaveDocument() && SceneJson.Load(scenePath).Interactables.All(item => item.Id != mover.Id), "刪除後存檔不正確。");
+        // 放回一段互動，後面的重新載入測試會用到
+        AddStory(CreateStory("interactables", "貨櫃箱（3D 測試 2）"), placeIn2D: false, placement);
+        Pump(() => Items()[0]!["storyIds"]!.AsArray().Count == 1, 5, "沒有重新連結。");
+        Require(SaveDocument(), "存檔失敗。");
+        log("刪除共用與 3D 專用的內容");
+
         void Capture(string file)
         {
             using var stream = File.Create(Path.Combine(folder, file));
@@ -294,7 +416,7 @@ public sealed partial class MainForm
             log($"{entry.Id} {entry.Name}：可開啟{(has2D ? "，共用 2D 內容" : "，只有 3D")}，獨立物件 {Script("layout3d.objectCount")}");
         }
 
-        // 九宮格箭頭：01 → 04 → 07，再從 07 回到 04；08 是空格不能按
+        // 九宮格箭頭：01 → 04 → 07，再從 07 往右到 08、09，然後回到 04
         void Go(string direction, string expected)
         {
             Pump(() => Script($"!!document.querySelector('#meGo [data-side={direction}]')")!.GetValue<bool>(), 5, "沒有箭頭 " + direction);
@@ -306,8 +428,12 @@ public sealed partial class MainForm
         Go("down", "Scene_4_Grove");
         Go("down", "Scene_7_Wreck");
         Pump(() => Script("document.querySelectorAll('#meGo button').length")!.GetValue<int>() == 2, 5, "07 的箭頭數量不對。");
-        Require(Script("document.querySelector('#meGo [data-side=right]').disabled")!.GetValue<bool>(), "08 還沒有場景，箭頭卻能按。");
         Capture("arrows.png");
+        Go("right", "Scene_8");
+        Capture("scene8.png");
+        Go("right", "Scene_9");
+        Go("left", "Scene_8");
+        Go("left", "Scene_7_Wreck");
         Go("up", "Scene_4_Grove");
         Go("right", "Scene_5_Lagoon");
         Go("right", "Scene_6");

@@ -9,6 +9,7 @@
   "Scene_6": {"cell": 6, "name": "雙瀑古道", "page": "Scene_6/Scene_6.html", "source": "Scene_6", "map": "map_scene_06B"},
   "Scene_7": {"name": "霧骨柱林", "page": "../output/Scene_7/Scene_7.html", "source": "Scene_7", "map": "Scene_7"},
   "Scene_7_Wreck": {"cell": 7, "name": "墜箱柱林", "page": "../output/Scene_7_Wreck/Scene_7_Wreck.html", "source": "Scene_7_Wreck", "map": "Scene_7_Wreck"},
+  "Scene_8": {"cell": 8, "name": "沉水聖殿・岩洞版", "page": "../output/Sanctum_Cavern/Sanctum.html", "source": "Sunken_Sanctum/cavern", "map": "Scene_8"},
   "Scene_9": {"cell": 9, "name": "水簾遺跡", "page": "Scene09-Three/Scene09.html", "source": "Scene09-Three", "map": "map_test09"},
   "Sunken_Sanctum": {"name": "沉水聖殿", "page": "Sunken_Sanctum/Sunken_Sanctum.html", "source": "Sunken_Sanctum", "map": "Sunken_Sanctum"},
   "ship_interior": {"name": "伊薩卡號艦內", "page": "../output/ship-interior/Ship_Interior.html", "source": "Ship_Interior", "map": "ship_interior"}

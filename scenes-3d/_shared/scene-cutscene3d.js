@@ -128,7 +128,8 @@ function createSceneCutscene({story,npcs,getWalker,talk,hush,findPoint,findCamer
     glance=null
     const zoom=step.zoom??1,own=source[index]?.point3dId
     if(step.target==='point'&&own){
-     const p=findCamera(own)
+     const p=findCamera(own),mark=!p&&findPoint(own)
+     if(mark){const to=focusOf(mark);return aim(()=>to.clone(),seconds,zoom,false)}   // a teleport point that only the 3D scene has
      if(!p){notice('演出：鏡頭點 '+own+' 沒有放到 3D 場景，鏡頭略過');return}
      if(!story.holds(p.need)){console.info('[cutscene] camera point not enabled:',own);return}
      return aim(spot(p),seconds,zoom,false)
