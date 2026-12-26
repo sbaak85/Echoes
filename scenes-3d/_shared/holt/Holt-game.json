@@ -840,7 +840,7 @@
   }
  },
  "forward": "-Y",
- "source": "Holt-v91-56k.blend",
- "tris": 56084,
- "verts": 50787
+ "source": "Holt-v93-56k.blend",
+ "tris": 58595,
+ "verts": 51200
 }
