@@ -1,0 +1,42 @@
+html,body{margin:0;height:100%;background:#8b949b;overflow:hidden;color:#e6edf3;font:14px/1.5 "Microsoft JhengHei","Noto Sans TC",sans-serif}
+body>canvas{display:block;touch-action:none;outline:none;user-select:none}
+#name{position:fixed;left:18px;top:14px;z-index:5;pointer-events:none;font-weight:700;font-size:20px;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.55)}
+#speeds{position:fixed;left:18px;top:50px;z-index:5;pointer-events:none;display:flex;flex-wrap:wrap;align-items:center;max-width:calc(100vw - 424px);padding:5px 8px;border-radius:6px;background:rgba(16,21,27,.8);font-size:12px;color:#dbe5ee}#speeds b{font-weight:400;margin-right:8px}
+#speeds span{min-width:26px;text-align:center;border-top:7px solid var(--c);line-height:1.5;font-variant-numeric:tabular-nums}#speeds .is-now{background:#fff;color:#10151b;font-weight:700}
+body.wide #speeds{max-width:calc(100vw - 52px)}
+#panel{position:fixed;right:0;top:0;bottom:0;width:372px;box-sizing:border-box;padding:10px 12px 14px;overflow:auto;z-index:6;background:#161c23;border-left:1px solid #2c3743}
+#panel[hidden]{display:none}
+#panel header{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:8px}
+#panel header button{font-size:14px}
+#panel h2{font-size:14px;margin:14px 0 6px;color:#cdd8e2}#panel h2 small{font-weight:400;color:#8fa0af;margin-left:.8em}
+#panel p{margin:6px 0;color:#a9b8c5;font-size:13px}#read{color:#e6edf3!important;min-height:20px;font-variant-numeric:tabular-nums}
+#status{min-height:20px;color:#9fd8b4!important}
+button{font:inherit;color:#dbe5ee;background:#25303b;border:1px solid #394857;border-radius:6px;padding:5px 9px;outline:none;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.4}
+button[aria-pressed=true],button[aria-selected=true]{background:#1f6472;border-color:#4fb3c6;color:#fff}
+button.main{background:#2b6b4a;border-color:#58ad82;color:#fff}
+.row,#tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#tabs button{flex:1 0 30%}
+#modes button{flex:1}#pages{display:flex;gap:6px}#pages button{font-size:15px!important}
+#lookPage[hidden],#movePage[hidden],#log[hidden],#speeds[hidden]{display:none!important}
+label.num[hidden]{display:none}
+#graph svg{display:block;width:100%;background:#10151b;border-radius:6px;touch-action:none;user-select:none;outline:none}
+#graph text{font-size:10.5px;fill:#8697a5}#graph .axis{fill:#b9c7d3;font-size:11px}
+#graph .band{opacity:.2}#graph .bandText{font-size:11px;font-weight:700}
+#graph .grid{stroke:#26313c;fill:none}#graph .mark{stroke:#7a6a3a;stroke-dasharray:3 3;fill:none}#graph .markText{fill:#cdb76c}
+#graph .ghost{stroke:#73828f;stroke-width:1.5;stroke-dasharray:5 4;fill:none}#graph .line{stroke:#6fe3ff;stroke-width:2.4;fill:none}
+#graph .live{fill:#ffd166;pointer-events:none}#graph .hit{fill:transparent}#graph .dot{fill:#10151b;stroke:#6fe3ff;stroke-width:2.4}
+#graph .point{outline:none}#graph .is-picked .dot{fill:#6fe3ff}#graph .is-locked .dot{stroke:#73828f}#graph .is-locked.is-picked .dot{fill:#73828f}
+label.num{display:grid;grid-template-columns:112px 1fr 78px;gap:8px;align-items:center;margin:3px 0;border-radius:6px;font-size:13px}
+label.num output{text-align:right;font-variant-numeric:tabular-nums}label.num input{width:100%;margin:0;accent-color:#6fe3ff;outline:none}
+#open{position:fixed;right:12px;top:12px;z-index:6}#open[hidden]{display:none}
+#log{position:fixed;left:0;right:372px;bottom:0;height:190px;z-index:5;background:rgba(16,21,27,.95);display:flex;flex-direction:column}
+body.wide #log{right:0}
+#facts{display:flex;flex-wrap:wrap;align-content:flex-start;gap:2px 20px;height:42px;overflow:hidden;padding:6px 12px 2px;font-size:13px;color:#a9b8c5}#facts b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+#facts .key{margin-left:auto}#facts i{display:inline-block;width:18px;height:3px;margin:0 5px 3px 12px;background:#6fe3ff}#facts i.b{background:#ffd166}#facts i.c{background:#a9b3bc}
+#strip{flex:1;min-height:0;width:100%}
+/* Highlights belong to whoever is steering: hover for the mouse, a frame for keys and the D-pad. */
+body[data-mode=mouse] button:not(:disabled):hover{border-color:#8fd3e2}body[data-mode=mouse] #graph .point:hover .dot{stroke:#fff}
+body[data-mode=pad] .is-selected{box-shadow:0 0 0 2px #ffd166}body[data-mode=pad] #graph .is-selected .dot{stroke:#ffd166;stroke-width:4}
+body[data-mode=pad] .is-adjusting{box-shadow:0 0 0 3px #ff8a3d}body[data-mode=pad] #graph .is-adjusting .dot{stroke:#ff8a3d;stroke-width:5}
+body[data-mode=virtual] *,body[data-mode=walk] *,body[data-mode=pad] *{cursor:none!important}
+@media(max-width:760px){#panel{width:min(100vw,340px)}#log{right:0;height:140px}#facts .key{display:none}}

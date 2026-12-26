@@ -261,7 +261,13 @@ public sealed partial class MainForm
         Require(_split2D!.Visible && _toolbar2DItems.All(item => item.Available), "沒有完整回到 2D 工具。");
         SetMode3D(true);
         Require(_web3DReady && Items().Count == 1, "重新進入 3D 後內容遺失。");
-        LoadSceneFile(Path.Combine(maps, "ship_interior.scene.json"));
+        // 專案的 2D 地圖都有 3D 了，用一份改了 sceneId 的複本代表沒有 3D 的地圖
+        var flatOnly = Path.Combine(folder, "map_flat_only.scene.json");
+        var flatScene = JsonNode.Parse(File.ReadAllText(scenePath))!;
+        flatScene["sceneId"] = "Scene_FlatOnly";
+        flatScene.AsObject().Remove("itemPoints");   // 物品點 ID 必須帶場景名稱
+        File.WriteAllText(flatOnly, flatScene.ToJsonString());
+        LoadSceneFile(flatOnly);
         Require(!_mode3D && !HasUnsavedChanges && _scene3D is null, "換到沒有 3D 的地圖時沒有切回 2D。");
         LoadSceneFile(scenePath);
         SetMode3D(true);

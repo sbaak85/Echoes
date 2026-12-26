@@ -598,9 +598,13 @@ void main(){
  function readInput(dt){
   const pad=document.hasFocus()&&navigator.getGamepads&&Array.from(navigator.getGamepads()).find(Boolean)
   const down=i=>!!(pad&&pad.buttons[i]?.pressed)
+  // The left stick's dead zone belongs to the movement curves. However small it is, a stick at rest neither
+  // creeps on sensor noise nor takes over from the mouse.
+  const dead=avatar?.locomotion.move?.deadZone??.18,push=pad?Math.hypot(pad.axes[0]||0,pad.axes[1]||0):0
+  const resting=push<(hooks.owner()==='walk'?.02:.12)
   const axis=i=>{
-   const v=(pad&&pad.axes[i])||0
-   return Math.sign(v)*clamp01((Math.abs(v)-.18)/.82)
+   const v=(pad&&pad.axes[i])||0,zone=i<2?dead:.18
+   return i<2&&resting?0:Math.sign(v)*clamp01((Math.abs(v)-zone)/(1-zone))
   }
   const dx=axis(2),dy=axis(3),length=Math.hypot(dx,dy)
   const dir=Number(down(15)||down(13))-Number(down(14)||down(12))

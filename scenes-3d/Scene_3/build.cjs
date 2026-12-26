@@ -29,7 +29,7 @@ const defaults=require('./src/default-objects.json')
 let camp=page.replace('/*CAMP_DEFAULTS*/[]',()=>JSON.stringify(defaults))
 // 3D placement (MapEditor's 3D mode) and the story data it shares with the 2D game.
 camp=camp.replace('/*SCENE3D_DATA*/null',()=>JSON.stringify(shared3d.sceneData('map_test01')).replace(/</g,'\\u003c'))
-if(holt)camp=camp.replace('/*HOLT_GLB*/null',()=>JSON.stringify(uri(holtGLB,'model/gltf-binary'))).replace('/*HOLT_META*/null',()=>read(holtMeta))
+if(holt)camp=camp.replace('/*HOLT_GLB*/null',()=>JSON.stringify(uri(holtGLB,'model/gltf-binary'))).replace('/*HOLT_META*/null',()=>JSON.stringify(shared3d.holtMeta()))
 if(echo)camp=camp.replace('/*ECHO_GLB*/null',()=>JSON.stringify(uri(echoGLB,'model/gltf-binary'))).replace('/*ECHO_META*/null',()=>read(echoMeta))
 fs.writeFileSync('Scene_3.html',camp);console.log('saved '+(camp.length/1e6).toFixed(1)+' MB')
 // The portrait uses the same geometry and interactions, with its own save slot.

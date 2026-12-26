@@ -1,0 +1,44 @@
+Ship_Interior 伊薩卡號艦內（第二章，Blender 版）
+格局、尺寸與設備位置取自 10 月的船艙草稿（Assets/Temp/ship-interior-portable-20261014），由 blender/draft.json.gz 保存；牆、門、地板、船殼、反應爐、航圖桌、座椅、寢具與全部材質燈光都在 Blender 重做。
+鏡頭與其他 3D 場景相同：正交、水平 45 度、俯角 40 度。
+
+重新產生（需要 Blender 5.3 以上）：
+  blender -b --python blender/build.py -- <輸出.blend>
+算圖：
+  blender -b <場景.blend> --python blender/shot.py -- <輸出.png> 100 140
+  blender -b <場景.blend> --python blender/closeups.py -- <資料夾> <取樣> <比例%> 名稱:x:z:放大倍率
+角色與牆面簍空示範（Holt 只是比例示意）：
+  blender -b <場景.blend> --python blender/figure.py -- <資料夾> <取樣> <比例%> <放大倍率> 名稱:x:z:面向:動作:影格:簍空強度
+
+blender/kit.py 幾何工具；mats.py 材質與簍空；shell.py 牆、門、地板、船殼；props.py 設備與生活雜物；build.py 組合、燈光、霧、鏡頭與光暈；make_textures.py 產生螢幕、標示與星空貼圖（textures/）。
+牆面簍空：場景中的空物件 Reveal 代表角色位置，節點群組 Cutaway 的 half width / half height 是範圍、soft from 是漸層開始的比例、strength 是強度（0 關閉）。只有鏡頭看得到開口，燈光與影子不變；牆腳會保留一條線。
+.blend 與算圖放在 output/ship-interior/，不提交。
+
+可走動版（全部艙室）
+打開 output/ship-interior/Ship_Interior.html。點地或按住行走，WASD／方向鍵移動，Shift 跑，滾輪縮放。視角固定，不能旋轉，因為場景是預先算好的圖片。
+做法：Blender 算出「完整船艙」一張，以及每間艙室各一張「拿掉前方遮擋」的圖，都附距離圖。網頁只即時畫 Holt，依距離判斷前後；他前方有東西時，才在他身邊把該艙室的圖漸層混進來。他身上的光取自 Blender 的燈與各艙室量到的光線。
+blender/rooms.py 是艙室清單：名稱、範圍、地板高度，以及要拿掉的區塊（最多四塊，x 起訖、z 起訖，單位公尺）。
+
+地圖編輯器與 3D 世界
+MapEditor 的「3D 場景」選單有「伊薩卡號艦內」，與 2D 的 ship_interior 共用同一份劇情；3D 位置存成 public/maps/ship_interior.scene3d.json，網頁要重新 node build.cjs 才會帶進新的鋪設。
+編輯時滑鼠經過的艙室會透開擋在前面的牆，「掀開牆面」按鈕可以關掉；駕駛艙的地面本來就看得到，不會掀。
+設備畫在圖片裡，沒有獨立模型。src/props.json 是看不見的方塊清單（名稱、x 起訖、z 起訖、高度、地板高度），讓「互動物件」點得到；在 Blender 搬動設備後要跟著改。
+NPC 與物品會打上所在艙室的燈光，也會被牆和設備擋住。畫面最多算 8 個人的腳下陰影。
+3D 世界：scenes-3d/World/World.html?scene=ship_interior。目前沒有出入口連到其他場景。
+src/stage.js 建立畫面，必須排在共用模組前面；src/main.js 是其餘部分。
+
+改了 Blender 場景之後，依序重做（一次一個，都用同一張顯示卡，全部約 15 分鐘）：
+  blender -b <場景.blend> --python blender/plan.py -- <資料夾>/plan.npy
+  python blender/walk.py <資料夾>/plan.npy assets
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> lamps
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> depth 180
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> probe
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> tone
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> rooms 180 110
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> full 180 110
+  python blender/check.py <資料夾> <檢查圖.png>
+  python blender/pack.py <資料夾> assets
+  node build.cjs
+只改一間時可寫 rooms:bath 或 depth:bath,cargo。
+可走範圍由 walk.py 從 Blender 量到的地面高度自動產生（assets/walk.png），設備一搬動就跟著變。check.py 會檢查每個能站的位置：綠色看得清楚，黃色腿被擋，紅色上半身被擋。
+角色身上的燈光與色調在 src/light.js，Holt 移動測試場也用同一份；改它之後兩邊都要重建。

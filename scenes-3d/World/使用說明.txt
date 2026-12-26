@@ -4,6 +4,7 @@
 
 開啟
 用支援 WebGL 2 的瀏覽器開啟 World.html。會先把三個場景都載好才開始，之後換場約 1 秒。第一次開啟瀏覽器要編譯著色器，會比較久。
+伊薩卡號艦內也收進來了，但還沒有連到其他場景的出入口，要用網址直接進入：World.html?scene=ship_interior。
 走到出入口就會切換。網址加 ?scene=Scene_2 可從別的場景開始；?objective=任務目標ID 可指定劇情進度，預設是最後的進度（出入口全開）。
 
 換場時會做的事
@@ -14,6 +15,6 @@
 - 離開的場景留在記憶體裡暫停，走回去不必重新載入。
 
 重建
-先在 Scene_2、Scene_3、Scene_6 執行 node build.cjs，再於本資料夾執行 node build.cjs。改動場景後只要重建那個場景。
+先在 Scene_2、Scene_3、Scene_6、Ship_Interior 執行 node build.cjs，再於本資料夾執行 node build.cjs。改動場景後只要重建那個場景。
 要開放更多場景：先在 MapEditor 的 3D 鋪設放好出入口與 Entry Point，再把場景 ID 加進 build.cjs 的 OPEN。
 src/world.js 是切換流程；場景端在 ../_shared/scene-world3d.js，兩邊的訊息格式寫在該檔開頭。場景單獨開啟時不受影響。

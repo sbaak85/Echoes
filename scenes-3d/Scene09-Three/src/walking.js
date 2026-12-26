@@ -77,9 +77,12 @@ function createWalker(onStep){
  function readInput(dt){
   const pad=document.hasFocus()&&navigator.getGamepads&&Array.from(navigator.getGamepads()).find(Boolean)
   const down=i=>!!(pad&&pad.buttons[i]?.pressed)
+  // Same left stick as the other scenes (_shared/capsule-walk.js): its dead zone belongs to the movement curves.
+  const dead=avatar?.locomotion.move?.deadZone??.18,push=pad?Math.hypot(pad.axes[0]||0,pad.axes[1]||0):0
+  const resting=push<(owner==='walk'?.02:.12)
   const axis=i=>{
-   const v=(pad&&pad.axes[i])||0
-   return Math.sign(v)*clamp((abs(v)-.18)/.82)
+   const v=(pad&&pad.axes[i])||0,zone=i<2?dead:.18
+   return i<2&&resting?0:Math.sign(v)*clamp((abs(v)-zone)/(1-zone))
   }
   const dx=axis(2),dy=axis(3),length=Math.hypot(dx,dy)
   const dir=Number(down(15)||down(13))-Number(down(14)||down(12))
@@ -186,7 +189,7 @@ function createWalker(onStep){
    arrive=arriving=arriving||gait.state==='move'&&left<=gait.stopDistance()
    mag=arrive?0:input.fast&&left>1?1:.55
   }
-  const m=gait.update(dt,{dirX,dirZ,mag,fast:input.fast&&mag>.55,arrive})
+  const m=gait.update(dt,{dirX,dirZ,mag,fast:input.fast&&(!auto||mag>.55||arrive),arrive})
   avatar.root.rotation.y=gait.yaw
   if(arrive&&gait.state==='idle'){path=[];auto=arriving=false}
   // On the target already: the rest of the braking step is played on the spot.

@@ -1,0 +1,132 @@
+{
+ "version": 1,
+ "stick": {
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    0.55,
+    2.111111
+   ],
+   [
+    0.75,
+    2.5
+   ],
+   [
+    1,
+    3.055556
+   ]
+  ],
+  "smooth": false
+ },
+ "accel": {
+  "points": [
+   [
+    0,
+    2.6
+   ],
+   [
+    2.2222,
+    2.6
+   ]
+  ],
+  "smooth": false
+ },
+ "decel": {
+  "points": [
+   [
+    0,
+    3.2
+   ],
+   [
+    2.2222,
+    3.2
+   ]
+  ],
+  "smooth": false
+ },
+ "turn": {
+  "points": [
+   [
+    1.3333,
+    515.662015617741
+   ],
+   [
+    2.2222,
+    315.1267873219528
+   ]
+  ],
+  "smooth": false
+ },
+ "start": {
+  "points": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "smooth": false
+ },
+ "stop": {
+  "points": [
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "smooth": false
+ },
+ "fastSpeed": 2.7777777777777777,
+ "standTurn": 572.9577951308232,
+ "startFade": 0.2,
+ "stopFade": 0.22,
+ "startSkip": 0,
+ "stepWait": 0.4,
+ "deadZone": 0.05,
+ "direct": 1,
+ "easeTime": 0,
+ "turnTime": 0,
+ "poseTime": 0.2,
+ "gaitMode": 4,
+ "walkTo": 1.6666666666666665,
+ "fastTo": 3.333333333333333,
+ "gaitSync": 1,
+ "walkPlay": 1,
+ "fastPlay": 0.76,
+ "jogPlay": 0.79,
+ "jogOnHold": 1,
+ "jogStick": {
+  "points": [
+   [
+    0,
+    0
+   ],
+   [
+    0.55,
+    2.5
+   ],
+   [
+    0.75,
+    3.305556
+   ],
+   [
+    1,
+    3.888889
+   ]
+  ],
+  "smooth": false
+ },
+ "jogEase": 0.5,
+ "jogTurn": 0,
+ "jogBlend": 0.3
+}

@@ -11,7 +11,7 @@ const frames=new Map(),log=[]
 let current=null,switching=true
 const wait=ms=>new Promise(done=>setTimeout(done,ms))
 const twoDigits=n=>String(n).padStart(2,'0')
-const nameOf=id=>twoDigits(SCENES[id].cell)+'　'+SCENES[id].name
+const nameOf=id=>(SCENES[id].cell?twoDigits(SCENES[id].cell)+'　':'')+SCENES[id].name
 const send=(id,m)=>frames.get(id).el.contentWindow.postMessage({echoes:true,...m},'*')
 
 function load(id){

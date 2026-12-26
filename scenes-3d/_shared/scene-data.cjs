@@ -55,12 +55,18 @@ function walkModules(id,imports,{ownPointerImport=false,holt=false}={}){
   'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+'}',...player.code||[],shared('scene-walk3d.js')].join('\n;\n')
 }
 // Holt's model and the loader it needs; a missing GLB leaves the capsule.
+// Holt's clip data, with the movement tuned in Holt_Field; without that file he moves by the defaults in holt-avatar.js.
+function holtMeta(){
+ const tuned=path.join(__dirname,'holt','Holt-move.json'),data=json(path.join(__dirname,'holt','Holt-game.json'))
+ if(fs.existsSync(tuned))data.move=json(tuned)
+ return data
+}
 function holtPlayer(imports,shared){
  const glb=path.join(__dirname,'holt','Holt-game.glb'),meta=path.join(__dirname,'holt','Holt-game.json')
  if(!fs.existsSync(glb)||!fs.existsSync(meta)){console.log('Holt game GLB not found in scenes-3d/_shared/holt; the capsule stays');return {}}
  const js=s=>'data:text/javascript;base64,'+Buffer.from(s).toString('base64')
  imports['gltf-utils']=js(shared('vendor/BufferGeometryUtils.js'))
  imports['gltf-loader']=js(shared('vendor/GLTFLoader.js').replace("'../utils/BufferGeometryUtils.js'","'gltf-utils'"))
- return {code:[shared('holt-avatar.js')],data:',holt:{glb:'+JSON.stringify('data:model/gltf-binary;base64,'+fs.readFileSync(glb).toString('base64'))+',meta:'+shared('holt/Holt-game.json')+'}'}
+ return {code:[shared('holt-avatar.js')],data:',holt:{glb:'+JSON.stringify('data:model/gltf-binary;base64,'+fs.readFileSync(glb).toString('base64'))+',meta:'+JSON.stringify(holtMeta())+'}'}
 }
-module.exports={sceneData,gameModules,walkModules,load,KINDS}
+module.exports={sceneData,gameModules,walkModules,holtMeta,load,KINDS}

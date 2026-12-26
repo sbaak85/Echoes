@@ -3,7 +3,8 @@
 const fs=require('node:fs'),path=require('node:path')
 process.chdir(__dirname)
 // Scenes that can be walked to. A scene needs its exits and entry points placed in MapEditor's 3D mode.
-const OPEN=['Scene_2','Scene_3','Scene_6']
+// The ship has no exits yet: it is opened by address, ?scene=ship_interior.
+const OPEN=['Scene_2','Scene_3','Scene_6','ship_interior']
 const all=JSON.parse(fs.readFileSync('../editor-scenes.json','utf8')),map=id=>path.resolve(__dirname,'../../public/maps',all[id].map)
 const read=f=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,'')):{}
 const scenes=Object.fromEntries(OPEN.map(id=>{

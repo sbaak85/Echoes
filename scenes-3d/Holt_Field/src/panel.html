@@ -1,0 +1,41 @@
+<div id="name">Holt 移動測試場</div>
+<div id="speeds" aria-label="腳印顏色對應的速度，每小時公里"><b>腳印顏色 km/h</b></div>
+<aside id="panel" aria-label="移動曲線調整">
+ <header><div id="pages" role="tablist"><button type="button" role="tab" data-page="move" data-sel aria-selected="true">移動曲線</button><button type="button" role="tab" data-page="look" data-sel aria-selected="false">模型檢視</button></div><button type="button" data-act="hide" data-sel aria-expanded="true">收起</button></header>
+ <h2>光源<small>伊薩卡號各艙室的燈，兩頁共用</small></h2>
+ <div class="row" id="lights"></div>
+ <section id="lookPage" hidden>
+ <h2>看哪裡<small>燈光和鏡頭都跟著 Holt</small></h2>
+ <div class="row" id="looks"></div>
+ <div id="dials"></div>
+ <p>左鍵拖曳繞著看，滾輪朝游標放大，右鍵拖曳平移。WASD 或左搖桿仍可讓 Holt 走動。</p>
+ <div class="row"><button type="button" data-act="freeze" data-sel aria-pressed="false">定格</button><button type="button" data-act="wires" data-sel aria-pressed="false">顯示面的線</button></div>
+ <p id="model"></p>
+ </section>
+ <section id="movePage">
+ <div class="row" id="modes"><button type="button" data-mode-set="1" data-sel>直接反應</button><button type="button" data-mode-set="0" data-sel>動作起停</button></div>
+ <p id="modeHint"></p>
+ <div id="tabs" role="tablist"></div>
+ <p id="hint"></p>
+ <div id="graph"></div>
+ <p id="read" aria-live="off"></p>
+ <div class="row"><button type="button" data-act="smooth" data-sel aria-pressed="false">圓滑</button><button type="button" data-act="add" data-sel>加一點</button><button type="button" data-act="remove" data-sel>刪這點</button><button type="button" data-act="resetOne" data-sel>還原這條</button></div>
+ <div id="numbers"></div>
+ <h2>動作<small>推到這個速度，播哪一個</small></h2>
+ <div class="row" id="gaits"></div>
+ <p id="gaitHint"></p>
+ <div class="row"><button type="button" data-act="sync" data-sel aria-pressed="true">步伐配合速度</button><button type="button" data-act="hold" data-sel aria-pressed="false">按住 LT 才慢跑</button></div>
+ <div id="gaitNumbers"></div>
+ <section id="jog"><h2>慢跑<small id="jogHint"></small></h2><div id="jogNumbers"></div></section>
+ <h2>固定測試<small>同一套動作，灰線是上一次</small></h2>
+ <div class="row" id="tests"></div>
+ <div class="row"><button type="button" data-act="speed" data-sel>播放速度 1×</button><button type="button" data-act="home" data-sel>回中央</button><button type="button" data-act="view" data-sel>預設視角 40°</button></div>
+ <h2>範本<small>只改相關的項目，可以復原</small></h2>
+ <div class="row" id="presets"></div>
+ <h2>參數</h2>
+ <div class="row"><button type="button" data-act="compare" data-sel aria-pressed="false">比較原本</button><button type="button" data-act="undo" data-sel>復原</button><button type="button" data-act="resetAll" data-sel>全部還原</button><button type="button" data-act="load" data-sel>讀檔</button><button type="button" data-act="save" data-sel class="main">存檔</button><input type="file" id="file" accept=".json" hidden></div>
+ <p id="status" role="status"></p>
+ </section>
+</aside>
+<button type="button" id="open" data-act="hide" data-sel hidden>開啟面板</button>
+<section id="log" aria-label="速度記錄"><div id="facts"><span>現在 <b data-fact="now">–</b></span><span>播放 <b data-fact="play">–</b></span><span>起步到目標速度 <b data-fact="start">–</b></span><span>放開到停住 <b data-fact="stop">–</b></span><span>轉向 <b data-fact="turn">–</b></span><span class="key"><i class="a"></i>實際速度<i class="b"></i>目標速度<i class="c"></i>上一次（km/h）</span></div><canvas id="strip"></canvas></section>

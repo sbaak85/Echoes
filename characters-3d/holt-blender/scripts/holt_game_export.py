@@ -200,7 +200,12 @@ else:
     tris1 = sum(len(p.vertices) - 2 for p in me.polygons)
     print('NO DECIMATE', tris1, 'tris, custom normals', me.has_custom_normals, flush=True)
 
-# ---- 4. Export -------------------------------------------------------------------------
+# ---- 4. Resolve Blender-only shaders before glTF material discovery ---------------------
+# Run on the export copy, after any decimation and before animation sampling.
+import runpy
+runpy.run_path(str(Path(__file__).with_name('holt_game_materials.py')))['prepare'](o)
+
+# ---- 5. Export -------------------------------------------------------------------------
 for x in bpy.context.selected_objects: x.select_set(False)
 o.select_set(True); arm.select_set(True)
 bpy.context.view_layer.objects.active = arm
