@@ -3,7 +3,7 @@
 // and the mirrored scene. The rim still dissolves into this scene's pale mist.
 const lakeSpan={x:17,far:-46,over:.6}
 const lakeCode=`
- float lakeEdge(vec2 p){return clamp(smoothstep(-33.,-44.,p.y)+smoothstep(13.,16.8,abs(p.x)),0.,1.);}
+ float lakeEdge(vec2 p){return clamp(1.-smoothstep(-44.,-33.,p.y)+smoothstep(13.,16.8,abs(p.x)),0.,1.);}
  float offshore(vec2 p){return -21.6+.5*sin(p.x*.55+1.)+.3*sin(p.x*1.32)-p.y;}
  // A hair inside the sheet of water, so its rim always covers what lies below.
  bool inLake(vec2 p){return abs(p.x)<${(lakeSpan.x-.06).toFixed(2)}&&p.y>${(lakeSpan.far+.06).toFixed(2)}&&offshore(p)>-${lakeSpan.over};}
@@ -35,7 +35,7 @@ const lakeCode=`
  vec3 submerged(vec3 light,vec3 p,vec2 top,float cap){
   float depth=max(0.,-p.y);
   vec2 xy=p.xz+p.y*vec2(.31,-.47);
-  float focused=lakeLace(xy*2.1);
+  float focused=lakeLace(xy*2.1)*(.72+.28*sin(xy.x*2.4-xy.y*3.3+elapsed));
   float veil=.5+.5*sin(xy.x*4.8+sin(xy.y*3.+elapsed*.45)+.5*sin(xy.x*9.));
   float relief=clamp(dot(light,vec3(.25,.6,.15)),0.,1.);
   vec3 lit=light*vec3(.36,1.08,.31)*.62+vec3(.045,.21,.095)*(.12+cap)*(.75+.5*veil);
@@ -47,7 +47,7 @@ const lakeCode=`
   lit+=vec3(0.,.069,.116)*(.85+.3*veil)*exp(-depth*.44);
   vec3 under=lakeDepths(top)+lit*(1.-smoothstep(2.1,7.1,depth));
   // Sand shows through the first hand's breadth of water, then the lagoon takes over.
-  return mix(light,under,smoothstep(-.02,.3,depth))+vec3(.08,.27,.23)*exp(-abs(p.y)*65.);
+  return mix(light,under,smoothstep(-.018,.36,depth))+vec3(.023,.045,.039)*exp(-abs(p.y)*59.);
  }`
 
 function buildLake(){
@@ -55,7 +55,7 @@ function buildLake(){
  const mirrorPV={value:new T.Matrix4()},oldPV=new T.Matrix4(),dir=new T.Vector3(),up=new T.Vector3(),clear=new T.Color()
  const plane=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4()
  const surface=new T.ShaderMaterial({transparent:true,depthWrite:false,
-  uniforms:{elapsed:time,haze:{value:mistMap},screen:drawSize,reflection:{value:reflected.texture},mirrorPV},
+  uniforms:{elapsed:time,haze:{value:mistMap},reflection:{value:reflected.texture},mirrorPV},
   vertexShader:'varying vec3 pWorld;void main(){vec4 w=modelMatrix*vec4(position,1.);pWorld=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:hazeCode+lakeCode+`
    uniform sampler2D reflection;uniform mat4 mirrorPV;
@@ -78,6 +78,13 @@ function buildLake(){
     vec3 veil=vec3(.004,.066,.13)+vec3(.016,.079,.1)*(stripe*.24+swell.x+.5);
     vec3 col=mix(veil,mirrorCol.rgb*vec3(1.04,1.08,.99)+.035*veil,mirrorCol.a)+flash*vec3(1.4,1.7,1.75);
     float opacity=.082+.46*mirrorCol.a+.23*rim+flash*.8,edge=lakeEdge(u);
+    // A thin, broken lace of foam retreats over the wet sand. Let the wave
+    // edge dissolve before the opaque shore takes over.
+    float dist=offshore(u)+.084*sin(t*1.48+u.x*1.24)+.135*swell.y+.045*chop.x;
+    float wash=exp(-abs(dist-.59)*12.)+.42*exp(-abs(dist-1.02-swell.x*.31)*19.);
+    float foam=wash*smoothstep(.19,.72,silk(fine*vec2(23.,32.)+slope+t*.32))*(.42+cluster);
+    col=mix(col,vec3(.87,1.04,.96),min(1.,foam*2.5));
+    opacity=(opacity+.84*foam)*smoothstep(.21,.41,dist);
     float cloud=texture2D(haze,u*.04+elapsed*.0028).r;
     gl_FragColor=vec4(mix(col,mistColor(cloud),edge),mix(min(.99,opacity),1.,edge));
     #include <colorspace_fragment>

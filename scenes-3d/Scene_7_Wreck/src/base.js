@@ -13,7 +13,7 @@ const ruins=group('Pillars'),air=group('Atmosphere')
 function mesh(g,m,parent=ruins,name=''){let o=new T.Mesh(g,m);o.name=name;parent.add(o);o.castShadow=o.receiveShadow=true;return o}
 const std=(color,p={})=>new T.MeshStandardMaterial({color,roughness:.85,...p})
 const flat=(color,p={})=>new T.MeshBasicMaterial({color,...p})
-const [slabs,ash,botany,sandColor,sandHeight,wasteColor,wasteHeight]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
+const [ash,botany,tideImage,riftImage,basaltImage,heathImage,enamelImage]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
 function tex(im,x=0,y=0,w=im.width,h=im.height,raw=false){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  cv.getContext('2d').drawImage(im,x,y,w,h,0,0,w,h)
@@ -21,18 +21,18 @@ function tex(im,x=0,y=0,w=im.width,h=im.height,raw=false){
  if(!raw)t.colorSpace=T.SRGBColorSpace
  t.wrapS=t.wrapT=T.MirroredRepeatWrapping;t.anisotropy=6;return t
 }
-scene.background=new C(0xaaa4cb)
+scene.background=new C(0x544862)
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
-const skyLight=new T.HemisphereLight(0xe9edff,0xaea7ca,1.75)
+const skyLight=new T.HemisphereLight(0xd3dfff,0xa598cd,1.48)
 scene.add(skyLight)
-const sun=new T.DirectionalLight(0xffe9c0,5.7)
-sun.position.set(-20,30,9);sun.castShadow=true
+const sun=new T.DirectionalLight(0xffe9c9,6.65)
+sun.position.set(16,27,-24);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-32,right:32,top:30,bottom:-30,near:.5,far:80})
-sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.014;sun.shadow.bias=-.000132;sun.shadow.radius=3
+sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.026;sun.shadow.bias=-.000165
 scene.add(sun)
-const fill=new T.DirectionalLight(0xd3cde8,1.1);fill.position.set(15,9,19);scene.add(fill)
-const rim=new T.DirectionalLight(0xffdec2,2.45);rim.position.set(-6,5,-9);scene.add(rim)
+const fill=new T.DirectionalLight(0xb4c4f6,1.01);fill.position.set(14,11,19);scene.add(fill)
+const rim=new T.DirectionalLight(0xffcfac,1.85);rim.position.set(-14,5,5);scene.add(rim)
 function lamp(parent,x,y,z,c,i,d){let l=new T.PointLight(c,i,d,1.85);l.position.set(x,y,z);parent.add(l);return l}
 
 const onFrame=[]
@@ -52,4 +52,3 @@ function fit(){
  camera.updateProjectionMatrix()
 }
 addEventListener('resize',fit);fit()
-const stoneMaps=[0,1,2,3].map(i=>tex(slabs,(i%2)*627+7,floor(i/2)*627+7,613,613))

@@ -1,5 +1,5 @@
 Scene_7 墜箱柱林（暫名，試做版）
-第七版（第六版加強沙地與石林地質感，第七版水面改用 Scene_4_Grove 沉水石庭的水；第五版依紅線把第一座樓梯下的平台、第二段右半與第三座樓梯往前推出一塊）：色調、霧、沙土地面、石柱密度與植物沿用使用者較喜歡的第二版；路線依使用者的手繪示意圖往復；造型用系列共通的直角方塊。
+第八版沿用第七版的模型、植被分布、路線和碰撞。水岸為淺金濕沙與苔地，經過彎道後逐漸露出灰紫色裂岩，墜毀區有焦土、鏽蝕和殘留的暖光。灰紫霧隨深度及石柱的遮光變化。
 - 右上從水路直接登上沙灘。
 - 沙灘下階後往左走，左端大平台轉角下階，往右走第二段，右端轉角下階，再折回左邊的墜毀地。每一段都在前一段的前下方，中間是岩壁。
 - 沙灘到集裝箱約 55 公尺。左端轉角平台與墜毀地各是一塊較大的腹地。
@@ -8,9 +8,11 @@ Scene_7 墜箱柱林（暫名，試做版）
 與 Scene_7（霧骨柱林）各自獨立，可在 MapEditor 的「3D 場景」選單（07）開啟鋪設，尚未接入遊戲。
 執行 node build.cjs 產生 output/Scene_7_Wreck/Scene_7_Wreck.html。網址加 #free 為自由視角，#walk 可用 WASD 或點地行走，#capsule 可改用膠囊。主角為 3D 角色 Holt（重建時需有 scenes-3d/_shared/holt/Holt-game.glb）。點地面、WASD 或左搖桿走動，按住 Shift 或 L2 小跑。
 src/field.js 決定地形：decks 是各層平台（單位為一塊石板 0.94 公尺，[x1,x2,z1,z2]，邊緣會逐塊崩缺）、levels 各層高度、stairs 樓梯、outcrops 地面石叢、lane 主要路線、crash 集裝箱位置。
-src/haze.js 決定霧與石材顏色。src/ground.js 把地面貼圖鋪上地面；wetness 是水線濕沙。src/rocks.js 以 Scene_6 的 slab() 產生方柱地面、沙土覆層、樓梯與石柱；covers 會剔除在 40° 視角下擋住路面的石柱。
-地面貼圖在 assets/，可直接換圖，換好後重新執行 node build.cjs：
-- sand-color、sand-height：沙地（一張鋪 5.6 公尺）。waste-color、waste-height：灰紫裂土（一張鋪 6.4 公尺）。鋪設大小是 src/ground.js 的 SAND、WASTE。
-- color 是疊在地面底色上的明暗，中間灰（128）等於不變，越亮地面越亮；底色與灰紫色調由 src/haze.js 決定。height 是凹凸，白色為高、黑色為低。
-- 要用四邊可無縫相接的正方形圖，建議 1024×1024，不要有透明。檔名不變，png、jpg、webp 皆可，同名只留一張。
+src/rocks.js 以 Scene_6 的 slab() 產生方柱地面、沙土覆層、樓梯與石柱。covers 會剔除在 40° 視角下擋住路面的石柱。
+src/light-field.js 在載入時讀取固定網格，計算接觸陰影以及沿原路線前進的距離。此貼圖僅供材質取樣，不參與尋路。若大幅改動地圖邊界，需同步調整此檔的取樣範圍與 src/haze.js 的 area()。
+src/ground.js 管理表面紋理與凹凸。src/haze.js 管理光線、深谷霧氣、葉色與金屬表面。src/wreck.js 保留貨櫃的原有字樣和塗裝，另設有艙內及門口的照明。
+src/fog-banks.js 是貼地的體積霧，共 11 團：步道上 6 團（高過人物，走進去會被遮住），石柱間深谷 5 團。檔案開頭的 fogBanks 可調整：y 為霧底高度，tall 為霧頂離霧底幾公尺，spots 為 [x, z, 半徑]。流動速度在 roll() 的 elapsed 係數，濃度在最後的 gl_FragColor。霧不影響行走與碰撞。
+替換 assets/ 內同名檔案後重新執行 node build.cjs。建議使用 1024 像素以上、可雙向平鋪且不含透明度的正方形圖，png、jpg、webp 皆可，同名只留一張。
+- tide 為岸邊細沙，heath 為地衣和落葉，rift 為裂土與石板，basalt 為直向玄武岩，enamel 為風化烤漆。生成描述見「材質生成提示.txt」。
+- 載入時從解碼後的顏色計算局部高度，並處理水平和垂直接縫。sand-color、sand-height、waste-color、waste-height 留給舊版，第八版不載入。
 src/lake.js 是水：移植 Scene_4_Grove 的 lagoon.js（水面波紋碎光、水下網紋與深淺、倒影），buildShelf 以共通方塊鋪水下礁石，sandFall 是沙坡入水的剖面。水外緣仍融入本場景的灰紫霧。src/shore.js 只剩岸邊石塊、水底沙坡與溢水。

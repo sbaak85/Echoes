@@ -1,7 +1,7 @@
 // Terrain from the shared slab() blocks: square columns packed into one mass, soil drifted over
 // them, straight stairs and dense square stone pillars.
 const pillars=[],crowns=[]
-const soilSkin=hazy(std(0xffffff,{map:soilMap,bumpMap:soilMap,bumpScale:.05,vertexColors:true,roughness:.95}),{moss:true,ground:true}),soil=new Batch(soilSkin,ruins,'Drifted soil')
+const soilSkin=hazy(std(0xffffff,{vertexColors:true,roughness:.95}),{ground:true}),soil=new Batch(soilSkin,ruins,'Drifted soil')
 const mass=new Batch(hazy(std(0x77737c,{map:cliffMap,vertexColors:true,side:T.DoubleSide}),{stone:'wall'}),ruins,'Foundation')
 const sand=new C(0xffe2ad),dust=new C(0xd6c3bd),loam=new C(0xe2bf8a),chill=new C(0xb3a6ba),scorch=new C(0x4b4249)
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}

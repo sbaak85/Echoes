@@ -16,9 +16,9 @@ function buildWreck({strand}){
   weather(c,w,h,true)})
  const hullTop=paint(1536,640,(c,w,h)=>{c.fillStyle='#ad5029';c.fillRect(0,0,w,h);c.fillStyle='#e6ded2';c.font='900 210px "Arial Black",Arial';c.fillText('E7',150,400);weather(c,w,h,true)})
  const inside=paint(256,256,(c,w,h)=>{c.fillStyle='#4b3a38';c.fillRect(0,0,w,h);weather(c,w,h,false)})
- const skin=t=>hazy(std(0xffffff,{map:t,metalness:.34,roughness:.6}),{strength:.8})
+ const skin=t=>hazy(std(0xffffff,{map:t,metalness:.34,roughness:.56}),{metal:true,painted:t!==inside})
  const mSide=skin(hullSide),mTop=skin(hullTop),mIn=skin(inside);mIn.side=T.BackSide
- const steel=hazy(std(0x7d4a35,{metalness:.55,roughness:.55}),{strength:.8}),bare=hazy(std(0x6f6c6e,{metalness:.55,roughness:.55}),{strength:.8}),black=hazy(std(0x2a2629,{roughness:.8}),{strength:.8})
+ const steel=hazy(std(0x7d4a35,{metalness:.55,roughness:.55}),{metal:true}),bare=hazy(std(0x6f6c6e,{metalness:.55,roughness:.55}),{metal:true}),black=hazy(std(0x2a2629,{roughness:.8}),{metal:true})
  // Damage: x runs from the burst end (-) to the buried end (+).
  function dent(x,y,z){
   const e=clamp((x-.55)/1.9),roof=y/H,n=sin(x*7.1+z*3.7)*.5+sin(y*8.3-x*5.2)*.3+sin(z*9.1+y*4.4)*.2
@@ -37,7 +37,7 @@ function buildWreck({strand}){
  panel('Container side',mSide,204,18,(u,v)=>dent((u-.5)*L,v*H,W/2+rib(u)),(u,v)=>ragged(u,v,.6,.5,.085,.34))
  panel('Container far side',mSide,204,14,(u,v)=>dent((.5-u)*L,v*H,-W/2-rib(u)))
  panel('Container roof',mTop,204,14,(u,v)=>dent((u-.5)*L,H+rib(u)*.8,(.5-v)*W),(u,v)=>ragged(u,v,.36,.62,.055,.2))
- panel('Container floor',mIn,40,8,(u,v)=>dent((u-.5)*L,.06,(v-.5)*W),undefined,false).material=(()=>{const m=black.clone();hazy(m,{strength:.8});m.side=T.DoubleSide;return m})()
+ panel('Container floor',mIn,40,8,(u,v)=>dent((u-.5)*L,.06,(v-.5)*W),undefined,false).material=(()=>{const m=black.clone();hazy(m,{metal:true});m.side=T.DoubleSide;return m})()
  panel('Container head',mSide,30,14,(u,v)=>dent(L/2,v*H,(.5-u)*W+rib(u)*.2))
  const beam=(a,b,size,mat=steel,wave=0)=>{
   const g=new T.BoxGeometry(1,size,size,22,1,1),p=g.attributes.position,d=b.clone().sub(a),q=new T.Quaternion().setFromUnitVectors(vec(1,0,0),d.clone().normalize())
@@ -54,7 +54,7 @@ function buildWreck({strand}){
   const g=group(name,wreck),pos=[],uv=[],ind=[],nx=24,ny=16
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){const u=i/nx,v=j/ny;pos.push(rib(u*.4)*.7+.16*pow(u,2)*sin(v*3.1),v*(H-.1),u*W*.49);uv.push(.02+u*.2,v);if(i&&j){const a=j*(nx+1)+i;ind.push(a-nx-2,a-nx-1,a,a-nx-2,a,a-1)}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(ind);geo.computeVertexNormals()
-  const m=mSide.clone();hazy(m,{strength:.8});m.side=T.DoubleSide;mesh(geo,m,g,name)
+  const m=mSide.clone();hazy(m,{metal:true,painted:true});m.side=T.DoubleSide;mesh(geo,m,g,name)
   for(const f of [.28,.68]){const rod=mesh(new T.CylinderGeometry(.026,.026,H-.2,8),bare,g,'Lock rod');rod.position.set(-.05,H/2-.05,W*.49*f)}
   return g
  }
@@ -67,7 +67,7 @@ function buildWreck({strand}){
  const place=(o,du,dw,lift,rx,ry,rz)=>{const [p,q]=world(du,dw),a=p*cos(turn)+q*sin(turn),b=q*cos(turn)-p*sin(turn),x=crash.x+a;let z=crash.z+b;for(let n=0;n<30&&!((cellOn(x,z)?.k===3)&&cellOn(x,z).rim>2);n++)z+=z>crash.z+4?-.2:.2;o.position.set(x,topAt(x,z)+lift,z);o.rotation.set(rx,ry,rz);return o}
  place(loose,-3.05,1.95,.1,0,.5,1.5)
  // Load: small supply crates, two canisters and packing straps.
- const crateMats=[0x4d6a80,0x5f646b,0xb98a3c].map(c=>hazy(std(c,{metalness:.25,roughness:.6}),{strength:.8}))
+ const crateMats=[0x4d6a80,0x5f646b,0xb98a3c].map(c=>hazy(std(c,{metalness:.25,roughness:.6}),{metal:true}))
  function crate(w,h,d,k,open){
   const g=group('Supply crate')
   const put=(m,a,b,c,x,y,z)=>{const o=mesh(new T.BoxGeometry(a,b,c),m,g,'Supply crate');o.position.set(x,y,z);return o}
@@ -111,11 +111,13 @@ function buildWreck({strand}){
  const p=at(-1.95,H+.02,.62),foot=mesh(new T.CylinderGeometry(.07,.09,.09,14),black,scene,'Beacon');foot.position.copy(p)
  const bulb=mesh(new T.SphereGeometry(.062,16,10),std(0xff7a2c,{emissive:0xff5a14,emissiveIntensity:2}),scene,'Beacon');bulb.position.copy(p).y+=.075
  const halo=glow(p.x,p.y+.1,p.z,1.3,0xff7326,.5),lampLight=lamp(scene,p.x,p.y+.35,p.z,0xff8a3c,6,5),cabin=lamp(scene,...at(-1.2,1.25,0).toArray(),0xffa65c,5,3.2)
+ const spill=lamp(scene,...at(-2.62,.76,.51).toArray(),0xff873c,4,2.7)
  const nose=at(1.35,1.75,.1),puffs=[]
  for(let i=0;i<7;i++){const o=new T.Sprite(new T.SpriteMaterial({map:soft,color:0x4d4658,transparent:true,depthWrite:false,opacity:0}));o.renderOrder=8;air.add(o);puffs.push(o)}
  onFrame.push(t=>{
   const beat=t%2.6,on=beat<.16||beat>.3&&beat<.42?1:.12
-  bulb.material.emissiveIntensity=.5+3*on;halo.material.opacity=.08+.6*on;lampLight.intensity=9*on;cabin.intensity=4.2+.8*sin(t*13)*sin(t*3.1)
+  bulb.material.emissiveIntensity=.8+4*on;halo.material.opacity=.15+.72*on;lampLight.intensity=11*on
+  cabin.intensity=8.2+1.1*sin(t*13)*sin(t*3.1);spill.intensity=5.4+.32*sin(t*6.2)+on
   puffs.forEach((o,i)=>{const f=(t*.075+i/7)%1;o.position.set(nose.x-f*1.5+.16*sin(f*9+i),nose.y+f*4.2,nose.z+f*.7);o.scale.setScalar(.45+f*1.9);o.material.opacity=.34*sin(pi*min(1,f*1.25+.02))*(1-f)})
  })
  return wreck

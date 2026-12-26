@@ -18,7 +18,7 @@ function plantScene(){
  // Blue lilies light the green stretch and stop where it dries out.
  for(const [x,z,s] of [[-7.7,-14.6,.95],[9.6,-11.2,.9],[-7.5,-10.9,.7],[5.1,-2.6,.62],[-8,-7.9,.6],[-16.6,-7.4,.52]])plants.push([x,nearest(x,z).h+.03,z,s,3])
  // Palms lean over the water from the bank.
- const bark=new Batch(std(0xffffff,{map:soilMap,vertexColors:true}),jungle,'Palm trunks')
+ const bark=new Batch(hazy(std(0xffffff,{map:soilMap,vertexColors:true}),{wood:true}),jungle,'Palm trunks')
  for(const [px,dz,h,bx,bz,s] of [[-7.4,1.9,3.6,-.5,-.6,1.02],[-6,3.6,2.8,.4,-.2,.86],[-7.9,6,3.1,-.4,.2,.94],[9.4,1.9,3.4,.5,-.6,1],[10.3,4.3,2.7,.3,.3,.84],[-4.6,1.5,2.3,.5,-.5,.74],[7.1,9.8,2.5,.3,.2,.8],[-10.4,3.6,3,-.3,.2,.92]]){
   const {x,z,h:y}=nearest(px,shoreline(px)+dz,c=>c.rim>1&&!c.block&&c.k===0)
   const n=9,rows=Math.ceil(h/.08),phase=r(0,6),base=new C(0xa07a56)

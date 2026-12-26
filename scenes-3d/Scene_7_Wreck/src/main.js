@@ -9,8 +9,10 @@ buildShore()
 plantScene()
 buildWreck(relicKit)
 buildMist()
+buildFogBanks()
 soil.flush(true,true);mass.flush()
 for(const s of surfaces)s.flush()
+bakeLightField()
 // The offline file opens on the complete composition. #walk plays as Holt, #capsule with the plain capsule.
 if(!location.hash)location.hash="free"
 view.addEventListener('dblclick',home)

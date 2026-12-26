@@ -1,7 +1,8 @@
 // Dead wood, small bones, gravel and cracks. Roots start inside the rock and taper outwards.
 function buildRelics(){
  const make=(name,props={})=>new Batch(hazy(std(0xffffff,{vertexColors:true,...props})),ruins,name)
- const wood=make('Dead wood',{map:soilMap}),bones=make('Bones | dusk runners'),gravel=make('Scree',{flatShading:true}),cracks=make('Cracks')
+ const wood=new Batch(hazy(std(0xffffff,{map:soilMap,vertexColors:true}),{wood:true}),ruins,'Dead wood')
+ const bones=make('Bones | dusk runners'),gravel=make('Scree',{flatShading:true}),cracks=make('Cracks')
  const ico=new T.IcosahedronGeometry(1,0).attributes.position
  function blob(b,x,y,z,a,h,c,color){
   const tint=new C(color)
