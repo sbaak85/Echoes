@@ -38,7 +38,7 @@ function curveEditor(host,{onLive,onCommit}){
     svgEl('text',{x:L-5,y:Y(y)+3.5,'text-anchor':'end'},(y*def.yShow).toFixed(def.yShow*(def.y[1]-def.y[0])>12?0:1)))
   }
   root.append(svgEl('text',{x:W-R,y:H-4,'text-anchor':'end',class:'axis'},def.xName+(def.xUnit?'（'+def.xUnit.trim()+'）':'')),svgEl('text',{x:L+5,y:Top+9,class:'axis'},def.yName+'（'+def.yUnit+'）'))
-  for(const m of def.marks||[])root.append(svgEl('path',{d:`M${X(m.x)} ${Top}V${H-B}`,class:'mark'}),svgEl('text',{x:X(m.x)+4,y:H-B-6,class:'markText'},m.text))
+  for(const m of def.marks||[])root.append(svgEl('path',{d:`M${X(m.x)} ${Top}V${H-B}`,class:'mark'}),svgEl('text',{x:X(m.x)+(m.x>.6?-4:4),y:H-B-6,class:'markText','text-anchor':m.x>.6?'end':'start'},m.text))
   root.append(svgEl('path',{d:line(ghost),class:'ghost'}),svgEl('path',{d:line(curve),class:'line'}))
   live=svgEl('circle',{r:4.5,class:'live',visibility:'hidden'});root.append(live)
   curve.points.forEach((p,i)=>{

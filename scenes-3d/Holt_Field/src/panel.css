@@ -19,6 +19,8 @@ button.main{background:#2b6b4a;border-color:#58ad82;color:#fff}
 #modes button{flex:1}#pages{display:flex;gap:6px}#pages button{font-size:15px!important}
 #lookPage[hidden],#movePage[hidden],#log[hidden],#speeds[hidden]{display:none!important}
 label.num[hidden]{display:none}
+/* The slider that counts for what he does right now. */
+label.num.is-used>span,label.num.is-used output{color:#ffd166}label.num.is-used>span::before{content:"● ";font-size:9px;vertical-align:1px;margin-left:-11px}#tabs .is-used::before{content:"● ";font-size:9px;vertical-align:2px;color:#ffd166}
 #graph svg{display:block;width:100%;background:#10151b;border-radius:6px;touch-action:none;user-select:none;outline:none}
 #graph text{font-size:10.5px;fill:#8697a5}#graph .axis{fill:#b9c7d3;font-size:11px}
 #graph .band{opacity:.2}#graph .bandText{font-size:11px;font-weight:700}
@@ -27,7 +29,8 @@ label.num[hidden]{display:none}
 #graph .live{fill:#ffd166;pointer-events:none}#graph .hit{fill:transparent}#graph .dot{fill:#10151b;stroke:#6fe3ff;stroke-width:2.4}
 #graph .point{outline:none}#graph .is-picked .dot{fill:#6fe3ff}#graph .is-locked .dot{stroke:#73828f}#graph .is-locked.is-picked .dot{fill:#73828f}
 label.num{display:grid;grid-template-columns:112px 1fr 78px;gap:8px;align-items:center;margin:3px 0;border-radius:6px;font-size:13px}
-label.num output{text-align:right;font-variant-numeric:tabular-nums}label.num input{width:100%;margin:0;accent-color:#6fe3ff;outline:none}
+label.num:has([data-num=keyPush]){grid-template-columns:112px 1fr 114px}
+label.num output{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}label.num input{width:100%;margin:0;accent-color:#6fe3ff;outline:none}
 #open{position:fixed;right:12px;top:12px;z-index:6}#open[hidden]{display:none}
 #log{position:fixed;left:0;right:372px;bottom:0;height:190px;z-index:5;background:rgba(16,21,27,.95);display:flex;flex-direction:column}
 body.wide #log{right:0}

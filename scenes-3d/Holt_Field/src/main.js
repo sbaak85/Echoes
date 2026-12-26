@@ -8,8 +8,8 @@ const walker=installSceneWalk({label:'Holt 移動測試場',spawn:[0,0,.02,Math.
 // ---- What can be tuned ------------------------------------------------------------------
 const TOP=16/3.6,KMH=3.6,percent={xShow:100,xDigits:0,xUnit:'%',xStep:.01,x:[0,1]},bySpeed={xName:'速度',xShow:KMH,xDigits:1,xUnit:' km/h',xStep:.1/3.6,x:[0,TOP]}
 const CURVES={
- stick:{tab:'推桿→速度',...percent,xName:'推桿',yName:'速度',yUnit:'km/h',yShow:KMH,yDigits:1,yStep:.1/3.6,y:[0,TOP],marks:[{x:.55,text:'鍵盤、滑鼠走路'}],
-  hint:'左搖桿推多深，就走多快。鍵盤和滑鼠走路固定用 55% 的位置。按 Shift 或 L2 不看這條，用下方的「慢跑鍵速度」。'},
+ stick:{tab:'推桿→速度',...percent,xName:'推桿',yName:'速度',yUnit:'km/h',yShow:KMH,yDigits:1,yStep:.1/3.6,y:[0,TOP],marks:[{x:.55,text:'鍵盤、滑鼠'}],
+  hint:'左搖桿推多深，就走多快。鍵盤和滑鼠用虛線的位置，由下方「鍵盤、滑鼠走到」決定。按 Shift 或 L2 不看這條，用下方的「慢跑鍵速度」。'},
  jogStick:{tab:'慢跑（LT）',...percent,xName:'推桿',yName:'慢跑速度',yUnit:'km/h',yShow:KMH,yDigits:1,yStep:.1/3.6,y:[0,TOP],
   hint:'按住 LT（鍵盤 Shift）時改用這條曲線。鍵盤慢跑固定用 100% 的位置。'},
  accel:{tab:'加速',...bySpeed,yName:'加速力道',yUnit:'km/h 每秒',yShow:KMH,yDigits:1,yStep:.5/3.6,y:[0,24/3.6],least:.2,
@@ -23,17 +23,19 @@ const CURVES={
  stop:{tab:'停步',...percent,xName:'停步動作進度',yName:'快慢',yUnit:'%',yShow:100,yDigits:0,yStep:.05,y:[0,2],least:.3,lock:'first',
   hint:'停步動作播多快。停下所需的距離不變，時間會變。'}
 }
+const corner=v=>v<=0?'U 形弧線':v>=100?'V 形折角':v.toFixed(0)+'%'
 const seconds=v=>v<=0?'無':v.toFixed(2)+' 秒'
 const border=v=>v<=0?'不用':v>=12?'全程':v.toFixed(1)+' km/h',trim=v=>(v>100?'+':v<100?'−':'')+Math.abs(v-100).toFixed(0)+'%'
 const NUMBERS=[   // the last entry: 1 only in direct mode, 0 only with start and stop clips
- ['fastSpeed','慢跑鍵速度',4,11,.1,KMH,v=>v.toFixed(1)+' km/h',m=>!m.jogOnHold,'#numbers'],['deadZone','搖桿死區',0,.4,.01,1,v=>v<=0?'無':(v*100).toFixed(0)+'%'],
- ['easeTime','速度漸進',0,.6,.01,1,seconds,1],['turnTime','半圈轉身時間',0,.6,.01,1,seconds,1],['poseTime','姿勢銜接',0,.4,.01,1,seconds,1],
+ ['keyPush','鍵盤、滑鼠走到',10,100,1,100,v=>v.toFixed(0)+'%・'+(curveAt(move.stick,v/100)*KMH).toFixed(1)+' km/h',()=>true,'#numbers'],
+ ['fastSpeed','慢跑鍵速度',4,11,.1,KMH,v=>v.toFixed(1)+' km/h',m=>!m.jogOnHold,'#numbers'],['deadZone','搖桿死區',0,.4,.01,1,v=>v<=0?'無':(v*100).toFixed(0)+'%',,'#bothNumbers'],
+ ['easeTime','搖桿速度漸進',0,.6,.01,1,seconds,1],['keyEase','鍵鼠速度漸進',0,.6,.01,1,seconds,1],['turnTime','搖桿半圈轉身時間',0,.6,.01,1,seconds,1],['keyTurn','鍵鼠半圈轉身時間',0,.6,.01,1,seconds,1],['pivot','折返路線',0,100,5,100,corner,1],['poseTime','姿勢銜接',0,.4,.01,1,seconds,1,'#bothNumbers'],
 ['standTurn','原地與起步轉向',120,1440,10,1,v=>v.toFixed(0)+' 度／秒',0],
  ['startSkip','略過起步前搖',0,.25,.01,1,v=>v.toFixed(2)+' 秒',0],['startFade','起步動作銜接',.03,.5,.01,1,v=>v.toFixed(2)+' 秒',0],
  ['stopFade','停步動作銜接',.03,.5,.01,1,v=>v.toFixed(2)+' 秒',0],['stepWait','等腳落地再停',0,1,.05,1,v=>v<=0?'不等':(v*100).toFixed(0)+'% 步內',0],
  ['walkTo','走路播到',0,12,.1,KMH,border,m=>m.gaitMode===4],['fastTo','快走播到',0,12,.1,KMH,border,m=>m.gaitMode===4&&!m.jogOnHold],
  ['walkPlay','走路快慢',50,160,1,100,trim,m=>[0,1,4].includes(m.gaitMode)],['fastPlay','快走快慢',50,160,1,100,trim,m=>[0,2,4].includes(m.gaitMode)||m.jogOnHold&&m.gaitMode===3],['jogPlay','慢跑快慢',50,160,1,100,trim,m=>m.jogOnHold||[0,3,4].includes(m.gaitMode),'#jogNumbers'],
- ['jogEase','速度漸進',0,.6,.01,1,seconds,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogTurn','半圈轉身時間',0,.6,.01,1,seconds,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogBlend','與走路銜接',0,.6,.01,1,seconds,m=>m.jogOnHold,'#jogNumbers']]
+ ['jogEase','搖桿速度漸進',0,.6,.01,1,seconds,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogKeyEase','鍵鼠速度漸進',0,.6,.01,1,seconds,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogTurn','搖桿半圈轉身時間',0,.6,.01,1,seconds,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogKeyTurn','鍵鼠半圈轉身時間',0,.6,.01,1,seconds,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogPivot','折返路線',0,100,5,100,corner,m=>m.jogOnHold&&m.direct,'#jogNumbers'],['jogBlend','與走路銜接',0,.6,.01,1,seconds,m=>m.jogOnHold,'#jogNumbers']]
 const GAITS=[['自動','依速度在三個動作之間漸變：4.8 走路、6 快走、8 慢跑。'],['只走路','不管多快，都播走路。'],['只快走','不管多快，都播快走。'],['只慢跑','不管多快，都播慢跑。'],['分段','自己決定走路、快走、慢跑在哪個速度切換。']]
 const GAIT_NAMES=['走路','快走','慢跑'],GAIT_COLORS=['#5fc794','#ffc04d','#ff7a5c']
 // The stick graph's height is a speed, so it can show which loop plays there.
@@ -46,8 +48,8 @@ function gaitBands(jog){
 const DIRECT={direct:1,jogOnHold:1,deadZone:0,easeTime:0,turnTime:0,poseTime:.1}
 const fresh=()=>{if(built)return copy(built);const m=copy(original);Object.assign(m,DIRECT);m.stick.points[0][1]=0;return m}
 const KEY='echoes-holt-move-2',built=SCENE3D.holt?.meta.move||null
-// Settings saved before the LT jog existed get it switched on here; nothing else about them changes.
-const adopt=m=>{const {VW,VF,VJ}=L.speeds;return moveFrom({jogOnHold:1,...m},[VW,VF,VJ])}
+// Settings saved before the LT jog or the push of the keys existed get them here; nothing else about them changes.
+const adopt=m=>{const {VW,VF,VJ}=L.speeds;return moveFrom({jogOnHold:1,keyPush:.75,pivot:1,jogPivot:1,...m},[VW,VF,VJ])}
 let move,original,tab='stick',compare=false,history=[]
 const copy=v=>JSON.parse(JSON.stringify(v))
 function remembered(){try{const m=JSON.parse(localStorage.getItem(KEY));return m&&m.built===JSON.stringify(built)?m.move:null}catch{return null}}
@@ -58,7 +60,7 @@ function commit(){
  try{localStorage.setItem(KEY,JSON.stringify({built:JSON.stringify(built),move}))}catch{}
  refresh()
 }
-const editor=curveEditor(graph,{onLive(){leaveCompare();use()},onCommit:commit})
+const editor=curveEditor(graph,{onLive(){leaveCompare();use();label('keyPush')},onCommit:commit})
 graph.addEventListener('read',()=>{$('#read').textContent=graph.dataset.read;paintSelection()})
 function leaveCompare(){if(compare){compare=false;$('[data-act=compare]').setAttribute('aria-pressed','false')}}
 
@@ -72,17 +74,19 @@ for(const [k,name,lo,hi,step,show,,when,box] of NUMBERS){
  const i=l.querySelector('input');i.addEventListener('input',()=>{leaveCompare();move[k]=+i.value/show;use();label(k);if(typeof when==='function')showCurve()});i.addEventListener('change',commit);$(box||(typeof when==='function'?'#gaitNumbers':'#numbers')).append(l)
 }
 function label(k){const [,,,,,show,text]=NUMBERS.find(n=>n[0]===k),i=$(`[data-num=${k}]`),v=move[k]*show;i.closest('label').querySelector('output').textContent=text(v);return v}
-const showCurve=()=>editor.show(CURVES[tab],move[tab],original[tab],tab==='stick'?gaitBands(0):tab==='jogStick'?gaitBands(1):null)
+const showCurve=()=>{CURVES.stick.marks[0].x=move.keyPush;editor.show(CURVES[tab],move[tab],original[tab],tab==='stick'?gaitBands(0):tab==='jogStick'?gaitBands(1):null)}
 function refresh(){
  if(!move)return
  use();if(move.direct&&tab!=='jogStick'||tab==='jogStick'&&!move.jogOnHold)tab='stick'
  $('[data-tab=jogStick]').hidden=!move.jogOnHold;$('[data-gait="3"]').hidden=!!move.jogOnHold;$('[data-act=hold]').setAttribute('aria-pressed',String(!!move.jogOnHold))
- $('#jogHint').textContent=move.jogOnHold?'按住 LT 或 Shift 時才會用到':'';$('#jog').hidden=!NUMBERS.some(n=>n[8]==='#jogNumbers'&&n[7](move))
+ // The numbers under the graph belong to the curve shown there: the walk's or the jog's.
+ $('#jogHint').textContent=move.jogOnHold?'按住 LT、Shift 或雙擊時':'';$('#walkHint').textContent=move.jogOnHold?'慢跑的在「慢跑（LT）」分頁':'';$('#walk').hidden=tab==='jogStick'
+ $('#jog').hidden=!!move.jogOnHold&&tab!=='jogStick'||!NUMBERS.some(n=>n[8]==='#jogNumbers'&&n[7](move))
  for(const b of $('#gaits').children)b.setAttribute('aria-pressed',String(+b.dataset.gait===move.gaitMode))
  $('#gaitHint').textContent=move.jogOnHold?['依速度由走路漸變到快走。','都播走路。','都播快走。','都播快走。','自己決定走路在哪個速度換成快走。'][move.gaitMode]+'按住 LT 才播慢跑。':GAITS[move.gaitMode][1];$('[data-act=sync]').setAttribute('aria-pressed',String(!!move.gaitSync))
  for(const b of $('#modes').children)b.setAttribute('aria-pressed',String(+b.dataset.modeSet===+!!move.direct))
  $('#modeHint').textContent=move.direct?'推桿在哪，速度當格就在哪；放開當格停，方向當格轉。':'播放起步、停步動作，速度與轉向逐漸變化。'
- const c=CURVES[tab];$('#hint').textContent=tab==='stick'&&move.jogOnHold?'左搖桿推多深，就走多快。鍵盤和滑鼠走路固定用 55% 的位置。按住 LT 或 Shift 時改用「慢跑（LT）」那條。':c.hint;for(const b of $('#tabs').children){b.setAttribute('aria-selected',String(b.dataset.tab===tab));b.disabled=!!move.direct&&b.dataset.tab!=='stick'&&b.dataset.tab!=='jogStick'}
+ const c=CURVES[tab];$('#hint').textContent=tab==='stick'&&move.jogOnHold?'左搖桿推多深，就走多快。鍵盤和滑鼠用虛線的位置，由下方「鍵盤、滑鼠走到」決定。按住 LT 或 Shift 時改用「慢跑（LT）」那條。':c.hint;for(const b of $('#tabs').children){b.setAttribute('aria-selected',String(b.dataset.tab===tab));b.disabled=!!move.direct&&b.dataset.tab!=='stick'&&b.dataset.tab!=='jogStick'}
  showCurve();for(const n of NUMBERS){const i=$(`[data-num=${n[0]}]`);i.value=label(n[0]);i.closest('label').hidden=typeof n[7]==='function'?!n[7](move):n[7]!==undefined&&n[7]!==+!!move.direct}
  $('[data-act=smooth]').setAttribute('aria-pressed',String(move[tab].smooth));$('[data-act=undo]').disabled=history.length<2
  $('[data-act=compare]').setAttribute('aria-pressed',String(compare));use();paintSelection()
@@ -90,10 +94,10 @@ function refresh(){
 
 // ---- Fixed runs: the same input every time, so two settings can be compared -------------------
 const rec=recorder($('#strip'),$('#facts')),AX=[1,0],BACK=[-1,0],AZ=[0,1]
-const hold=(...parts)=>t=>{for(const [s,mag,dir,fast] of parts){if(t<s)return {mag,dir,fast};t-=s}return null}
+const hold=(...parts)=>t=>{for(const [s,mag,dir,fast] of parts){if(t<s)return {mag:mag==='key'?L.move.keyPush:mag,dir,fast,keys:mag==='key'};t-=s}return null}
 const TESTS={
- '走路起停':hold([.4,0,AX],[3,.55,AX],[1.2,0,AX]),'慢跑起停':hold([.4,0,AX],[2.4,1,AX,true],[1.2,0,AX]),
- '走路折返':hold([.4,0,AX],[2.2,.55,AX],[2.6,.55,BACK],[1.2,0,AX]),'慢跑折返':hold([.4,0,AX],[1.8,1,AX,true],[2.2,1,BACK,true],[1.2,0,AX]),
+ '走路起停':hold([.4,0,AX],[3,'key',AX],[1.2,0,AX]),'慢跑起停':hold([.4,0,AX],[2.4,1,AX,true],[1.2,0,AX]),
+ '走路折返':hold([.4,0,AX],[2.2,'key',AX],[2.6,'key',BACK],[1.2,0,AX]),'慢跑折返':hold([.4,0,AX],[1.8,1,AX,true],[2.2,1,BACK,true],[1.2,0,AX]),
  '走→慢跑→走':t=>t<.4?{mag:0,dir:AX}:t<6?{mag:.75,dir:AX,fast:t>=2&&t<4}:t<7.2?{mag:0,dir:AX}:null,
  '慢跑直角':hold([.4,0,AX],[1.6,1,AX,true],[1.6,1,AZ,true],[1.2,0,AX]),
  '繞圈':t=>t<.4?{mag:0,dir:AX}:t<6.4?{mag:1,fast:true,dir:[Math.cos((t-.4)*Math.PI/3),Math.sin((t-.4)*Math.PI/3)]}:t<7.6?{mag:0,dir:AX}:null,
@@ -117,7 +121,7 @@ function meetHolt(){
   if(script&&d.mag>.04)endTest(false)
   if(script){
    script.t+=dt;const s=script.at(script.t)
-   d=s?{dirX:s.dir[0],dirZ:s.dir[1],mag:s.mag,fast:!!s.fast}:{dirX:0,dirZ:0,mag:0}
+   d=s?{dirX:s.dir[0],dirZ:s.dir[1],mag:s.mag,fast:!!s.fast,keys:!!s.keys}:{dirX:0,dirZ:0,mag:0}
    if(!s&&L.state==='idle')endTest(true)
   }
   const want=Math.atan2(d.dirX,d.dirZ),gap=()=>d.mag>.04?((want-L.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI:0
@@ -234,6 +238,8 @@ function frame(){
  if(L&&walker.live()&&!looking){
   const now=L.playing;$('[data-fact=play]').textContent=now?GAIT_NAMES.map((n,i)=>now.w[i]>.04?n+(now.w[i]<.96?' '+Math.round(now.w[i]*100)+'%':''):'').filter(Boolean).join('＋')+'　動作速度 '+Math.round(now.tempo*100)+'%'+(Math.abs(now.grip-1)>.03?'　腳步'+(now.grip>1?'多':'少')+'踩 '+Math.round(Math.abs(now.grip-1)*100)+'%':''):'–'
   rec.sample(dt,{v:L.speed,target:heard.target,off:heard.off,left:heard.left,state:L.state,x:walker.feet.x,z:walker.feet.z,floor:window.holt.root.position.y});rec.draw()
+  const using=L.using;for(const k of ['easeTime','keyEase','turnTime','keyTurn','jogEase','jogKeyEase','jogTurn','jogKeyTurn'])$(`[data-num=${k}]`).closest('label').classList.toggle('is-used',using.includes(k))
+  for(const [k,on] of [['stick',using[0]&&!using[0].startsWith('jog')],['jogStick',!!using[0]?.startsWith('jog')]])$(`[data-tab=${k}]`).classList.toggle('is-used',!!on)
   const v=L.speed;editor.mark(tab==='stick'?(heard.d.mag>.02&&!heard.d.fast?heard.d.mag:null):tab==='jogStick'?(heard.d.mag>.02&&heard.d.fast?heard.d.mag:null):tab==='start'||tab==='stop'?(L.state===tab?L.progress:null):v>.02?v:null)
  }
  render(real)

@@ -40,19 +40,23 @@ async function loadHolt(glbUrl,meta){
 function moveDefaults([VW,VF,VJ]){
  const flat=(y,x)=>({points:[[0,y],[x,y]],smooth:false})
  return {version:1,
-  stick:{points:[[0,.55],[.55,VW],[.8,VF],[1,VJ]],smooth:false},   // stick depth -> ground speed; keys and clicks walk at .55
+  stick:{points:[[0,.55],[.55,VW],[.8,VF],[1,VJ]],smooth:false},   // stick depth -> ground speed
+  keyPush:.55,                                                       // keys and clicks have no depth: they walk as if pushed this far
   accel:flat(2.6,VJ),decel:flat(3.2,VJ),                             // at this speed: how fast the speed changes (m/s each second)
   turn:{points:[[VW,9*180/Math.PI],[VJ,5.5*180/Math.PI]],smooth:false},
   start:flat(1,1),stop:flat(1,1),                                    // how far into the start/stop clip -> how fast it plays
   fastSpeed:VJ,standTurn:10*180/Math.PI,startFade:.2,stopFade:.22,startSkip:0,stepWait:.4,deadZone:.18,
   // direct: 1 = no start or stop clips, no build-up: speed and facing are what the stick says, this very frame.
   // easeTime: seconds from standing to a jog; turnTime: seconds for half a turn; poseTime: how long only the pose takes to follow.
-  direct:0,easeTime:0,turnTime:0,poseTime:.1,
+  // easeTime, turnTime, jogEase and jogTurn are the stick's; those with Key in the name the same for keys and clicks.
+  // pivot, jogPivot: 0 = he runs on while he turns, an arc; 1 = he checks his stride, turns on the spot and sets off again, a corner.
+  pivot:0,jogPivot:0,
+  direct:0,easeTime:0,keyEase:0,turnTime:0,keyTurn:0,poseTime:.1,
   // Which loop he shows: 0 by speed, 1 walk, 2 fast walk, 3 jog, 4 by the two borders walkTo and fastTo (m/s).
   // gaitSync: 1 = the steps follow the ground speed, 0 = the clip's own tempo. The ...Play factors come on top.
   gaitMode:0,walkTo:(VW+VF)/2,fastTo:(VF+VJ)/2,gaitSync:1,walkPlay:1,fastPlay:1,jogPlay:1,
   // jogOnHold: 1 = he jogs only while L2 / Shift is held, by a stick curve and numbers of its own; without it never.
-  jogOnHold:0,jogStick:{points:[[0,0],[.55,2.5],[.75,10.5/3.6],[1,12.5/3.6]],smooth:false},jogEase:0,jogTurn:0,jogBlend:.15}
+  jogOnHold:0,jogStick:{points:[[0,0],[.55,2.5],[.75,10.5/3.6],[1,12.5/3.6]],smooth:false},jogEase:0,jogKeyEase:0,jogTurn:0,jogKeyTurn:0,jogBlend:.15}
 }
 function curveAt({points:p,smooth},x){
  const n=p.length
@@ -80,6 +84,8 @@ function moveFrom(m,speeds){
    if(pts.length>1)base[k]={points:pts,smooth:!!v.smooth}
   }
  }
+ // Saved while one number served both.
+ for(const [key,stick] of [['keyEase','easeTime'],['jogKeyEase','jogEase'],['keyTurn','turnTime'],['jogKeyTurn','jogTurn']])if(!Number.isFinite(m?.[key]))base[key]=base[stick]
  return base
 }
 
@@ -125,7 +131,11 @@ function createLocomotion(model,animations,meta){
   if(!move.jogOnHold)return bySpeed(v)
   const w=bySpeed(v);return [w[0]*(1-jog),(w[1]+w[2])*(1-jog),jog]
  }
+ let keyed=false   // keys or a click drive him; kept after they let go, for the way down to standing
+ const easeKey=()=>jogging?(keyed?'jogKeyEase':'jogEase'):(keyed?'keyEase':'easeTime'),easing=()=>move[easeKey()]
+ const turnKey=()=>jogging?(keyed?'jogKeyTurn':'jogTurn'):(keyed?'keyTurn':'turnTime'),turning=()=>move[turnKey()]
  function followButton(dt,d){
+  if(d.mag>0||d.arrive)keyed=!!d.keys
   // While braking for a click target the button no longer counts: the stop was measured with it.
   if(!d.arrive)jogging=!!move.jogOnHold&&!!d.fast
   const to=jogging?1:0;jogMix=state==='idle'||!(move.jogBlend>0)?to:jogMix+Math.max(-dt/move.jogBlend,Math.min(dt/move.jogBlend,to-jogMix))
@@ -218,27 +228,34 @@ function createLocomotion(model,animations,meta){
   }
  }
 
+ let stride=1   // how much of the speed is left while he turns
+ function pivotStep(dt,off){
+  const k=Math.min(1,jogging?move.jogPivot:move.pivot),open=smooth((Math.cos(off)-.26)/.56),to=1-k*(1-open)   // 75 degrees off or more: nothing; under 35: all of it
+  stride=state==='move'&&to<stride?Math.max(to,stride-dt/.08):to
+ }
  function directStep(dt,d){
   const on=d.mag>0
   if(held&&(!on||d.dirX*held[0]+d.dirZ*held[1]<.8))held=null
   if(state!=='move'){if(state!=='idle')startFade(.1);shown=state==='idle'?0:v;state=state==='idle'?'idle':'move';waitStop=false}
-  const vt=held?0:targetSpeed(d),ease=jogging?move.jogEase:move.easeTime,step=ease>0?VJ/ease*dt:Infinity
+  const vt=held?0:targetSpeed(d),ease=easing(),step=ease>0?VJ/ease*dt:Infinity
   v=vt>v?Math.min(vt,v+step):Math.max(vt,v-step)
   if(on&&!held){
-   const want=Math.atan2(d.dirX,d.dirZ),diff=((want-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,time=jogging?move.jogTurn:move.turnTime,turn=time>0?Math.PI/time*dt:Infinity
-   yaw+=Math.max(-turn,Math.min(turn,diff))
+   const want=Math.atan2(d.dirX,d.dirZ),diff=((want-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI,time=turning(),turn=time>0?Math.PI/time*dt:Infinity
+   const step=Math.max(-turn,Math.min(turn,diff));yaw+=step
+   pivotStep(dt,diff-step)
   }
   if(state==='idle'&&v>0){state='move';phase=.2}   // from the passing pose, the nearest to standing
   if(state==='move'){
-   shown=move.poseTime>0?shown+(v-shown)*(1-Math.exp(-dt*3/move.poseTime)):v
-   const w=mixAt(shown),own=mixOf(w,SPEED),r=v/own
+   const legs=v*(.5+.5*stride)   // turning on the spot he keeps stepping
+   shown=move.poseTime>0?shown+(legs-shown)*(1-Math.exp(-dt*3/move.poseTime)):legs
+   const w=mixAt(shown),own=mixOf(w,SPEED),r=legs/own
    tempo=(v>0?move.gaitSync?r<1?Math.sqrt(r):r:1:0)*extra(w)
    phase=(phase+dt*tempo/mixOf(w,G.map(period)))%1
    if(v===0&&shown<.03){state='idle';idleName='Idle_b';idleT=0;idleLoops=0;shown=0}
   }
   idleT=(idleT+dt)%dur(idleName)
   apply()
-  return {speed:v,dirX:Math.sin(yaw),dirZ:Math.cos(yaw),state}
+  return {speed:v*stride,dirX:Math.sin(yaw),dirZ:Math.cos(yaw),state}
  }
 
  function update(dt,d){
@@ -330,7 +347,7 @@ function createLocomotion(model,animations,meta){
   startFade(.25);state='idle';idleName='Idle_b';idleT=0;v=0;held=[Math.sin(yaw),Math.cos(yaw)]
  }
  function stopDistance(){
-  if(move.direct)return v*Math.max(.02,(jogging?move.jogEase:move.easeTime)*v/VJ/2)
+  if(move.direct)return v*stride*Math.max(.02,easing()*v/VJ/2)
   if(state==='stop')return 0
   const run=runs(v)
   // Playing a stop slower also moves slower, so the distance it covers stays the same.
@@ -344,8 +361,9 @@ function createLocomotion(model,animations,meta){
   apply();done?.()
  }
  apply()
- return {update,blocked,stopDistance,setYaw,stand,startUse,get busy(){return !!use},get state(){return state},get speed(){return v},get yaw(){return yaw},mixer,speeds:{VW,VF,VJ},
-  get move(){return move},setMove(m){move=moveFrom(m,SPEED)},targetSpeed,mixAt,
+ return {update,blocked,stopDistance,setYaw,stand,startUse,get busy(){return !!use},get state(){return state},get speed(){return move.direct?v*stride:v},get yaw(){return yaw},mixer,speeds:{VW,VF,VJ},
+  get move(){return move},get using(){return move.direct&&state==='move'?[easeKey(),turnKey()]:[]},   // the numbers that count right now
+  setMove(m){move=moveFrom(m,SPEED)},targetSpeed,mixAt,
   // The loop on show: weights of walk, fast walk, jog, its tempo, and how much ground the feet cover for each metre he moves.
   get playing(){
    if(state!=='move'||!(v>0))return null

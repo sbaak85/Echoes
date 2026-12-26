@@ -549,7 +549,7 @@ void main(){
   controls.mouseButtons=on?{LEFT:null,MIDDLE:T.MOUSE.PAN,RIGHT:T.MOUSE.ROTATE}:originalButtons
   controls.touches=on?{ONE:null,TWO:T.TOUCH.DOLLY_ROTATE}:originalTouches
   controls.maxTargetRadius=on?Infinity:originalRadius
-  canvas.setAttribute('aria-label',on?cfg.label+'。點地或按住行走，WASD 或方向鍵移動，右鍵拖曳旋轉，中鍵平移，滾輪縮放。手把左搖桿移動，右搖桿控制游標，A 確認。':originalLabel||'')
+  canvas.setAttribute('aria-label',on?cfg.label+'。點地或按住行走，連點兩下慢跑過去，WASD 或方向鍵移動，右鍵拖曳旋轉，中鍵平移，滾輪縮放。手把左搖桿移動，右搖桿控制游標，A 確認。':originalLabel||'')
   if(on)document.body.append(overlay)
   else{overlay.remove();canvas.style.cursor='';clear()}
  }
@@ -559,12 +559,54 @@ void main(){
   if(it){approach(it,show?p:null,true);return}
   pending=null
   const goal=pick(p.x,p.y)
-  path=goal?route({x:feet.x,z:feet.z,y:ground},goal.node):[]
+  path=goal?routeTo(goal):[]
   arriving=false
-  if(path.length&&goal&&!blocked(goal.x,goal.z,goal.y))path[path.length-1]={x:goal.x,z:goal.z,y:goal.y}
   if(show)tap={x:p.x,y:p.y,goal,ok:path.length>0,age:0}
  }
- function start(p,id){if(stopped())return;held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
+ function routeTo(goal){
+  const r=route({x:feet.x,z:feet.z,y:ground},goal.node)
+  if(r.length&&!blocked(goal.x,goal.z,goal.y))r[r.length-1]={x:goal.x,z:goal.z,y:goal.y}
+  return r
+ }
+ // Kept pressed: follow the ground under the pointer. The view travels along, so that ground changes
+ // even while the pointer rests (same rule as the 2D game). Off the ground, the last spot stays.
+ function goHeld(){
+  const {p}=held
+  if(held.age<POINTER_HOLD_INDICATOR_DELAY_SECONDS)return
+  // Pressed on something to use: go on to it, unless the pointer is dragged away.
+  if((pending||busy)&&Math.hypot(p.x-held.x,p.y-held.y)<=4)return
+  if(document.elementFromPoint(p.x,p.y)!==canvas)return
+  const goal=pick(p.x,p.y),apart=(a,b)=>b?Math.hypot(a.x-b.x,a.z-b.z)+Math.abs(a.y-b.y):Infinity
+  if(!goal||apart(goal,held.goal)<.005)return
+  // Braking for the spot under the pointer: only a real move of it sets him off again.
+  if(arriving&&apart(goal,held.brake??=held.goal||path[path.length-1])<.12)return
+  if(!path.length&&apart(goal,feet)<.12)return
+  // In plain sight he turns to it every frame, as smoothly as with the stick; a way round is planned now and then.
+  let next
+  if(visible({x:feet.x,z:feet.z,y:ground},goal)&&!blocked(goal.x,goal.z,goal.y))next=[{x:goal.x,z:goal.z,y:goal.y}]
+  else{
+   if(held.retarget<POINTER_RETARGET_INTERVAL_SECONDS||apart(goal,held.tried)<.12)return
+   held.retarget=0;held.tried=goal;next=routeTo(goal)
+  }
+  if(!next.length)return
+  held.goal=goal;held.brake=null;pending=null;path=next;arriving=false
+ }
+ // The heading while the button is kept down: eased, so corners and quick drags are round too.
+ let aim=null
+ function eased(dirX,dirZ,yaw,dt){
+  const want=Math.atan2(dirX,dirZ);aim??=yaw
+  aim+=(((want-aim+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI)*(1-Math.exp(-dt/.08))
+  return [Math.sin(aim),Math.cos(aim)]
+ }
+ // Pressed twice on one spot (mouse, touch or the pad's cursor): jog there, as with L2 or Shift held.
+ // Already jogging, he keeps it up after a new press until a second one can no longer come; otherwise
+ // the first half of a double click would drop him to a walk for a moment.
+ let dash=false,lastPress=null,dashEnds=Infinity
+ function pressedTwice(p){
+  const now=performance.now(),twice=!!lastPress&&now-lastPress.t<400&&Math.hypot(p.x-lastPress.x,p.y-lastPress.y)<24
+  lastPress={x:p.x,y:p.y,t:now,twice};dashEnds=twice?Infinity:now+400;return twice
+ }
+ function start(p,id){if(stopped())return;dash=pressedTwice(p)||dash;aim=null;held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
  function movePointer(e){mouse.x=e.clientX;mouse.y=e.clientY;over=true}
  canvas.addEventListener('pointerdown',e=>{
   if(!live()||e.button!==0||!e.isPrimary)return
@@ -576,7 +618,8 @@ void main(){
  canvas.addEventListener('pointerleave',()=>{over=false})
  function release(e){if(held?.id===e.pointerId)held=null}
  for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,release)
- canvas.addEventListener('dblclick',()=>setTimeout(recenter,0))
+ // The scenes reset their view on a double click; while walking that is left to the view button.
+ window.addEventListener('dblclick',e=>{if(e.target===canvas&&live())e.stopPropagation()},true)
  document.getElementById('resetView')?.addEventListener('click',()=>setTimeout(recenter,0))
  window.addEventListener('blur',clear)
  window.addEventListener('gamepaddisconnected',clear)
@@ -595,6 +638,7 @@ void main(){
   enabled=next;actor.visible=enabled&&!!grid
   if(!enabled)apply(false)
  })
+ const keyPush=()=>avatar?.locomotion.move?.keyPush??.55
  function readInput(dt){
   const pad=document.hasFocus()&&navigator.getGamepads&&Array.from(navigator.getGamepads()).find(Boolean)
   const down=i=>!!(pad&&pad.buttons[i]?.pressed)
@@ -638,26 +682,19 @@ void main(){
   if(held&&(held.id==='pad'?(!padA||now!=='virtual'):!['touch','mouse'].includes(now)))held=null
   if(held){
    held.age+=dt;held.retarget+=dt
-   if(held.retarget>=POINTER_RETARGET_INTERVAL_SECONDS){
-    held.retarget=0
-    const {p}=held
-    if(Math.hypot(p.x-held.x,p.y-held.y)>4){
-     if(document.elementFromPoint(p.x,p.y)===canvas)go(p,false)
-     held.x=p.x;held.y=p.y
-    }
-   }
+   goHeld()
   }
   const fast=keys.has('shift')||down(6)||((pad&&pad.buttons[6]?.value)||0)>=.35
   const speed=2.05*(fast?1.4:1)
   // An avatar reads the stick depth (mag) for walk -> fast walk -> jog. Keys are digital: walk,
   // or jog with Shift.
   const kb=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k))
-  const mag=kb?(fast?1:.55):Math.min(1,Math.hypot(axis(0),axis(1)))
+  const mag=kb?(fast?1:keyPush()):Math.min(1,Math.hypot(axis(0),axis(1)))
   if(!manual)return {speed,fast,mag:0}
   const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion)
   const downSlope=z/Math.max(.24,Math.cos(controls.getPolarAngle()))
   const f=speed*Math.min(1,Math.hypot(x,z))/Math.hypot(x,downSlope)
-  return {speed,fast,mag,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
+  return {speed,fast,mag,keys:kb,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
  }
  function tryMove(x,z){
   const node=nodeAt(x,z,ground)
@@ -731,6 +768,8 @@ void main(){
   actor.add(a.root)
  }
  function avatarStep(dt,input){
+  if(input.vx!==undefined||!path.length&&!held||performance.now()>dashEnds)dash=false
+  const fast=input.fast||dash
   let dirX=0,dirZ=0,mag=0,arrive=false
   if(input.vx!==undefined){
    const l=Math.hypot(input.vx,input.vz)
@@ -745,7 +784,7 @@ void main(){
     dirX=dx/d;dirZ=dz/d
     // Once braking for the target, stay braking until a new destination is given.
     arrive=arriving=arriving||left<=avatar.locomotion.stopDistance()
-    mag=arrive?0:input.fast?1:.55
+    mag=arrive?0:fast?1:keyPush()
    }
   }
   if((dirX||dirZ)&&!arrive){
@@ -759,9 +798,11 @@ void main(){
     if(next.length){next[next.length-1]=goal;path=next}
    }
    dirX=g.dirX;dirZ=g.dirZ
-  }
+   if(held&&held.age>=POINTER_HOLD_INDICATOR_DELAY_SECONDS)[dirX,dirZ]=eased(dirX,dirZ,avatar.locomotion.yaw,dt)
+   else aim=null
+  }else aim=null
   const auto=input.vx===undefined&&path.length>0
-  const m=avatar.locomotion.update(dt,{dirX,dirZ,mag,fast:input.fast,arrive})
+  const m=avatar.locomotion.update(dt,{dirX,dirZ,mag,fast,arrive,keys:input.vx===undefined||!!input.keys})
   avatar.root.rotation.y=avatar.locomotion.yaw
   // The braking step has ended: this is as close as it gets.
   if(arrive&&avatar.locomotion.state==='idle'){path=[];arriving=false}
@@ -870,7 +911,7 @@ void main(){
  function walkTo(x,z,y=ground){
   if(!grid||stopped())return false
   const node=nearest(x,z,y,.6)
-  pending=null;arriving=false
+  pending=null;arriving=dash=false
   path=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node)
   return path.length>0
  }
@@ -880,7 +921,7 @@ void main(){
   endMarch()
   if(!grid)return Promise.resolve()
   const node=nearest(x,z,y,.6)
-  pending=null;arriving=false
+  pending=null;arriving=dash=false
   path=node<0?[]:route({x:feet.x,z:feet.z,y:ground},node,true)
   if(!path.length)return Promise.resolve()
   path[path.length-1]={x,z,y:grid.H[node]}

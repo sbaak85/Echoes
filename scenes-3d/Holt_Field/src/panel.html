@@ -20,13 +20,14 @@
  <div id="graph"></div>
  <p id="read" aria-live="off"></p>
  <div class="row"><button type="button" data-act="smooth" data-sel aria-pressed="false">圓滑</button><button type="button" data-act="add" data-sel>加一點</button><button type="button" data-act="remove" data-sel>刪這點</button><button type="button" data-act="resetOne" data-sel>還原這條</button></div>
- <div id="numbers"></div>
+ <section id="walk"><h2>走路、快走用<small id="walkHint"></small></h2><div id="numbers"></div></section>
+ <section id="jog"><h2>慢跑用<small id="jogHint"></small></h2><div id="jogNumbers"></div></section>
+ <h2>走路與慢跑共用</h2><div id="bothNumbers"></div>
  <h2>動作<small>推到這個速度，播哪一個</small></h2>
  <div class="row" id="gaits"></div>
  <p id="gaitHint"></p>
  <div class="row"><button type="button" data-act="sync" data-sel aria-pressed="true">步伐配合速度</button><button type="button" data-act="hold" data-sel aria-pressed="false">按住 LT 才慢跑</button></div>
  <div id="gaitNumbers"></div>
- <section id="jog"><h2>慢跑<small id="jogHint"></small></h2><div id="jogNumbers"></div></section>
  <h2>固定測試<small>同一套動作，灰線是上一次</small></h2>
  <div class="row" id="tests"></div>
  <div class="row"><button type="button" data-act="speed" data-sel>播放速度 1×</button><button type="button" data-act="home" data-sel>回中央</button><button type="button" data-act="view" data-sel>預設視角 40°</button></div>

@@ -16,7 +16,28 @@ function recorder(strip,facts){
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t
  }
  const shape=new T.PlaneGeometry(.17,.34).rotateX(-Math.PI/2).rotateY(Math.PI).translate(0,0,.07),mark=sole()
- const prints=(color,opacity,y)=>{const o=new T.InstancedMesh(shape,new T.MeshBasicMaterial({map:mark,color,transparent:true,opacity,depthWrite:false,toneMapped:false,side:T.DoubleSide}),PRINTS);o.count=0;o.frustumCulled=false;o.userData.capsule=true;o.position.y=y;o.name='Trail';scene.add(o);return o}
+ const prints=(color,opacity,y)=>{
+  const m=new T.MeshBasicMaterial({map:mark,color,transparent:true,opacity,depthWrite:false,toneMapped:false,side:T.DoubleSide}),o=new T.InstancedMesh(shape.clone(),m,PRINTS)
+  o.geometry.setAttribute('left',new T.InstancedBufferAttribute(new Float32Array(PRINTS).fill(1),1))
+  m.onBeforeCompile=s=>{
+   s.vertexShader='attribute float left;varying float vLeft;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLeft=left;')
+   s.fragmentShader='varying float vLeft;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.a*=vLeft;')
+  }
+  o.count=0;o.frustumCulled=false;o.userData.capsule=true;o.position.y=y;o.name='Trail';scene.add(o);return o}
+ // A print goes after 5 seconds. Those of a fixed test stay to be compared until he next walks by hand.
+ const STAY=5,FADE=.6,born=new Float64Array(PRINTS);let oldest=0,pinned=false,ghostFrom=0
+ const leftAt=t=>Math.max(0,Math.min(1,1-(now-t-STAY)/FADE))
+ function release(){if(!pinned)return;pinned=false;ghostFrom=now;for(let k=oldest;k<n;k++)born[k%PRINTS]=now}
+ function age(){
+  if(pinned)return
+  oldest=Math.max(oldest,n-PRINTS)
+  const a=trail.geometry.attributes.left
+  for(let k=oldest;k<n;k++){
+   const i=k%PRINTS,l=leftAt(born[i]);if(l===1)break
+   a.setX(i,l);a.needsUpdate=true;if(!l)oldest=k+1
+  }
+  if(before.count){before.material.opacity=.6*leftAt(ghostFrom);if(!before.material.opacity)before.count=0}
+ }
  const trail=prints('#fff',1,.02),before=prints('#39424b',.6,.016);let n=0
  const put=(o,i,[x,z,yaw,side])=>{M.makeRotationY(yaw).scale(C3.set(side,1,1)).setPosition(x,0,z);o.setMatrixAt(i,M);o.instanceMatrix.needsUpdate=true},C3=new T.Vector3()
  // A colour for every km/h: [from this speed, colour].
@@ -38,24 +59,26 @@ function recorder(strip,facts){
    b.foot.getWorldPosition(A);b.toe.getWorldPosition(B);const ankle=A.y-floor,toe=B.y-floor
    if(toe>.052)b.up=true
    else if(b.up&&ankle<.128&&toe<.045){
+    if(run?.t1)release()
     b.up=false;const at=[A.x,A.z,Math.atan2(B.x-A.x,B.z-A.z),b.side],i=n++%PRINTS
+    born[i]=now;trail.geometry.attributes.left.setX(i,1);trail.geometry.attributes.left.needsUpdate=true
     put(trail,i,at);trail.setColorAt(i,C.set(TIERS[tierOf(v)][1]));trail.instanceColor.needsUpdate=true;trail.count=Math.min(PRINTS,n)
     if(run&&!run.t1)run.path.push(at)
    }
   }
  }
- function clearTrail(){n=0;trail.count=0;for(const b of boots||[])b.up=false}
+ function clearTrail(){n=oldest=0;pinned=false;trail.count=before.count=0;for(const b of boots||[])b.up=false}
  const old=new Map()
  function begin(name){
-  ghost=old.get(name)||null;clearTrail();run={name,t0:now,list:[],path:[]}
-  before.count=0;if(ghost)ghost.path.forEach((at,i)=>{if(i<PRINTS){put(before,i,at);before.count=i+1}})
+  ghost=old.get(name)||null;clearTrail();run={name,t0:now,list:[],path:[]};pinned=true;before.material.opacity=.6
+  if(ghost)ghost.path.forEach((at,i)=>{if(i<PRINTS){put(before,i,at);before.count=i+1}})
  }
- function end(done){if(run&&done){old.set(run.name,run);run.t1=now}else if(run){ghost=null;before.count=0;run=null}}
+ function end(done){if(run&&done){old.set(run.name,run);run.t1=now}else if(run){release();ghost=null;before.count=0;run=null}}
  let start=null,stop=null,turn=null,prev={target:0,v:0}
  const set=(k,v)=>{facts.querySelector(`[data-fact=${k}]`).textContent=v}
  function sample(dt,s){
   now+=dt;const row={t:now,...s};samples.push(row);while(samples.length&&samples[0].t<now-60)samples.shift()
-  step(s.v,s.floor);light(s.v>.02?tierOf(s.v):-1)
+  step(s.v,s.floor);age();light(s.v>.02?tierOf(s.v):-1)
   if(run&&!run.t1)run.list.push([now-run.t0,s.v])
   const go=s.target>0
   if(go&&!start&&!(prev.target>0)&&prev.v<.05)start={t:now-dt,x:s.x,z:s.z,d:0}

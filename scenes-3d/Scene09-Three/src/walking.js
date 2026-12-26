@@ -1,5 +1,5 @@
 import {drawGamePointerCursor,drawGameTapEffect,drawGameHeldPointerIndicator,GAMEPAD_CURSOR_SPEED,
- POINTER_HOLD_INDICATOR_DELAY_SECONDS,POINTER_RETARGET_INTERVAL_SECONDS,TOUCH_EFFECT_DURATION_MS} from 'game-pointer'
+ POINTER_HOLD_INDICATOR_DELAY_SECONDS,TOUCH_EFFECT_DURATION_MS} from 'game-pointer'
 
 let tileWalker=null
 function createWalker(onStep){
@@ -20,6 +20,7 @@ function createWalker(onStep){
  const keys=new Set(),mouse={x:0,y:0},virtual={x:innerWidth/2,y:innerHeight/2}
  const originalButtons={...controls.mouseButtons},originalLabel=canvas.getAttribute('aria-label')
  let avatar=null,auto=false,arriving=false,landed=false
+ const keyPush=()=>avatar?.locomotion.move?.keyPush??.55
  let enabled=false,held=null,path=[],lastTile=null,tap=null,over=false,walk=0,padA=false,navHeld=false
  const live=()=>enabled&&!window.objectEditor.editing
  function cancelDestination(){
@@ -41,7 +42,7 @@ function createWalker(onStep){
   enabled=actor.visible=on
   controls.mouseButtons=on?{LEFT:null,MIDDLE:T.MOUSE.PAN,RIGHT:T.MOUSE.ROTATE}:originalButtons
   controls.maxTargetRadius=on?13:5.5
-  canvas.setAttribute('aria-label',on?'水簾遺跡。點地或按住行走，右鍵拖曳旋轉，滾輪縮放。手把左搖桿移動，右搖桿控制游標。':originalLabel)
+  canvas.setAttribute('aria-label',on?'水簾遺跡。點地或按住行走，連點兩下慢跑過去，右鍵拖曳旋轉，滾輪縮放。手把左搖桿移動，右搖桿控制游標。':originalLabel)
   if(on)document.body.append(overlay)
   else{overlay.remove();canvas.style.cursor='';clear()}
  }
@@ -50,8 +51,37 @@ function createWalker(onStep){
   path=goal?ground.route(feet,goal):[];arriving=false
   if(show)tap={x:p.x,y:p.y,goal,ok:path.length>0,age:0}
  }
+ // Kept pressed: follow the ground under the pointer. The view travels along, so that ground changes
+ // even while the pointer rests (same rule as the 2D game). Off the ground, the last spot stays.
+ function goHeld(){
+  const {p}=held
+  if(held.age<POINTER_HOLD_INDICATOR_DELAY_SECONDS||document.elementFromPoint(p.x,p.y)!==canvas)return
+  const goal=ground.pick(p.x,p.y),apart=(a,b)=>b?distance(a,b)+abs(a.y-b.y):Infinity
+  if(!goal||apart(goal,held.goal)<.005)return
+  // Braking for the spot under the pointer: only a real move of it sets him off again.
+  if(arriving&&apart(goal,held.brake??=held.goal||path[path.length-1])<.12)return
+  if(!path.length&&distance(goal,feet)<.12)return
+  const next=ground.route(feet,goal)
+  if(next.length){held.goal=goal;held.brake=null;path=next;arriving=false}
+ }
+ // The heading while the button is kept down: eased, so corners and quick drags are round too.
+ let aim=null
+ function eased(dirX,dirZ,yaw,dt){
+  const want=Math.atan2(dirX,dirZ);aim??=yaw
+  aim+=(((want-aim+pi)%tau+tau)%tau-pi)*(1-Math.exp(-dt/.08))
+  return [sin(aim),cos(aim)]
+ }
+ // Pressed twice on one spot (mouse, touch or the pad's cursor): jog there, as with L2 or Shift held.
+ // Already jogging, he keeps it up after a new press until a second one can no longer come; otherwise
+ // the first half of a double click would drop him to a walk for a moment.
+ let dash=false,lastPress=null,dashEnds=Infinity
+ function pressedTwice(p){
+  const now=performance.now(),twice=!!lastPress&&now-lastPress.t<400&&Math.hypot(p.x-lastPress.x,p.y-lastPress.y)<24
+  lastPress={x:p.x,y:p.y,t:now,twice};dashEnds=twice?Infinity:now+400;return twice
+ }
  function start(p,id){
-  held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)
+  dash=pressedTwice(p)||dash;aim=null
+  held={p,id,age:0,x:p.x,y:p.y};go(p)
  }
  function movePointer(e){
   mouse.x=e.clientX;mouse.y=e.clientY;over=true
@@ -111,26 +141,19 @@ function createWalker(onStep){
   padA=down(0)
   if(held&&(held.id==='pad'?(!padA||owner!=='virtual'):!['touch','mouse'].includes(owner)))held=null
   if(held){
-   held.age+=dt;held.retarget+=dt
-   if(held.retarget>=POINTER_RETARGET_INTERVAL_SECONDS){
-    held.retarget=0
-    const {p}=held
-    if(Math.hypot(p.x-held.x,p.y-held.y)>4){
-     if(document.elementFromPoint(p.x,p.y)===canvas)go(p,false)
-     held.x=p.x;held.y=p.y
-    }
-   }
+   held.age+=dt
+   goHeld()
   }
   const fast=keys.has('shift')||down(6)||((pad&&pad.buttons[6]?.value)||0)>=.35
   const speed=2.05*(fast?1.4:1)
   // Holt reads the stick depth for walk -> fast walk -> jog. Keys walk, or jog with Shift.
   const kb=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k))
-  const mag=kb?(fast?1:.55):min(1,Math.hypot(axis(0),axis(1)))
+  const mag=kb?(fast?1:keyPush()):min(1,Math.hypot(axis(0),axis(1)))
   if(!manual)return {speed,fast,mag:0}
   const right=new V(1,0,0).applyQuaternion(camera.quaternion)
   const downSlope=z/max(.24,cos(controls.getPolarAngle()))
   const f=speed*min(1,Math.hypot(x,z))/Math.hypot(x,downSlope)
-  return {speed,fast,mag,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
+  return {speed,fast,mag,keys:kb,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
  }
  function advance(dt,input){
   let {vx,vz,speed}=input
@@ -173,8 +196,10 @@ function createWalker(onStep){
  // exactly on the target, because half a step aside can be a different letter.
  function avatarStep(dt,input){
   const gait=avatar.locomotion
-  let dirX=0,dirZ=0,mag=0,arrive=false
+  let dirX=0,dirZ=0,mag=0,arrive=false,hop=false   // hop: too near to jog there
   auto=input.vx===undefined&&path.length>0
+  if(!auto&&!held||performance.now()>dashEnds)dash=false
+  const fast=input.fast||dash
   if(input.vx!==undefined){
    const l=Math.hypot(input.vx,input.vz)
    if(l>1e-4){dirX=input.vx/l;dirZ=input.vz/l;mag=input.mag}
@@ -187,9 +212,11 @@ function createWalker(onStep){
    if(d>1e-4){dirX=(path[0].x-feet.x)/d;dirZ=(path[0].z-feet.z)/d}
    // Brake only from a full stride; a hop shorter than the braking distance is one small step.
    arrive=arriving=arriving||gait.state==='move'&&left<=gait.stopDistance()
-   mag=arrive?0:input.fast&&left>1?1:.55
+   hop=!(fast&&left>1);mag=arrive?0:hop?keyPush():1
+   if(held&&held.age>=POINTER_HOLD_INDICATOR_DELAY_SECONDS&&!arrive&&(dirX||dirZ))[dirX,dirZ]=eased(dirX,dirZ,gait.yaw,dt)
+   else aim=null
   }
-  const m=gait.update(dt,{dirX,dirZ,mag,fast:input.fast&&(!auto||mag>.55||arrive),arrive})
+  const m=gait.update(dt,{dirX,dirZ,mag,fast:fast&&(!hop||arrive),arrive,keys:input.vx===undefined||!!input.keys})
   avatar.root.rotation.y=gait.yaw
   if(arrive&&gait.state==='idle'){path=[];auto=arriving=false}
   // On the target already: the rest of the braking step is played on the spot.

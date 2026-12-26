@@ -21,6 +21,7 @@
   ],
   "smooth": false
  },
+ "keyPush": 1,
  "accel": {
   "points": [
    [
@@ -93,9 +94,13 @@
  "startSkip": 0,
  "stepWait": 0.4,
  "deadZone": 0.05,
+ "pivot": 0.9,
+ "jogPivot": 1,
  "direct": 1,
  "easeTime": 0,
- "turnTime": 0,
+ "keyEase": 0.15,
+ "turnTime": 0.2,
+ "keyTurn": 0.25,
  "poseTime": 0.2,
  "gaitMode": 4,
  "walkTo": 1.9444444444444444,
@@ -103,7 +108,7 @@
  "gaitSync": 1,
  "walkPlay": 1,
  "fastPlay": 0.75,
- "jogPlay": 0.74,
+ "jogPlay": 0.75,
  "jogOnHold": 1,
  "jogStick": {
   "points": [
@@ -126,7 +131,9 @@
   ],
   "smooth": false
  },
- "jogEase": 0.4,
- "jogTurn": 0,
+ "jogEase": 0,
+ "jogKeyEase": 0.15,
+ "jogTurn": 0.15,
+ "jogKeyTurn": 0.2,
  "jogBlend": 0.3
 }
