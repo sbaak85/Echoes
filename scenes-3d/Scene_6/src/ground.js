@@ -1,5 +1,5 @@
-const {shape:poly,walls,towers}=layout
-function inside(x,z){
+const {seedShape:poly,shape:island,walls,towers}=layout
+function inside(x,z,poly=layout.seedShape){
  let b=false
  for(let i=0,k=poly.length-1;i<poly.length;k=i++){
   const [a,c]=poly[i],[d,e]=poly[k]
@@ -9,7 +9,7 @@ function inside(x,z){
 }
 const meadow=tex(grass),bump=tex(relief,0,0,relief.width,relief.height,true)
 const lawn=commonShader(std(0xe6efe0,{map:meadow,bumpMap:bump,bumpScale:.019,side:T.DoubleSide}))
-const outline=new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)))
+const outline=new T.Shape(island.map(([x,z])=>new T.Vector2(x,-z)))
 const plane=new T.ShapeGeometry(outline);plane.rotateX(-pi/2)
 const pp=plane.attributes.position
 for(let i=0;i<pp.count;i++)plane.attributes.uv.setXY(i,.5+pp.getX(i)/32,.5-pp.getZ(i)/32)
@@ -17,8 +17,8 @@ mesh(plane,lawn,ruins,'Buried way • 0.94')
 const mass=new T.ExtrudeGeometry(outline,{depth:13.6,bevelEnabled:false});mass.rotateX(-pi/2)
 mesh(mass,commonShader(std(0x283346,{map:stoneMaps[1]})),ruins,'Foundation').position.y=-13.622
 // Broken perimeter with projecting basalt and lower shelves for rooted plants.
-for(let i=0;i<poly.length;i++){
- let [x,z]=poly[i],[X,Z]=poly[(i+1)%poly.length],len=hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,n=Math.ceil(len/.42)
+function brink(x,z,X,Z){
+ let len=hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,n=Math.ceil(len/.42)
  for(let j=0;j<n;j++){
   let t=(j+.5)*len/n,u=x+t*dx,v=z+t*dz
   let spill=abs(u+.53)<.49&&v>4.82&&v<4.91
@@ -34,8 +34,9 @@ for(let i=0;i<poly.length;i++){
   }
  }
 }
+poly.forEach((p,i)=>brink(...p,...poly[(i+1)%poly.length]))
 // Discontinuous courses, irregular headers and caps.
-function masonry(x,z,X,Z,rows,width){
+function masonry(x,z,X,Z,rows,width,area=poly){
  const d=hypot(X-x,Z-z)||.001,dx=(X-x)/d,dz=(Z-z)/d
  const n=max(1,Math.round(d/.39))
  for(let i=0;i<n;i++){
@@ -52,14 +53,14 @@ function masonry(x,z,X,Z,rows,width){
   if(r()<.36)vine(u+abs(dz)*width*.189,h,v+abs(dx)*width*.189,r(.32,1.64),dx?1:0)
   for(let side of [-1,1]){
    let a=u+dz*side*(width*.21+.065),b=v-dx*side*(width*.21+.065)
-   if(!inside(a,b))continue
+   if(!inside(a,b,area))continue
    if(r()<.67)patch(a,.006,b,r(.12,.243))
    if(r()<.38)plants(a,.018,b,r(.19,.47),2)
   }
  }
 }
 walls.forEach(w=>masonry(...w))
-for(let [x,z,n] of towers){
+function tower(x,z,n){
  for(let i=0;i<n;i++){
   for(let j=0;j<2;j++){
    let w=i%2===0?1:0,h=.342*(i+1),p=(j-.5)*.362
@@ -69,6 +70,7 @@ for(let [x,z,n] of towers){
  patch(x,.342*n,z,.287)
  if(n>2){vine(x+.35,.342*n,z,r(.71,n*.36));vine(x,.342*n,z+.35,r(.65,n*.4),1)}
 }
+towers.forEach(t=>tower(...t))
 for(const [x,z,w,h] of [[-2.64,3.16,.63,.46],[-.06,-5.83,.78,.66],[-.51,-5.81,.37,.31],[-6.77,.55,.42,.26],[-4.28,-1.91,.42,.62],[-2.2,3.22,.27,.32],[.18,-5.11,.21,.18],[.52,-2.2,.37,.115]]){
  slab(x,z,w,w*.88,h,h+.09,0,.134,.85);patch(x,h,z,.16);plants(x,.01,z+.21,.42,2)
 }

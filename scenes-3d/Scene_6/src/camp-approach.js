@@ -57,4 +57,3 @@
  seed=saved
 }
 
-for(const surface of surfaces)surface.flush()

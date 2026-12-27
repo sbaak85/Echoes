@@ -1566,6 +1566,48 @@ export const AUDIO_EVENT_CONFIG = (
       "delaySeconds": 0,
       "fadeInPercent": 0,
       "fadeOutPercent": 0
+    },
+    "runePuzzleCorrect": {
+      "label": "水簾遺跡符文：踩對",
+      "trigger": "Scene_9 水簾遺跡踩符文小遊戲，踩到尚未點亮的正確符文時播放一次。依目前已點亮的數量取用第 1～8 個檔案，音高逐級升高；只指定一個檔案時每次都播同一聲。修改後需重新產生 Scene_9 頁面。",
+      "sourceAssetPaths": [
+        "Assets/Audio/符文踩對_1.mp3",
+        "Assets/Audio/符文踩對_2.mp3",
+        "Assets/Audio/符文踩對_3.mp3",
+        "Assets/Audio/符文踩對_4.mp3",
+        "Assets/Audio/符文踩對_5.mp3",
+        "Assets/Audio/符文踩對_6.mp3",
+        "Assets/Audio/符文踩對_7.mp3",
+        "Assets/Audio/符文踩對_8.mp3"
+      ],
+      "sources": [
+        "./audio/rune-step-correct-1.mp3",
+        "./audio/rune-step-correct-2.mp3",
+        "./audio/rune-step-correct-3.mp3",
+        "./audio/rune-step-correct-4.mp3",
+        "./audio/rune-step-correct-5.mp3",
+        "./audio/rune-step-correct-6.mp3",
+        "./audio/rune-step-correct-7.mp3",
+        "./audio/rune-step-correct-8.mp3"
+      ],
+      "volume": 0.4,
+      "delaySeconds": 0,
+      "fadeInPercent": 0,
+      "fadeOutPercent": 0
+    },
+    "runePuzzleWrong": {
+      "label": "水簾遺跡符文：踩錯",
+      "trigger": "Scene_9 水簾遺跡踩符文小遊戲，踩到錯誤符文、已點亮的刻印全部熄滅時播放一次。修改後需重新產生 Scene_9 頁面。",
+      "sourceAssetPaths": [
+        "Assets/Audio/符文踩錯.mp3"
+      ],
+      "sources": [
+        "./audio/rune-step-wrong.mp3"
+      ],
+      "volume": 0.4,
+      "delaySeconds": 0,
+      "fadeInPercent": 0,
+      "fadeOutPercent": 0
     }
   }
   /* AUDIO_EVENT_CONFIG_END */

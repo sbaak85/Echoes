@@ -11,7 +11,7 @@ const pick=a=>a[floor(r()*a.length)]
 const clamp=x=>Math.min(1,Math.max(0,x))
 const group=name=>{let g=new T.Group();g.name=name;scene.add(g);return g}
 const ruins=group('Terraces'),jungle=group('Canopy'),river=group('Cascades'),relic=group('Sanctuary'),air=group('Spray'),background=group('Gorge')
-const [slabs,botany]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
+const [slabs,botany,approachSoil,approachRelief]=await Promise.all(sources.map(async src=>{let im=new Image();im.src=src;await im.decode();return im}))
 function tex(im,x,y,w,h){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  cv.getContext('2d').drawImage(im,x,y,w,h,0,0,w,h)
@@ -28,7 +28,7 @@ renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
 scene.add(new T.HemisphereLight(0xb6dcff,0x336d9e,1.26))
 const sun=new T.DirectionalLight(0xffecbf,3.37)
 sun.position.set(-.49,15,6.8);sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:.5,far:38})
+Object.assign(sun.shadow.camera,{left:-11,right:11,top:18,bottom:-11,near:.5,far:38})
 sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.011;sun.shadow.bias=-.0002;sun.shadow.radius=3
 scene.add(sun)
 const rim=new T.DirectionalLight(0x50adff,1.35);rim.position.set(-6,4,-6);scene.add(rim)
@@ -44,7 +44,9 @@ const commonShader=(m,wind=false)=>{
   s.fragmentShader='varying vec3 posW;'+'\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    float haze=1.-smoothstep(-5.0,.06,posW.y);
    float dst=length(posW.xz);
-   float peripheral=smoothstep(7.8,15.2,dst);
+   // Keep the Scene 6 landing in the foreground and the gorge behind it in fog.
+   vec2 off=max(vec2(0.),abs(posW.xz-vec2(-1.98,-13.))-vec2(4.4,4.3));
+   float peripheral=smoothstep(7.8,15.2,mix(dst,min(dst,8.),1.-smoothstep(.2,1.7,length(off))));
    float lightness=sin(2.7*posW.x+posW.z)*sin(3.12*posW.z-.75*posW.x);
    float veil=sin(posW.x*2.+posW.z*3.1+sin(posW.z*1.15))*sin(posW.z*4.8-posW.x*3.6);
    float dapple=sin(dot(posW.xz,vec2(8.5,6.3))+veil*4.)*sin(posW.x*4.-posW.z*10.51);

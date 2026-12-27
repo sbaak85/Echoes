@@ -15,6 +15,19 @@
  hud.append(caption,retry)
  tools.push(retry)
  let activeStudy=false,doors=[],passage,opening=null,overReset=false
+ // Its own low-latency context: the ambience runs on a slow one and has its own switch.
+ // Browsers only start sound after a click or key, which the walk needs anyway.
+ let voiceCtx=null,voice=null
+ function wakeVoice(){
+  if(!activeStudy)return
+  try{
+   voiceCtx??=new AudioContext({latencyHint:'interactive'})
+   voice??=eventSounds(voiceCtx,audioEvents)
+   if(voiceCtx.state==='suspended')voiceCtx.resume().catch(()=>{})
+  }catch(err){console.warn('踩磚音效未啟用',err)}
+ }
+ for(const type of ['pointerdown','pointerup','keydown'])window.addEventListener(type,wakeVoice,true)
+ function say(event,n){if(voiceCtx?.state==='running')voice(event,n)}
  function status(label='石門刻印'){
   caption.innerHTML=label+'　<b style="color:#ffd895;font:600 14px Consolas,monospace">'+lit.size+' / '+alphabet.length+'</b>'
  }
@@ -45,37 +58,92 @@
   glow.visible=false
   return glow
  }
- // A recessed, receding threshold against the existing solid cliff backing.
+ // Inner passage revealed when the seal opens: a short landing behind the
+ // doors, then a stair descending into the cliff (-X). A pair of sconces lights
+ // the doorway; a shader fade takes every surface to black with depth.
+ const passageLights=[]
  function createThreshold(){
-  const c=document.createElement('canvas');c.width=512;c.height=768
-  const g=c.getContext('2d'),stone=stoneMaps[1].image
-  g.fillStyle='#020711';g.fillRect(0,0,512,768)
-  function arch(k){
-   const left=320*(1-k),right=320+192*k,top=467*(1-k),bottom=467+301*k
-   g.beginPath();g.moveTo(left,bottom);g.lineTo(left,top+86*k);g.lineTo(left+86*k,top)
-   g.lineTo(right-86*k,top);g.lineTo(right,top+86*k);g.lineTo(right,bottom)
-  }
-  for(let n=0;n<8;n++){
-   const k=.77**n
-   arch(k);g.lineWidth=42*k;g.strokeStyle='rgba(18,42,54,'+k+')';g.stroke()
-   g.lineWidth=5*k;g.strokeStyle='rgba(67,132,153,'+k+')';g.stroke()
-   for(const x of [320-320*k,320+192*k]){
-    g.shadowBlur=28*k;g.shadowColor='#35baff';g.fillStyle='#a0edff'
-    g.fillRect(x-4*k,467-174*k,8*k,43*k);g.shadowBlur=0
+  const root=group('Inner passage'),X0=-.72,Z0=1.5,Z1=3.3,ZC=2.4
+  const landing=.62,run=.34,rise=.15,steps=11,end=X0-landing-steps*run-1.1
+  const floorAt=x=>{const d=X0-landing-x;return d<=0?0:-rise*min(steps,Math.ceil(d/run))}
+  // Own copy of the sandstone with full anisotropic filtering: the side walls are
+  // seen at a grazing angle, where the shared map would smear into streaks.
+  const wallMap=stoneMaps[0].clone();wallMap.anisotropy=renderer.capabilities.getMaxAnisotropy();wallMap.needsUpdate=true
+  const mat=std(0xb9c3c8,{fog:false,vertexColors:true,map:wallMap,bumpMap:wallMap,bumpScale:.02,roughness:.95})
+  const tread=std(0xffffff,{fog:false,vertexColors:true,map:stoneMaps[0],bumpMap:stoneMaps[0],bumpScale:.016,roughness:.88})
+  // Darken the final shaded colour (diffuse, specular and environment) with depth.
+  for(const m of [mat,tread]){
+   m.customProgramCacheKey=()=>'passage-depth'
+   m.onBeforeCompile=sh=>{
+    sh.vertexShader='varying float depthX;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndepthX=(modelMatrix*vec4(transformed,1.)).x;')
+    sh.fragmentShader='varying float depthX;\n'+sh.fragmentShader.replace('#include <opaque_fragment>','outgoingLight*=exp(-max(0.,'+X0.toFixed(2)+'-depthX)*1.0);\n#include <opaque_fragment>')
    }
-   const y=467+301*k
-   g.fillStyle='rgba(32,74,87,'+k+')';g.fillRect(320-320*k,y-14*k,512*k,14*k)
-   g.fillStyle='rgba(105,181,190,'+k+')';g.fillRect(320-320*k,y-14*k,512*k,2*k)
   }
-  g.globalCompositeOperation='multiply';g.globalAlpha=.5;g.drawImage(stone,0,0,512,768)
-  g.globalCompositeOperation='source-over';g.globalAlpha=1
-  const haze=g.createRadialGradient(320,467,0,320,467,286)
-  haze.addColorStop(0,'#59eaffaa');haze.addColorStop(.23,'#0a77ad73');haze.addColorStop(1,'#00294c00')
-  g.fillStyle=haze;g.fillRect(0,0,512,768)
-  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
-  const o=mesh(new T.PlaneGeometry(1.8,2.7),new T.MeshBasicMaterial({map:tex}),relic,'Inner threshold')
-  o.rotation.y=pi/2;o.position.set(-.704,1.233,2.4);o.visible=false
-  return o
+  function block(x0,x1,y0,y1,z0,z1,m=mat,tint=0x9fb4bd){
+   const w=x1-x0,geo=new T.BoxGeometry(w,y1-y0,z1-z0,max(1,Math.ceil(w/.25)),1,1)
+   geo.translate((x0+x1)/2,(y0+y1)/2,(z0+z1)/2)
+   // World-space UVs: every face tiles at the same scale, so nothing stretches.
+   {const P=geo.attributes.position,N=geo.attributes.normal,U=geo.attributes.uv,k=.38
+    for(let i=0;i<P.count;i++){
+     const nx=abs(N.getX(i)),ny=abs(N.getY(i)),x=P.getX(i),y=P.getY(i),z=P.getZ(i)
+     if(nx>.5)U.setXY(i,z*k,y*k);else if(ny>.5)U.setXY(i,x*k,z*k);else U.setXY(i,x*k,y*k)
+    }}
+   const p=geo.attributes.position,col=[],base=new C(tint)
+   for(let i=0;i<p.count;i++)col.push(base.r,base.g,base.b)
+   geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
+   const o=mesh(geo,m,root,'Passage stone');o.castShadow=false;return o
+  }
+  const bottom=-rise*steps-.6
+  // Landing and treads, each a solid block down to a common base.
+  block(X0-landing,X0+.02,bottom,0,Z0,Z1,tread,0xb7c2c4)
+  for(let i=0;i<steps;i++){
+   const xa=X0-landing-(i+1)*run,xb=X0-landing-i*run,y=-rise*(i+1)
+   block(xa,xb+.01,bottom,y,Z0,Z1,tread,0xb7c2c4)
+   block(xa+.02,xb-.02,y,y+.012,Z0+.04,Z1-.04,tread,0x7d8b8e) // worn nosing
+  }
+  block(end,X0-landing-steps*run,bottom,-rise*steps,Z0,Z1,tread,0xb7c2c4)
+  // Side walls, stepped ceiling and the closing wall far in the dark.
+  const seg=.3
+  for(let x=X0;x>end;x-=seg){
+   const xa=max(end,x-seg),f=floorAt(xa+seg/2)
+   block(xa,x,f+2.62,f+2.95,Z0-.22,Z1+.22,mat,0x7f949c)
+  }
+  // Each side wall is one continuous slab, so no seams show on its face.
+  for(const [za,zb] of [[Z0-.22,Z0],[Z1,Z1+.22]])block(end,X0,bottom-1,2.95,za,zb)
+  block(end-.25,end,bottom-1,1,Z0-.22,Z1+.22,mat,0x000000)
+  // Ribs every few steps, slightly proud of the wall.
+  for(let i=0;i<3;i++){
+   const x=X0-.55-i*1.2,f=floorAt(x)
+   for(const z of [Z0+.05,Z1-.05])block(x-.09,x+.09,f,f+2.62,z-.05,z+.05,mat,0x8aa0a6)
+   block(x-.09,x+.09,f+2.5,f+2.62,Z0,Z1,mat,0x8aa0a6)
+  }
+  // Sconces just inside the doorway.
+  const flame=new T.MeshBasicMaterial({color:0xbdf3ff})
+  for(const z of [Z0+.09,Z1-.09]){
+   block(X0-.42,X0-.24,1.42,1.5,z-.07,z+.07,mat,0x6f7f84)
+   const f=mesh(new T.SphereGeometry(.05,12,8),flame,root,'Sconce glow');f.position.set(X0-.33,1.58,z);f.scale.y=1.4
+  }
+  for(const z of [Z0+.25,Z1-.25]){
+   const l=new T.PointLight(0x8fe6ff,0,3.2,1.6);l.position.set(X0-.4,1.65,z);root.add(l);passageLights.push(l)
+  }
+  // Soft haze in the doorway, fading inward.
+  const hc=document.createElement('canvas');hc.width=hc.height=128
+  const hg=hc.getContext('2d'),grad=hg.createRadialGradient(64,64,0,64,64,64)
+  grad.addColorStop(0,'#7fe4ff55');grad.addColorStop(1,'#00000000');hg.fillStyle=grad;hg.fillRect(0,0,128,128)
+  const haze=mesh(new T.PlaneGeometry(1.7,2.4),new T.MeshBasicMaterial({map:new T.CanvasTexture(hc),transparent:true,depthWrite:false,blending:T.AdditiveBlending}),root,'Doorway haze')
+  haze.rotation.y=pi/2;haze.position.set(X0-.5,1.2,ZC)
+  // Hollow the cliff mass where the passage runs. Only fragments inside the
+  // corridor box are cut, so the facade and everything outside stay intact.
+  const hollow=[new T.Plane(new V(1,0,0),-(X0-.02)),new T.Plane(new V(-1,0,0),end-.3),
+   new T.Plane(new V(0,0,-1),Z0-.2),new T.Plane(new V(0,0,1),-(Z1+.2)),
+   new T.Plane(new V(0,1,0),-3),new T.Plane(new V(0,-1,0),bottom-1)]
+  const cliffParts=new Set(['Basalt pillars','Ivy','Moss cushions','Split leaves','Tree ferns'])
+  scene.traverse(o=>{
+   if(!o.isMesh||!cliffParts.has(o.name)||o.material.clippingPlanes)return
+   o.material.clippingPlanes=hollow;o.material.clipIntersection=true;o.material.needsUpdate=true
+  })
+ relic.add(root);root.visible=false
+  return root
  }
  function prepareGate(){
   doors=relic.children.filter(o=>o.userData.side)
@@ -94,6 +162,9 @@
  }
  function setOpening(amount){
   passage.visible=amount>0
+  for(const l of passageLights)l.intensity=2.2*amount
+  const recess=relic.getObjectByName('Recess behind the seal')
+  if(recess)recess.visible=amount<=0
   for(const d of doors){
    d.position.z=2.4-d.userData.side*(.454+.904*amount)
    d.visible=amount<1
@@ -115,12 +186,14 @@
  function step(a){
   if(!activeStudy||window.objectEditor.editing||opening!==null||lit.has(a.id))return
   if(!a.pair.length){
+   say('runePuzzleWrong')
    clearMarks()
    walker.cancelDestination()
    a.age=0
    return
   }
   a.age=0
+  say('runePuzzleCorrect',lit.size)
   lit.add(a.id)
   if(lit.size===alphabet.length){
    opening=0;status('石門開啟中')
@@ -192,5 +265,5 @@
    }
   }
  }
- window.sealPuzzle={update}
+ window.sealPuzzle={update,get voiceContext(){return voiceCtx}}
 }

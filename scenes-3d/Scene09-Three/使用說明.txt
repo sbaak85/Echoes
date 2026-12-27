@@ -18,7 +18,7 @@ src/ambience.js 使用 Web Audio 合成瀑布、水泡、溪流、風與遠處�
 #gate    版本 A  星印石門，左右各 8 個鏡像刻文，共 16 個。預設場景保留這版。
 #gate-b  版本 B  階梯石門，方折刻文與青綠菱形封印。
 #gate-c  版本 C  月蝕拱門，弧形刻文與星軌。
-近景會淡化門前水簾，B、C 另外降低水花亮度以便看清底部。全景用 #scene-a、#scene-b、#scene-c。
+試玩與近景皆保留完整水簾，B、C 近景僅降低底部水花亮度。全景用 #scene-a、#scene-b、#scene-c。
 版本 A 的來源在 src/sanctuary.js，版本 B、C 及切換邏輯在 src/sanctuary-variants.js。
 
 踩磚試玩
@@ -27,3 +27,14 @@ src/ambience.js 使用 Web Audio 合成瀑布、水泡、溪流、風與遠處�
 踩中 8 個不同的有效字會開門。途中踩錯會熄滅所有刻印並取消自動行走，角色留在原地。
 主角為 3D 角色 Holt（重建時需有 scenes-3d/_shared/holt/Holt-game.glb）。點地面、WASD 或左搖桿走動，按住 Shift 或 L2 小跑。點地時沿直線走，並停在點選的位置，避免誤踩旁邊的字。網址用 #capsule 可改回膠囊。
 做法、配置與測試請見 ../../docs/daily-summaries/2026-12-15-四場景更新與Scene09石門謎題做法.md
+
+入口的泥土地面
+入口平台與上層石道底下是立體石磚，上面蓋一層 Scene_6 的泥土與草，往樓梯方向變薄，到樓梯前完全露出地磚。
+貼圖由 entrance-soil.cjs 畫出（需要 sharp）：assets/entrance-soil.jpg 是顏色，entrance-relief.jpg 的紅色是起伏、綠色是泥土厚度。
+要調整露出的石磚多寡，改 entrance-soil.cjs 的 depth 與 band，執行後再執行 node build.cjs。
+平台的範圍是 src/approach.js 的 landingRects，四處花圃與可行走範圍在 buildLanding。改了範圍，entrance-soil.cjs 的 X0、X1、Z0、Z1 要一起改。
+
+踩符文的音效
+由 AudioEventManager 管理：runePuzzleCorrect（踩對，8 個檔案依踩對的順序播放）與 runePuzzleWrong（踩錯）。
+在那裡換 mp3、調音量、延遲或淡入淡出後，要在這個資料夾執行 node build.cjs，場景才會更新。
+原始音效由 rune-sounds.cjs 產生（需要 Chrome 與 Blender）；再次執行會覆寫 Assets/Audio 與 public/audio 裡的這 9 個檔案。

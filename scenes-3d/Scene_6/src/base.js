@@ -79,6 +79,8 @@ const commonShader=(m,wind=false)=>{
    float landing=smoothstep(12.,15.8,-p.z)*smoothstep(-1.8,.5,p.y)*(1.-smoothstep(3.5,5.2,abs(p.x+5.6)));
    canopy*=1.-.84*landing;
    edge*=1.-.88*landing;
+   // The west arm reaches past the mist's inner ring as well.
+   edge*=1.-.86*smoothstep(8.5,11.,p.z)*smoothstep(-2.6,.2,p.y)*(1.-smoothstep(-2.6,-1.6,p.x))*smoothstep(-11.5,-10.2,p.x);
    blue*=1.-.86*landing;
    outgoingLight*=mix(vec3(1.),vec3(.22,.34,.52),canopy)*(1.-.61*edge);
    outgoingLight*=mix(vec3(.77,.85,.96),vec3(1.04,1.01,1.),smoothstep(-.28,.85,wide));

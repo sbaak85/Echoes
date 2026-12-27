@@ -41,7 +41,7 @@ function createWalker(onStep){
  function enable(on){
   enabled=actor.visible=on
   controls.mouseButtons=on?{LEFT:null,MIDDLE:T.MOUSE.PAN,RIGHT:T.MOUSE.ROTATE}:originalButtons
-  controls.maxTargetRadius=on?13:5.5
+  controls.maxTargetRadius=on?20:5.5
   canvas.setAttribute('aria-label',on?'水簾遺跡。點地或按住行走，連點兩下慢跑過去，右鍵拖曳旋轉，滾輪縮放。手把左搖桿移動，右搖桿控制游標。':originalLabel)
   if(on)document.body.append(overlay)
   else{overlay.remove();canvas.style.cursor='';clear()}

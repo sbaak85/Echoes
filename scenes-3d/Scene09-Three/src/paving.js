@@ -27,7 +27,8 @@ const carvePaver=(()=>{
   pen.setTransform(1,0,0,1,0,0)
   pen.fillStyle='#000';pen.fillRect(0,0,N,N)
   const scale=N*.0071/span
-  pen.setTransform(scale,0,0,scale,N/2,N/2)
+  // Rotate a quarter turn so each glyph's top faces the lower right of the default view.
+ pen.setTransform(0,-scale,scale,0,N/2,N/2)
   pen.lineCap=scriptGlyphs.lineCap;pen.lineJoin=scriptGlyphs.lineJoin
   for(const [offset,shade] of [[6,48],[4,120],[2,198],[0,255]]){
    pen.strokeStyle='rgb('+shade+','+shade+','+shade+')'

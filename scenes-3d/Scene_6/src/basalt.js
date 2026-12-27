@@ -1,7 +1,11 @@
 const surfaces=stoneMaps.map((map,i)=>new Batch(commonShader(std(0xffffff,{map,vertexColors:true,bumpMap:map,bumpScale:[.027,.055,.024,.018][i],side:T.DoubleSide})),ruins,['Weathered paving','Basalt pillars','Moss cushions','Verdigris'][i]))
 
 // Irregular chamfered prismatic bedrock. All y coordinates are the top elevation.
-function slab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1){
+let renewing=false
+const changed=[...layout.renewed.east,...layout.renewed.west]
+const dropped=(x,z)=>!renewing&&changed.some(([a,b,c,d])=>x>a&&x<c&&z>b&&z<d)
+function slab(x,z,...rest){muted=dropped(x,z);cutSlab(x,z,...rest);muted=false}
+function cutSlab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1){
  const a=w*.5,b=d*.5,cut=min(w,d)*rough
  const top=surfaces[kind],side=surfaces[wall],sx=r(0,2),sz=r(0,2),wide=min(w,d), bevel=min(.035,h*.14,wide*.102)
  const seam=[[a-cut,b],[-a+cut,b],[-a,b-cut],[-a,-b+cut],[-a+cut,-b],[a-cut,-b],[a,-b+cut],[a,b-cut]]
@@ -43,8 +47,8 @@ function slab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1){
  }
 }
 const foliage=[],trails=[]
-function plants(x,y,z,s,k=0){foliage.push([x,y,z,s,k])}
-function vine(x,y,z,len,side=0){trails.push([x,y,z,len,side])}
+function plants(x,y,z,s,k=0){foliage.push([x,y,z,s,k,dropped(x,z)])}
+function vine(x,y,z,len,side=0){trails.push([x,y,z,len,side,dropped(x,z)])}
 function patch(x,y,z,size){
  for(let k=0;k<6;k++){
   const m=size*r(.39,1.49)

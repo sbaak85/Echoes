@@ -26,13 +26,12 @@ function frameGate(){
  const study=/^#gate(?:-[abc])?$/i.test(location.hash)
  showSeal(location.hash)
  const tiles=walkPreview()
- veilStudy.value=study||tiles?1:0
  sprayStudy.value=study&&currentSeal!=='A'?.22:1
  home()
  document.title=tiles?'水簾遺跡 · 石門與刻文地磚 | Scene 09':'水簾遺跡 · 石門 '+currentSeal+' | Scene 09'
  if(tiles){
-  // Frame the entrance at the far end of the upper path, where the capsule starts.
-  controls.target.set(-1.6,1.82,-7.2)
+  // Keep both planted banks of the upper landing in the starting view.
+  controls.target.set(-1.7,1.82,-7.85)
   camera.position.copy(controls.target).add(new V(20,20*Math.SQRT2,20))
   camera.zoom=min(camera.top/5.39,camera.right/5.74)
   camera.updateProjectionMatrix();controls.update()
@@ -56,6 +55,7 @@ function render(){
  }
  if(window.sceneAudio&&(!walkPreview()||window.objectEditor?.editing))pollPad()
  controls.update()
+ swayApproach(time.value)
  window.sealPuzzle?.update(dt)
  for(const s of pointScale)s.value=renderer.domElement.height/(camera.top-camera.bottom)*camera.zoom
  renderer.render(scene,camera)

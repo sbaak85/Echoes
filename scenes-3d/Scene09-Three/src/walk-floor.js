@@ -12,10 +12,13 @@ function walkFloor(){
   for(let i=1;i<n;i++)if(!fits(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false
   return true
  }
- // Corners at the T junction and both landings. Route only when the
+ // Corners at the T junction, landings and entrance throat. Route only when the
  // straight line would cross a gap, never around incorrect symbols.
  const corners=[[3.36,1.53],[3.36,2.74],[3.36,-.22],[3.36,-1.42],
-  [1.32,-.77],[2.53,-1.39],[1.23,-2.13],[1.23,-3.59],[-1.33,-2.22],[-1.33,-3.72]]
+  [1.32,-.77],[2.53,-1.39],[1.23,-2.13],[1.23,-3.59],[-1.33,-2.22],[-1.33,-3.72],
+  [approachPath.x1+.26,approachPath.z2-.28],[approachPath.x2-.26,approachPath.z2-.28],
+  [-2.68,approachPath.z2-.28],[-1.32,approachPath.z2-.28],
+  [-3.09,-12.3],[-.72,-12.3],[-.72,-12.8],[-1.34,-14.6],[-.42,-14.6],[-.42,-15.1],[-.26,-14.75]]
   .map(([x,z])=>({x,z})).filter(p=>fits(p.x,p.z))
  const links=corners.map(a=>corners.filter(b=>a!==b&&visible(a,b)))
  function route(from,to){

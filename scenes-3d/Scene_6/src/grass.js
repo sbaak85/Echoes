@@ -2,9 +2,9 @@
 {
  const tufts=new Batch(commonShader(std(0xffffff,{vertexColors:true,side:T.DoubleSide}),true),jungle,'Wind in grass')
  const cv=meadow.image,n=cv.width,pixel=cv.getContext('2d').getImageData(0,0,n,n).data
- for(let j=0;j<16400;j++){
-  let x=r(-9.2,13.25),z=r(-14.81,10.96)
-  if(!inside(x,z))continue
+ function sow(count,x1,z1,x2,z2,area){for(let j=0;j<count;j++){
+  let x=r(x1,x2),z=r(z1,z2)
+  if(!inside(x,z,area)||dropped(x,z))continue
   let u=floor((x+16)*n/32),v=floor((z+16)*n/32)
   let p=(v*n+u)*4,a=pixel[p],b=pixel[p+1],c=pixel[p+2]
   const cluster=sin(x*3+z+sin(z*3.31))+cos(z*2.82+x*.75)+.51*sin(z*8.17+x*5.1)
@@ -22,6 +22,10 @@
    tufts.v([X+bx,s,Z+bz],[0,0],co.clone().multiplyScalar(1.43),.192*s)
    tufts.quad(i,i+1,i+3,i+2);tufts.tri(i+2,i+3,i+4)
   }
- }
+ }}
+ sow(16400,-9.2,-14.81,13.25,10.96)
+ renewing=true
+ for(const [a,b,c,d] of [layout.renewed.east[0],layout.renewed.west[0]])sow(floor((c-a)*(d-b)*28),a,b,c,d,island)
+ renewing=false
  const meshTufts=tufts.flush(false,true)
 }

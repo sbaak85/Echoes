@@ -1,10 +1,17 @@
 // Receding spires at the edge of the gorge. Keep the playable terraces unobstructed.
 for(let i=0;i<128;i++){
  let a=tau*(i/128),radius=r(10.6,18.5)
- const x=cos(a)*radius,z=sin(a)*radius
- const h=x+z>1?r(-9,-6.75):r(-4,6)
- rock(x,h,z,r(1.34,3),r(1.34,3),h+25,false)
- if(h>-2&&r()<.75)plants(x,h,z,r(.56,1.61),0)
+ const x=cos(a)*radius
+ let z=sin(a)*radius
+ // Pull distant spires beyond the new landing without rerolling the scenery.
+ if(x>-6.5&&x<2.5&&z< -8&&z> -14.5)z-=4.7
+ const h=x+z>1?r(-9,-6.75):r(-4,6),w=r(1.34,3),d=r(1.34,3)
+ // Nothing may stand in the entrance landing, nor rise in front of it.
+ let y=h
+ if(x+w/2>-6.6&&x-w/2<2.65&&z+d/2>-17.6&&z-d/2< -9.5)z=-17.7-d/2-clamp((-9.5-z)/9)*3.4
+ else if(x>2.4&&z< -8)y=min(h,1+(x-w/2-2.6)*1.41)
+ rock(x,y,z,w,d,y+25,false)
+ if(h>-2&&r()<.75)plants(x,y,z,r(.56,1.61),0)
 }
 for(let i=0;i<32;i++){
  let x=r(-9.55,-4.05),z=r(-6.86,.25),y=r(2.48,6.22)
@@ -124,6 +131,10 @@ for(let [x,z,h,w] of boulders){
 for(const [x,y,z,s] of foliage.slice(-28))slab(x,z,s*.67,s*.66,y,12,1,.195,.8)
 rock(.35,.99,.18,.71,.63,10)
 seed=oldRng
+const originalPlants=foliage.length,originalTrails=trails.length
+buildApproach()
+const approachPlants=foliage.length,approachTrails=trails.length
+buildLanding()
 for(const s of surfaces)s.flush()
 const leaves=leafMaps.map((map,i)=>new Batch(commonShader(std(0xffffff,{map,vertexColors:true,alphaTest:.47,side:T.DoubleSide,roughness:.59,emissive:i===3?0x112d44:0x071d0e,emissiveMap:map}),true),jungle,['Split leaves','Tree ferns','Ivy','Night lilies'][i]))
 const stems=new Batch(commonShader(std(0xffffff,{vertexColors:true,side:T.DoubleSide}),true),jungle,'Trailers')
@@ -180,7 +191,8 @@ function bloom(x,y,z,s){
   glow(...v,s*.48,0x00eaff,.78)
  }
 }
-for(let [x,y,z,s,k] of foliage){
+function populateBank(rosettes,vines,approach=false){
+for(let [x,y,z,s,k] of rosettes){
  const count=k===2?6:k===3?16:12,a=r(0,tau)
  for(let j=0;j<count;j++){
   let q=j/count,theta=a+2.39996*j,t=k
@@ -189,9 +201,9 @@ for(let [x,y,z,s,k] of foliage){
   let l=s*(1-q*.35)*r(.71,1.12)
   blade(t,x,y-.025*s,z,l,l*r(.36,.58),theta,.58+q*1.1,r(1.36,2.15),r(-.82,.82),k===1?.85:k===2?1.62:1.14)
  }
- if(k===3)bloom(x,y,z,s)
+ if(k===3)(approach?approachBloom:bloom)(x,y,z,s)
 }
-for(let [x,y,z,s,dir] of trails){
+for(let [x,y,z,s,dir] of vines){
  let pts=[],n=1+floor(s/.082),ph=r(0,tau)
  for(let i=0;i<=n;i++){
   let t=i/n,d=.088+.066*sin(t*pi),a=.054*sin(t*6+ph)
@@ -200,5 +212,15 @@ for(let [x,y,z,s,dir] of trails){
   if(i<n)blade(2,...p,r(.125,.25)*(1-.5*t),r(.05,.108)*(1-.47*t),dir?pi*.5+(-1)**i*1.18:(-1)**i*1.04,r(-.51,.52),1.4,r(-.5,.5),r(1.04,2.6),2)
  }
  cord(pts,.012,new C(0x587828))
+}
+}
+populateBank(foliage.slice(0,originalPlants),trails.slice(0,originalTrails))
+{
+ const saved=seed
+ seed=60973
+ populateBank(foliage.slice(originalPlants,approachPlants),trails.slice(originalTrails,approachTrails),true)
+ seed=61637
+ populateBank(foliage.slice(approachPlants),trails.slice(approachTrails),true)
+ seed=saved
 }
 for(let g of [...leaves,stems])g.flush(true,true)

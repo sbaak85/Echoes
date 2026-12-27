@@ -1,5 +1,5 @@
 // Deterministic albedo, micro-height, patina and sky maps. No level screenshot projected onto the model.
-const sharp=require('sharp')
+const sharp=require('sharp'),fs=require('fs')
 const {sin,cos,floor,abs,max,min,sqrt,pow,hypot,PI,exp}=Math
 const sat=x=>min(1,max(0,x)), smooth=t=>(t=sat(t),t*t*(3-2*t)), lerp=(a,b,q)=>a+(b-a)*q
 let seed=33777
@@ -21,11 +21,21 @@ function fb(x,y,n=5){
 }
 function rgba(p,i,a,b,c,d=255){p[i]=min(255,max(0,a));p[i+1]=min(255,max(0,b));p[i+2]=min(255,max(0,c));p[i+3]=min(255,max(0,d))}
 const img=(bytes,w,h,c=4)=>sharp(bytes,{raw:{width:w,height:h,channels:c}})
-const write=(file,buffer,n,m=n,q=95)=>img(buffer,n,m).jpeg({quality:q,chromaSubsampling:'4:4:4'}).toFile('assets/'+file+'.jpg')
+const write=(file,buffer,n,m=n,q=95)=>img(buffer,n,m).jpeg({quality:q,chromaSubsampling:'4:4:4'}).toBuffer().then(b=>fs.writeFileSync('assets/'+file+'.jpg',b))
 // The trail follows the actual crossing, observation ledge, ramp and cargo area.
 // Distances are measured continuously over the island, never in per-tile UVs.
-const {trails:routes,pitch,walls,towers}=require('./layout.cjs')
-const trails=routes.map(([x,z,X,Z,a,b])=>[x,z,X-x,Z-z,1/((X-x)**2+(Z-z)**2),a,b-a])
+const layout=require('./layout.cjs'),{pitch,renewed}=layout
+const prepare=routes=>routes.map(([x,z,X,Z,a,b])=>[x,z,X-x,Z-z,1/((X-x)**2+(Z-z)**2),a,b-a])
+let trails,walls,towers,cracks
+// Distance to the nearest crack, negative inside it; each one narrows away from the break.
+function split(x,z){
+ let best=9
+ for(const line of cracks)for(let j=0;j<line.length-1;j++){
+  const [a,b]=line[j],[c,d]=line[j+1],l=(c-a)**2+(d-b)**2,t=sat(((x-a)*(c-a)+(z-b)*(d-b))/l)
+  best=min(best,hypot(x-a-t*(c-a),z-b-t*(d-b))-lerp(.024,.002,(j+t)/(line.length-1)))
+ }
+ return best
+}
 function trace(x,z){
  let dst=20
  for(let j=0;j<trails.length;j++){
@@ -36,7 +46,7 @@ function trace(x,z){
  return dst
 }
 async function earth(){
- const n=4096,world=32
+ const n=4096,world=32,far=cracks.length?16:12
  const buf=Buffer.alloc(n*n*4),relief=Buffer.alloc(n*n),veg=Buffer.alloc(n*n)
  let moss=await sharp('assets/materials.png').extract({left:7,top:634,width:610,height:610}).removeAlpha().raw().toBuffer()
  const tile=await sharp('assets/materials.png').extract({left:7,top:7,width:610,height:610}).removeAlpha().raw().toBuffer()
@@ -53,7 +63,7 @@ async function earth(){
  const sample=x=>abs(floor((x+61000)%1218)-609)
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const x=i*world/n-16,z=j*world/n-16,idx=i+j*n
-  if(x<-10||z>12||x>14)continue
+  if(x<-10||z>far||x>14)continue
   const cat=fb(.24*x+31,z*.24,5),wet=fb(.54*x-84,z*.54,6)
   const f=fb(x*1.43+13,z*1.51+6,5),b=fb(x*6,z*6,4),g=fb(29*x,29*z,3)
   const m=3*(sample(i*1.54+cat*61+f*10)+610*sample(j*1.71+wet*56+g*3))
@@ -82,6 +92,10 @@ async function earth(){
   red=lerp(red,27+tile[k]*tint*.87+drift,cover)
   green=lerp(green,29+tile[k+1]*tint*.89+drift,cover)
   blue=lerp(blue,36+tile[k+2]*tint*.93+drift,cover)
+  if(cracks.length&&x>2&&z<-5){
+   const gash=split(x+.17*f+.07*b+.016*g,z+.15*wet+.09*fb(x*5+7,z*5,4)-.016*g)+.013*g+.011*b,k=1-smooth(gash/.016),chip=smooth((.055-gash)/.055)*(1-k)
+   red=lerp(red+chip*17,15,k);green=lerp(green+chip*15,15,k);blue=lerp(blue+chip*12,21,k)
+  }
   const shadow=1-occlusion[idx]
   red*=shadow;green*=shadow;blue*=shadow
   if(d<.64&&abs(x)<11){let zone=min(2,floor(band*3));stats[zone]+=cover;sum[zone]++}
@@ -119,7 +133,27 @@ async function earth(){
   }
  }
  console.log("Road exposure",stats.map((v,i)=>v/sum[i]))
- await Promise.all([write('meadow',buf,n,n,91),img(relief,n,n,1).jpeg({quality:88}).toFile('assets/ground-relief.jpg')])
+ return {n,world,buf,relief}
 }
-
-earth().catch(e=>{console.error(e);process.exitCode=1})
+// Paint the ground as first laid out, then once more with the two renewed ends, and keep the
+// second painting only inside their windows. The rest stays exactly as it was.
+async function main(){
+ const start=seed
+ ;({trails:trails,walls,towers}=layout);trails=prepare(trails);cracks=[]
+ const old=await earth()
+ seed=start
+ const gone=a=>renewed.cut.some(c=>c.every((v,i)=>v===a[i]))
+ const [x1,z1,x2,z2]=renewed.east[0]
+ trails=prepare([...layout.trails.filter(t=>!gone(t)),...renewed.trails])
+ // The parapet on the broken arm stops where the ground does.
+ walls=[...layout.walls.map(w=>w[0]>x1&&w[0]<x2&&w[3]<z2&&w[3]>z1?[w[0],w[1],w[2],z2-.35,...w.slice(4)]:w),...renewed.walls]
+ towers=[...layout.towers,...renewed.towers];cracks=renewed.cracks
+ const now=await earth(),{n,world}=old
+ for(const [a,b,c,d] of renewed.windows)for(let v=max(0,floor((b+16)*n/world));v<min(n,(d+16)*n/world);v++)for(let u=max(0,floor((a+16)*n/world));u<(c+16)*n/world;u++){
+  const x=u*world/n-16,z=v*world/n-16,k=smooth(min(x-a,c-x,z-b,d>=16?9:d-z)/renewed.soft),i=u+v*n
+  for(let j=0;j<4;j++)old.buf[i*4+j]=lerp(old.buf[i*4+j],now.buf[i*4+j],k)
+  old.relief[i]=lerp(old.relief[i],now.relief[i],k)
+ }
+ await Promise.all([write('meadow',old.buf,n,n,91),img(old.relief,n,n,1).jpeg({quality:88}).toBuffer().then(b=>fs.writeFileSync('assets/ground-relief.jpg',b))])
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

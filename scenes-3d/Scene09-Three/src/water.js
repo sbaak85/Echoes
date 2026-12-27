@@ -1,6 +1,6 @@
-const veilStudy={value:0},sprayStudy={value:1}
+const sprayStudy={value:1}
 const waterNoise=`
-uniform float t,study;
+uniform float t;
 varying vec2 flow;
 varying vec3 pos;
 float hash(vec2 p){
@@ -20,7 +20,7 @@ const colors=`
 `
 function water(g,vert,frag,alpha,name){
  let mat=new T.ShaderMaterial({
-  uniforms:{t:time,study:veilStudy},side:T.DoubleSide,transparent:alpha,depthWrite:!alpha,
+  uniforms:{t:time},side:T.DoubleSide,transparent:alpha,depthWrite:!alpha,
   vertexShader:waterNoise+'void main(){flow=uv;pos=position;'+vert+' gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);}',
   fragmentShader:waterNoise+'void main(){'+frag+colors+'}'})
  let obj=mesh(g,mat,river,name);obj.renderOrder=alpha?2:0;return obj
@@ -88,19 +88,21 @@ function cascade(x,y,z,width,height,reach,turn=false){
  float b=fbn(vec2(s*117.,v*12.-t*speed*10.1));
  float finer=n(vec2(s*273.,v*24.-t*speed*22.));
  float g=n(vec2(s*19.,t*.42));
- float gate=smoothstep(.11,.26,u)*(1.-smoothstep(.71,.92,u))*smoothstep(.26,.57,v);
  float foam=pow(1.-v,6.)*.85+smoothstep(.91,1.,v);
  float density=a*.61+b*.28+g*.23+finer*.13;
+ // The upper sheet thins as it accelerates. Its strands depend only on the
+ // water, across the entire width. Keep the lower cascades' original profile.
+ float thinning=${turn?'smoothstep(.11,.26,u)*(1.-smoothstep(.71,.92,u))*smoothstep(.26,.57,v)':
+ 'smoothstep(.12,.59,v)*(1.-.62*smoothstep(.61,.89,density))'};
  vec3 blue=mix(vec3(.008,.079,.275),vec3(.055,.42,.86),smoothstep(.29,.9,density));
- float white=smoothstep(.58,.94,density+.28*foam+0.11*abs(sin(u*14.))-.08*gate);
+ float white=smoothstep(.58,.94,density+.28*foam+0.11*abs(sin(u*14.))-.08*thinning);
  vec3 lum=mix(blue,vec3(.68,1.,1.2),white*white);
  float glitter=smoothstep(.83,.94,finer*b+.19*a);
  lum+=vec3(.38,.76,1.)*(glitter+pow(max(.0,b-.27),4.)*3.);
- float alpha=clamp(.26+density*.73+.36*foam+glitter-.39*gate,.125,1.)*smoothstep(0.,.017,min(u,1.-u));
+ float alpha=clamp(.26+density*.73+.36*foam+glitter-.39*thinning,.125,1.)*smoothstep(0.,.017,min(u,1.-u));
  float lace=abs(sin(79.*s+2.6*a+1.92*b+v*4.8));
  lum+=vec3(.36,.67,1.)*(1.-smoothstep(.00,.119,lace))*(.36+.66*b);
  lum=mix(lum,vec3(.001,.023,.076),smoothstep(1.98,5.7,-pos.y));
- ${turn?'':'alpha*=1.-.96*study*smoothstep(.045,.215,u)*(1.-smoothstep(.76,.94,u));'}
  gl_FragColor=vec4(lum,alpha);
  `,true,'Veil')
 }
