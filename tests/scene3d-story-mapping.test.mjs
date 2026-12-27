@@ -1,4 +1,4 @@
-// The 3D placement of Scene_2, Scene_3 and Scene_6 must offer exactly the stories the 2D map offers, at every quest step.
+// The 3D placement of Scene_2, Scene_3, Scene_6 and the ship must offer exactly the stories the 2D map offers, at every quest step.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -20,14 +20,17 @@ const inside = (p, poly) => poly.reduce((hit, a, i) => {
 // dialogue lives on in scene-exit-002, which is placed.
 const LEFT_OUT = { map_scene_06B: ["scene6-interaction-022"] };
 
-for (const map of ["map_test01", "map_test02", "map_scene_06B"]) {
+for (const map of ["map_test01", "map_test02", "map_scene_06B", "ship_interior"]) {
 const data = sceneData(map);
 const { records, layout } = data;
 const leftOut = LEFT_OUT[map] ?? [];
+// A story told by a crew member needs no zone of its own: it is reached where that person stands.
+const told = layout.npcs.map((npc) => ({ label: npc.label, storyIds: records.interactables.filter((r) => npc.storyIds.includes(r.npcId)).map((r) => r.id) }))
+  .filter((zone) => zone.storyIds.length);
 
 test(map + ": every 2D record is placed exactly once in 3D and nothing dangles", () => {
   for (const [kind, list] of Object.entries(records)) {
-    const linked = layout[kind].flatMap((item) => item.storyIds);
+    const linked = [...layout[kind], ...(kind === "interactables" ? told : [])].flatMap((item) => item.storyIds);
     assert.deepEqual([...linked].sort(), list.map((record) => record.id).filter((id) => !leftOut.includes(id)).sort(), kind);
   }
 });
@@ -46,7 +49,7 @@ test(map + ": clicking an object gives the same story as the 2D map at every que
   const covered = new Set();
   story.steps.forEach((step, index) => {
     story.setStep(index);
-    for (const placement of layout.interactables) {
+    for (const placement of [...layout.interactables, ...told]) {
       const chosen = story.interaction(placement.storyIds, true);
       if (!chosen) continue;
       covered.add(chosen.id);

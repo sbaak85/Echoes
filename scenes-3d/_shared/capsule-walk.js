@@ -417,6 +417,9 @@ void main(){
  // cfg.interactKey: keyboard key for the nearest interaction; null turns it off (default 'e').
  const interactKey=cfg.interactKey===undefined?'e':cfg.interactKey&&cfg.interactKey.toLowerCase()
  let pending=null,busy=false,staged=null
+ // Set while the 2D game runs this scene as its map (Ship_Interior/src/hosted.js): the game reads the keys, the
+ // pointer and the pad, and draws its own cursor, hints and prompts; here he only walks. {x,y,mag,keys,fast}.
+ let host=null
  // The scene can hold the player still, for example while dialogue is open.
  const stopped=()=>busy||!!staged||!!hooks.locked?.()
  const val=v=>typeof v==='function'?v():v
@@ -537,7 +540,7 @@ void main(){
  const walkZoom=()=>Math.max(controls.minZoom,Math.min(controls.maxZoom,camera.top/(cfg.half||5.4)))
  // Keep the camera's direction; centre on the capsule at a walking scale.
  function recenter(){
-  if(!live())return
+  if(!live()||host)return
   const shift=feet.clone().setY(feet.y+.5).sub(controls.target)
   controls.target.add(shift);camera.position.add(shift)
   camera.zoom=walkZoom()
@@ -550,12 +553,12 @@ void main(){
   controls.touches=on?{ONE:null,TWO:T.TOUCH.DOLLY_ROTATE}:originalTouches
   controls.maxTargetRadius=on?Infinity:originalRadius
   canvas.setAttribute('aria-label',on?cfg.label+'。點地或按住行走，連點兩下慢跑過去，WASD 或方向鍵移動，右鍵拖曳旋轉，中鍵平移，滾輪縮放。手把左搖桿移動，右搖桿控制游標，A 確認。':originalLabel||'')
-  if(on)document.body.append(overlay)
+  if(on){if(!host)document.body.append(overlay)}
   else{overlay.remove();canvas.style.cursor='';clear()}
  }
  function go(p,show=true){
   if(stopped())return
-  const it=pickInteractable(p.x,p.y)
+  const it=host?null:pickInteractable(p.x,p.y)
   if(it){approach(it,show?p:null,true);return}
   pending=null
   const goal=pick(p.x,p.y)
@@ -575,7 +578,7 @@ void main(){
   if(held.age<POINTER_HOLD_INDICATOR_DELAY_SECONDS)return
   // Pressed on something to use: go on to it, unless the pointer is dragged away.
   if((pending||busy)&&Math.hypot(p.x-held.x,p.y-held.y)<=4)return
-  if(document.elementFromPoint(p.x,p.y)!==canvas)return
+  if(!host&&document.elementFromPoint(p.x,p.y)!==canvas)return
   const goal=pick(p.x,p.y),apart=(a,b)=>b?Math.hypot(a.x-b.x,a.z-b.z)+Math.abs(a.y-b.y):Infinity
   if(!goal||apart(goal,held.goal)<.005)return
   // Braking for the spot under the pointer: only a real move of it sets him off again.
@@ -607,6 +610,17 @@ void main(){
   lastPress={x:p.x,y:p.y,t:now,twice};dashEnds=twice?Infinity:now+400;return twice
  }
  function start(p,id){if(stopped())return;dash=pressedTwice(p)||dash;aim=null;held={p,id,age:0,retarget:0,x:p.x,y:p.y};go(p)}
+ // The same press, decided by the host: on something to use, on a spot he should go to, or on the ground.
+ function press(p,it=null,spot=null){
+  if(stopped()||!grid)return false
+  dash=pressedTwice(p)||dash;aim=null
+  held=spot?null:{p:{x:p.x,y:p.y},id:'host',age:0,retarget:0,x:p.x,y:p.y}
+  if(it)return approach(it,null,true)
+  if(!spot){go(p,false);return path.length>0}
+  pending=null;arriving=false
+  const node=nearest(spot.x,spot.z,spot.y,.6);path=node<0?[]:routeTo({...centre(node),node});return path.length>0
+ }
+ function hold(p){if(!held)return;if(p){held.p.x=p.x;held.p.y=p.y}else held=null}
  function movePointer(e){mouse.x=e.clientX;mouse.y=e.clientY;over=true}
  canvas.addEventListener('pointerdown',e=>{
   if(!live()||e.button!==0||!e.isPrimary)return
@@ -639,7 +653,22 @@ void main(){
   if(!enabled)apply(false)
  })
  const keyPush=()=>avatar?.locomotion.move?.keyPush??.55
+ // x right and z down the screen, as pushed, to a speed over the ground.
+ function heading(x,z,o){
+  const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion)
+  const downSlope=z/Math.max(.24,Math.cos(controls.getPolarAngle()))
+  const f=o.speed*Math.min(1,Math.hypot(x,z))/Math.hypot(x,downSlope)
+  return {...o,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
+ }
+ function hostInput(dt){
+  const {x=0,y=0,mag=1,keys:kb=false,fast=false}=host,halt=stopped(),manual=!halt&&Math.hypot(x,y)>.001,speed=2.05*(fast?1.4:1)
+  if(halt){held=null;if(!busy&&!staged)path=[]}
+  else if(manual){path=[];held=null;pending=null}
+  if(held){held.age+=dt;held.retarget+=dt;goHeld()}
+  return manual?heading(x,y,{speed,fast,mag:mag*(kb?(fast?1:keyPush()):Math.min(1,Math.hypot(x,y))),keys:kb}):{speed,fast,mag:0}
+ }
  function readInput(dt){
+  if(host)return hostInput(dt)
   const pad=document.hasFocus()&&navigator.getGamepads&&Array.from(navigator.getGamepads()).find(Boolean)
   const down=i=>!!(pad&&pad.buttons[i]?.pressed)
   // The left stick's dead zone belongs to the movement curves. However small it is, a stick at rest neither
@@ -691,10 +720,7 @@ void main(){
   const kb=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k))
   const mag=kb?(fast?1:keyPush()):Math.min(1,Math.hypot(axis(0),axis(1)))
   if(!manual)return {speed,fast,mag:0}
-  const right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion)
-  const downSlope=z/Math.max(.24,Math.cos(controls.getPolarAngle()))
-  const f=speed*Math.min(1,Math.hypot(x,z))/Math.hypot(x,downSlope)
-  return {speed,fast,mag,keys:kb,vx:(x*right.x-downSlope*right.z)*f,vz:(x*right.z+downSlope*right.x)*f}
+  return heading(x,z,{speed,fast,mag,keys:kb})
  }
  function tryMove(x,z){
   const node=nodeAt(x,z,ground)
@@ -893,7 +919,7 @@ void main(){
   }
   dt=Math.min(dt,.08);blockers=cfg.blockers?.()||[]
   const input=readInput(dt),before=walk
-  canvas.style.cursor=hooks.owner()==='mouse'&&!over?'':'none'
+  if(!host)canvas.style.cursor=hooks.owner()==='mouse'&&!over?'':'none'
   if(staged&&!path.length&&(!avatar||avatar.locomotion.state==='idle'))endMarch()
   if(avatar)avatarStep(dt,input)
   else{
@@ -903,6 +929,7 @@ void main(){
   }
   feet.y+=(ground-feet.y)*Math.min(1,dt*22)
   if(!avatar)body.position.y=.51+(walk>before?.018*Math.abs(Math.sin(walk*6)):0)
+  if(host)return
   if(walk>before)follow()
   draw(dt)
  }
@@ -990,9 +1017,13 @@ void main(){
   g.fillStyle='#ffe14d';const [sx,sz]=s(feet.x,feet.z);g.fillRect(sx-3,sz-3,7,7)
   return c.toDataURL()
  }
- Object.assign(api,{live,reset,march,face,straight,halt:clear,walkTo,playUse,visible,place,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,removeInteractable,interactables,surface,groundAt,nearest,centre,inside,LAYERS,maxStep,
+ Object.assign(api,{press,hold,live,reset,march,face,straight,halt:clear,walkTo,playUse,visible,place,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,removeInteractable,interactables,surface,groundAt,nearest,centre,inside,LAYERS,maxStep,
   interact:id=>{const it=interactables.find(i=>i.id===id);return !!it&&!busy&&approach(it,null)}})
  Object.defineProperty(api,'walkZoom',{get:walkZoom})
+ Object.defineProperty(api,'host',{get:()=>host,set:v=>{host=v;overlay.remove()}})
+ Object.defineProperty(api,'pending',{get:()=>!!pending})
+ // Metres walked since the start.
+ Object.defineProperty(api,'walked',{get:()=>walk})
  Object.defineProperty(api,'busy',{get:()=>busy})
  // Metres still to go on a route set by walkTo or a click; 0 when steered by hand.
  Object.defineProperty(api,'ahead',{get:()=>{let at=feet,sum=0;for(const p of path){sum+=Math.hypot(p.x-at.x,p.z-at.z);at=p}return sum}})

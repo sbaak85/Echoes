@@ -1,0 +1,15 @@
+/* The game's own screens lie over the ship; what they leave free belongs to the ship. */
+#chapter02 .ship-story{position:fixed;inset:0;width:auto;height:auto;max-width:none;aspect-ratio:auto;margin:0;border:0;border-radius:0;background:none;box-shadow:none;pointer-events:none;z-index:20;overflow:hidden}
+#chapter02 .ship-story>*{pointer-events:auto}
+#chapter02 .ship-story>.black-screen-image,#chapter02 .ship-story>canvas,#chapter02 .story-centered-text,#chapter02 .time-elapsed-notice,#chapter02 .ship-gains,#chapter02 [class*=white-rift],#chapter02 [class*=countdown]{pointer-events:none}
+.ship-pad,.ship-pad *{cursor:none!important}
+.ship-menu{position:absolute;inset:0;z-index:300;display:grid;place-items:center;background:#02060ccc;font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif;color:#e8f4fa}
+.ship-menu>div{width:min(560px,92vw);max-height:88vh;display:flex;flex-direction:column;gap:14px;padding:24px 26px;border:1px solid #7be0d440;border-radius:18px;background:#0a1519f5;box-sizing:border-box}
+.ship-menu small{color:#7be0d4;letter-spacing:.14em;font-size:12px}.ship-menu h2{margin:4px 0 0;font-size:24px}.ship-menu p{margin:8px 0 0;color:#a9bcc4;font-size:14px;line-height:1.7}
+.ship-menu-list{overflow:auto;display:grid;gap:6px;padding-right:4px}.ship-menu-row{display:flex;gap:10px}
+.ship-menu button{display:flex;justify-content:space-between;align-items:baseline;gap:14px;width:100%;padding:11px 14px;border:1px solid #2b444d;border-radius:11px;background:#10212a;color:#dcebf2;font:15px/1.4 inherit;font-family:inherit;text-align:left;outline:none;cursor:pointer}
+.ship-menu button b{font-weight:600}.ship-menu button span{color:#8fa6ae;font-size:13px;text-align:right}
+.ship-menu button.is-selected{border-color:#7be0d4;background:#1b4048}.ship-menu footer{color:#8fa6ae;font-size:13px}
+.ship-menu.is-small>div{width:min(420px,90vw)}.ship-menu-row button{justify-content:center}
+.ship-gains{position:absolute;left:50%;top:19%;transform:translateX(-50%);z-index:60}.ship-gains p{margin:0 0 8px;padding:9px 20px;border-radius:11px;border:1px solid #7be0d455;background:#071c22e8;color:#e8fbf7;font:15px/1.5 "Microsoft JhengHei",sans-serif;animation:ship-gain 2.6s both}
+@keyframes ship-gain{0%{opacity:0;transform:translateY(12px)}10%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}

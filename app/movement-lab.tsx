@@ -446,6 +446,7 @@ import {
   validateQuestDebugConfiguration,
 } from "./quest-debug-scenario";
 import { createQuestSkipKeyController } from "./quest-debug-hotkey";
+import { createWorld3dFire, followNpcsIn3d, getWorld3d, isWorld3dEdition, placeSceneIn3d, requestEntryNotice, requestResumeIn3d, setActiveWorld3d, WORLD3D_CHARACTER_HEIGHT, WORLD3D_STRIDE_SCALE, type World3d, type World3dInput } from "./world3d";
 import { CHAPTER02_END_SUBTITLE_EVENT_ID, CHAPTER02_ENDING_BLACKOUT, CHAPTER02_ENDING_DIALOGUE_ID, requestChapterAutoStart } from "./chapter02-ending";
 import {
   SAVE_DATA_FORMAT,
@@ -619,6 +620,8 @@ type SceneInteractable = {
   npcId?: string;
   shape?: "polygon";
   points?: Point[];
+  /** 3D 版：物件在畫面上的外框（點擊判定用）；有值時接觸判定也由 3D 場景回答 */
+  body3d?: Point[];
   position?: Point;
   interactionPoints?: InteractionPoint[];
   interactionPoint?: InteractionPoint;
@@ -3007,7 +3010,7 @@ function findInteractableAt(
       return;
     }
     if (interactable.points && interactable.points.length >= 3) {
-      if (pointInPolygon(point, interactable.points) || isPointOnActor(point, interactable)) {
+      if (pointInPolygon(point, interactable.body3d ?? interactable.points) || isPointOnActor(point, interactable)) {
         candidates.push({ interactable, distance: 0, sourceIndex });
       }
       return;
@@ -3053,6 +3056,7 @@ function isTouchingInteractable(
   radius: number,
   interactable: SceneInteractable,
 ) {
+  if (interactable.body3d) return getWorld3d(SCENE_DATA.sceneId)?.touching(interactable.id) ?? false;
   if (interactable.points && interactable.points.length >= 3) {
     return circleIntersectsPolygon(point, radius, interactable.points);
   }
@@ -3201,6 +3205,8 @@ function getCollisionCenter(footPoint: Point, radius: number): Point {
 }
 
 function isWalkable(footPoint: Point, radius: number) {
+  const world3d = getWorld3d(SCENE_DATA.sceneId);
+  if (world3d) return world3d.walkable(footPoint);
   const center = getCollisionCenter(footPoint, radius);
   const boundarySamples = 16;
 
@@ -3223,6 +3229,14 @@ function isWalkable(footPoint: Point, radius: number) {
   );
 }
 
+/** 道具能不能放在這裡（3D 版：與角色同一個房間的地板；visibleOnly 時還要沒有被牆擋住） */
+function canPlaceWorldItemAt(point: Point, visibleOnly: boolean) {
+  const world3d = getWorld3d(SCENE_DATA.sceneId);
+  return world3d
+    ? world3d.reachable(point) && (!visibleOnly || world3d.inSight(point))
+    : isWalkable(point, 8);
+}
+
 function findNearestSafeItemPointPosition(itemPoint: SceneItemPoint): Point {
   const origin = { x: itemPoint.x, y: itemPoint.y };
   if (isWalkable(origin, 8)) return origin;
@@ -3239,12 +3253,16 @@ function findNearestSafeItemPointPosition(itemPoint: SceneItemPoint): Point {
   return origin;
 }
 
+const DROP_DIRECTIONS: readonly Direction[] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
 function findDroppedWorldItemPlacement(
   origin: Point,
   facing: Direction,
   playerRadius: number,
   existingItems: readonly DroppedWorldItem[],
-) {
+  /** 3D 版：先找看得見的地板，附近都沒有才放在被牆擋住的地方 */
+  search: "visible" | "visible-ahead" | "any" = "visible",
+): { position: Point; interactionPoint: Point & { facing: Direction } } | null {
   const forward = getDirectionVector(facing);
   const side = { x: -forward.y, y: forward.x };
   const lateralSteps = [0, 1, -1, 2, -2, 3, -3];
@@ -3260,7 +3278,7 @@ function findDroppedWorldItemPlacement(
           x: origin.x + forward.x * forwardDistance + side.x * lateralDistance,
           y: origin.y + forward.y * forwardDistance + side.y * lateralDistance,
         };
-        if (!isWalkable(position, 8)) continue;
+        if (!canPlaceWorldItemAt(position, search !== "any")) continue;
         if (
           existingItems.some(
             (item) =>
@@ -3300,6 +3318,16 @@ function findDroppedWorldItemPlacement(
       }
     }
   }
+  if (search === "visible" && getWorld3d(SCENE_DATA.sceneId)) {
+    const ahead = DROP_DIRECTIONS.indexOf(facing);
+    for (const turn of [1, -1, 2, -2, 3, -3, 4]) {
+      const placement = findDroppedWorldItemPlacement(
+        origin, DROP_DIRECTIONS[(ahead + turn + 8) % 8], playerRadius, existingItems, "visible-ahead",
+      );
+      if (placement) return placement;
+    }
+    return findDroppedWorldItemPlacement(origin, facing, playerRadius, existingItems, "any");
+  }
   return null;
 }
 
@@ -3307,7 +3335,8 @@ function findSpawnedWorldItemPlacement(
   origin: Point,
   playerRadius: number,
   existingItems: readonly DroppedWorldItem[],
-) {
+  visibleOnly = true,
+): { position: Point; landing: Point; interactionPoint: Point & { facing: Direction } } | null {
   const seedAngle = Math.random() * Math.PI * 2;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
@@ -3342,7 +3371,7 @@ function findSpawnedWorldItemPlacement(
         x: origin.x + direction.x * finalDistance,
         y: origin.y + direction.y * finalDistance,
       };
-      if (!isWalkable(position, 8)) continue;
+      if (!canPlaceWorldItemAt(position, visibleOnly)) continue;
       if (
         existingItems.some(
           (item) =>
@@ -3380,6 +3409,10 @@ function findSpawnedWorldItemPlacement(
     }
   }
 
+  // 3D 版附近都被牆擋住時，退回看不見但走得到的地板
+  if (visibleOnly && getWorld3d(SCENE_DATA.sceneId)) {
+    return findSpawnedWorldItemPlacement(origin, playerRadius, existingItems, false);
+  }
   return null;
 }
 
@@ -3875,6 +3908,15 @@ const CHAPTER02_ATMOSPHERE_PARAMS: AtmosphereEntryParams = {
 };
 
 if (PREVIEW_SCENE_ID) activateSceneRuntime(SCENE_REGISTRY.get(PREVIEW_SCENE_ID)!);
+
+/** 章節選單「3D 版」：在載入章節或存檔之前，把有 3D 空間的場景換成 3D 的站位。沒有呼叫就是原本的 2D 版 */
+export function installWorld3d(world: World3d) {
+  const scene = SCENE_REGISTRY.get(world.sceneId);
+  if (!scene) throw new Error("找不到 3D 場景對應的地圖資料");
+  setActiveWorld3d(world);
+  SCENE_REGISTRY.set(world.sceneId, placeSceneIn3d(scene, world));
+  SCENE_NPC_CACHE.delete(world.sceneId);
+}
 
 /** Called by the lazy chapter selector before mounting any runtime or loading saved progress. */
 export async function prepareChapterStart(chapter: 2 | 3) {
@@ -7644,7 +7686,7 @@ export function MovementLab() {
     const facingVector = getDirectionVector(playerFacingRef.current);
     const dropStart = {
       x: playerPositionRef.current.x + facingVector.x * 8,
-      y: playerPositionRef.current.y - sizeRef.current * 0.42,
+      y: playerPositionRef.current.y - (getWorld3d(SCENE_DATA.sceneId) ? WORLD3D_CHARACTER_HEIGHT : sizeRef.current) * 0.42,
     };
     worldItemSpawnMotionsRef.current.set(
       droppedWorldItemId,
@@ -8284,6 +8326,7 @@ export function MovementLab() {
     } catch (error) {
       console.error("[Chapter02 countdown] 重試檢查點讀回失敗：", error);
     } finally {
+      requestResumeIn3d();
       window.location.reload();
     }
   };
@@ -8305,7 +8348,9 @@ export function MovementLab() {
       } catch (error) {
         console.error("[Chapter02 ending] 等待自動存檔完成時失敗：", error);
       } finally {
-        requestChapterAutoStart(3);
+        // 3D 版還沒有第三章：回到章節選單並說明；2D 版直接接第三章
+        if (isWorld3dEdition()) requestEntryNotice("chapter02-ended");
+        else requestChapterAutoStart(3);
         holdPointerCursorForHandoffRef.current?.();
         window.location.reload();
       }
@@ -9492,6 +9537,7 @@ export function MovementLab() {
         await writeSaveDataSlot("autosave", autosaveCopy);
         applySaveDataToRuntimeStorage(loaded.save);
         setSaveDataStatus("讀檔完成，正在重新載入遊戲…");
+        requestResumeIn3d();
         window.location.reload();
       }
     } catch (error) {
@@ -10277,7 +10323,8 @@ export function MovementLab() {
     const player = { ...playerPositionRef.current };
     const camera = { ...playerPositionRef.current };
     // 攝影機對準角色身上（腳底往上一定比例的角色高，PC 與手機分開設定），而不是腳底
-    const getCameraFocusY = (footY: number) => footY - sizeRef.current * (
+    const getCharacterHeight = () => getWorld3d(SCENE_DATA.sceneId) ? WORLD3D_CHARACTER_HEIGHT : sizeRef.current;
+    const getCameraFocusY = (footY: number) => footY - getCharacterHeight() * (
       isMobileHudLayout() ? CAMERA_FOCUS_HEIGHT_RATIO_MOBILE : CAMERA_FOCUS_HEIGHT_RATIO_DESKTOP
     );
     let activeSceneImage =
@@ -11306,6 +11353,7 @@ export function MovementLab() {
     };
     // 點擊判定：點到在場 NPC 的身體也算點到綁定它的對話（實際觸發哪一段仍由對話條件決定）
     const isPointOnBoundNpcBody = (point: Point, interactable: SceneInteractable) => {
+      if (interactable.body3d) return false; // 3D 版：外框已跟著 NPC（findInteractableAt）
       const boundNpc = getBoundSceneNpc(interactable);
       if (!boundNpc || !isSceneNpcOnStage(boundNpc) || getSceneNpcFadeOpacity(boundNpc) <= 0) return false;
       const npc = getSceneNpcPlacement(SCENE_DATA, boundNpc);
@@ -12003,6 +12051,7 @@ export function MovementLab() {
       cursorCanvas.height = Math.round(viewportHeight * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       cursorContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+      getWorld3d(SCENE_DATA.sceneId)?.resize(viewportWidth, viewportHeight);
 
       const marginX = Math.min(16, viewportWidth / 2);
       const marginY = Math.min(16, viewportHeight / 2);
@@ -13091,7 +13140,7 @@ export function MovementLab() {
       const facingVector = getDirectionVector(currentFacing);
       const spawnStart = {
         x: player.x + facingVector.x * 8,
-        y: player.y - sizeRef.current * 0.42,
+        y: player.y - getCharacterHeight() * 0.42,
       };
       worldItemSpawnMotionsRef.current.set(
         worldItemId,
@@ -14215,6 +14264,43 @@ export function MovementLab() {
       return completeTriggeredInteraction();
     };
 
+    // ---- 3D 版：走路、碰撞、尋路由 3D 場景處理；這裡交給它輸入，拿回角色在地圖座標上的位置 ----
+    let world3dPlayer: (Point & { facing: Direction }) | null = null;
+    let world3dStepped = false;
+    let world3dReachable = false;
+    let pendingWorld3dAction: { interactable: SceneInteractable; source: PendingInteraction["source"] } | null = null;
+    const moveInWorld3d = (world: World3d, deltaTime: number, input: World3dInput) => {
+      // 傳送、讀檔、換場景由遊戲決定位置：3D 角色跟著換過去
+      if (!world3dPlayer || Math.hypot(player.x - world3dPlayer.x, player.y - world3dPlayer.y) > 0.5) {
+        world.place(player, currentFacing);
+      } else if (currentFacing !== world3dPlayer.facing) world.face(currentFacing);
+      if (input.blocked || Math.hypot(input.x, input.y) > 0) pendingWorld3dAction = null;
+      world.hold(heldPointerScreen && !pointerGestureConsumed && !input.blocked ? heldPointerScreen : null);
+      // 走到定位、轉向物件後才互動
+      world.onArrive = (recordIds) => {
+        const pending = pendingWorld3dAction;
+        if (!pending || !recordIds.includes(pending.interactable.id)) return;
+        pendingWorld3dAction = null;
+        triggerInteraction(pending.interactable, pending.source);
+      };
+      const moved = world.step(deltaTime, input);
+      world3dStepped = true;
+      player.x = moved.x;
+      player.y = moved.y;
+      currentFacing = moved.facing as Direction;
+      world3dPlayer = { x: moved.x, y: moved.y, facing: currentFacing };
+      followNpcsIn3d(sceneInteractablesRef.current, world);
+      const pending = pendingWorld3dAction;
+      if (pending?.interactable.type === "pickup") {
+        if (isTouchingInteractable(player, sizeRef.current * 0.14, pending.interactable)) {
+          pendingWorld3dAction = null;
+          world.halt();
+          triggerInteraction(pending.interactable, pending.source);
+        } else if (!world.walking) pendingWorld3dAction = null;
+      } else if (pending && !world.going) pendingWorld3dAction = null;
+      return moved.metres;
+    };
+
     const findPathFromLimitedCandidates = (
       requestedCandidates: Point[],
       maximumFullSearches = 3,
@@ -14378,6 +14464,36 @@ export function MovementLab() {
           };
         }
         triggerInteraction(interactable, source);
+        return;
+      }
+      const world3d = getWorld3d(SCENE_DATA.sceneId);
+      if (world3d) {
+        // 正在做互動動作：這次點擊不算
+        if (world3d.busy) return;
+        const isPickup = interactable?.type === "pickup";
+        const zoom = getSceneZoom(viewportWidth, viewportHeight);
+        const screen = heldPointerScreen ?? {
+          x: viewportWidth / 2 + (requestedDestination.x - camera.x) * zoom,
+          y: viewportHeight / 2 + (requestedDestination.y - camera.y) * zoom,
+        };
+        const reachable = interactable && !isPickup && !heldPointerScreen
+          ? world3d.approach(interactable.id)
+          : world3d.press(screen, !interactable ? undefined
+            : isPickup ? { spot: getInteractableCenter(interactable) } : { id: interactable.id });
+        // 走不到定位但人已經在旁邊：直接互動，不讓流程卡住
+        const direct = !reachable && interactable && !isPickup &&
+          isTouchingInteractable(player, sizeRef.current * 0.14, interactable);
+        world3dReachable = reachable || Boolean(direct);
+        pendingWorld3dAction = interactable && reachable ? { interactable, source } : null;
+        if (interactable && world3dReachable && playAcceptedInteractionSound) playOneShotAudio("interactionAccepted");
+        if (showTouchEffect) {
+          touchEffect = {
+            point: interactable ? getInteractionTweenPoint(interactable) : requestedDestination,
+            reachable: world3dReachable,
+            startedAt: performance.now(),
+          };
+        }
+        if (direct) triggerInteraction(interactable, source);
         return;
       }
       const interactionPoint = interactable
@@ -14555,7 +14671,7 @@ export function MovementLab() {
         targetOwner === "player" &&
         (
           target.type === "pickup" ||
-          getInteractionPoints(target).length === 0
+          (!target.body3d && getInteractionPoints(target).length === 0)
         )
       ) {
         if (source === "gamepad") {
@@ -14609,7 +14725,7 @@ export function MovementLab() {
 
       if (
         target.type === "pickup" ||
-        getInteractionPoints(target).length === 0
+        (!target.body3d && getInteractionPoints(target).length === 0)
       ) {
         // The mobile button is a discrete action and must not share the
         // canvas pointer-hold de-duplication latch.
@@ -14696,6 +14812,9 @@ export function MovementLab() {
     const assignHeldPointerAction = (force: boolean) => {
       if (!heldPointerScreen || pointerGestureConsumed) return;
       if (!force && !heldPointerContinuous) return;
+      const world3d = getWorld3d(SCENE_DATA.sceneId);
+      // 3D 版按住不放：3D 場景自己跟著指到的地面走
+      if (world3d && !force) return;
 
       const worldTarget = screenToWorld(heldPointerScreen);
       if (
@@ -14732,8 +14851,9 @@ export function MovementLab() {
         point: target ? getInteractionTweenPoint(target) : worldTarget,
         reachable: target
           ? pointerInteractionTriggeredId === target.id ||
-            pendingInteraction?.interactable.id === target.id
-          : autoDestination !== null,
+            pendingInteraction?.interactable.id === target.id ||
+            (Boolean(world3d) && world3dReachable)
+          : world3d ? world3dReachable : autoDestination !== null,
       };
     };
 
@@ -15505,7 +15625,10 @@ export function MovementLab() {
       }
       // 配置工具存檔後 SHIP_EFFECTS_DATA 會換成新的：重建特效直接套用（炸過的爆炸依旗標恢復）
       if (!shipFireRef.current || shipFireRef.current.data !== SHIP_EFFECTS_DATA) {
-        shipFireRef.current = new ShipFireEffect(SCENE_DATA.world.width, SHIP_EFFECTS_DATA);
+        const world3d = getWorld3d(SCENE_DATA.sceneId);
+        shipFireRef.current = world3d
+          ? createWorld3dFire(world3d, SHIP_EFFECTS_DATA)
+          : new ShipFireEffect(SCENE_DATA.world.width, SHIP_EFFECTS_DATA);
       }
       const shipFire = shipFireRef.current;
       shipFire.onBoom = (boom) => {
@@ -15547,7 +15670,8 @@ export function MovementLab() {
       }
     };
 
-    const drawWorldItemPickups = (time: number) => {
+    const stageContext = context;
+    const drawWorldItemPickups = (time: number, context: CanvasRenderingContext2D = stageContext) => {
       // 外光暈與光束動態只在游標指向或角色進入互動距離（即目前的互動提示目標）時出現，約 0.12 秒淡入淡出
       const highlightElapsed = Math.max(0, Math.min(100, time - worldItemHighlightLastTime));
       worldItemHighlightLastTime = time;
@@ -16351,7 +16475,7 @@ export function MovementLab() {
       const rowHeight = 19 / zoom;
       const pulse = 1 + Math.sin(time / 430) * 0.055;
       context.save();
-      context.translate(player.x, player.y - sizeRef.current - 14 / zoom);
+      context.translate(player.x, player.y - getCharacterHeight() - 14 / zoom);
       context.scale(pulse, pulse);
       context.font = `700 ${fontSize}px "Segoe UI", "Noto Sans TC", sans-serif`;
       context.textAlign = "center";
@@ -16503,7 +16627,7 @@ export function MovementLab() {
       const rowHeight = 24;
       const anchorY =
         player.y -
-        sizeRef.current -
+        getCharacterHeight() -
         (24 + statuses.length * 19) / zoom;
       const visuals = getPlayerInfoFloatVisuals(
         playerInfoFloatsRef.current,
@@ -18302,6 +18426,7 @@ export function MovementLab() {
 
       const gamepadMovementX = gamepadInput.stickX;
       const gamepadMovementY = gamepadInput.stickY;
+      let movementBlocked = false;
       let horizontal = clamp(
         keyboardHorizontal + gamepadMovementX + touchJoystick.input.x,
         -1,
@@ -18331,6 +18456,7 @@ export function MovementLab() {
         debugItemSpawnerOpenRef.current ||
         survivalStateRef.current.gameOverReason
       ) {
+        movementBlocked = true;
         horizontal = 0;
         vertical = 0;
         autoPath = [];
@@ -18338,6 +18464,19 @@ export function MovementLab() {
         pendingInteraction = null;
         lockedAutoMovementGuideId = null;
         bypassedAutoMovementGuideId = null;
+      }
+      const world3d = getWorld3d(SCENE_DATA.sceneId);
+      let world3dMetres = 0;
+      if (world3d) {
+        world3dMetres = moveInWorld3d(world3d, deltaTime, {
+          x: horizontal, y: vertical,
+          mag: getSurvivalSpeedMultiplier(survivalStateRef.current.values),
+          keys: keyboardHorizontal !== 0 || keyboardVertical !== 0,
+          fast: acceleratedWalkActive,
+          blocked: movementBlocked,
+        });
+        horizontal = 0;
+        vertical = 0;
       }
       let inputLength = Math.hypot(horizontal, vertical);
       let inputStrength = Math.min(1, inputLength);
@@ -18601,10 +18740,12 @@ export function MovementLab() {
         completePendingInteraction();
       }
 
-      const actualMovementDistance = Math.hypot(
-        player.x - movementStart.x,
-        player.y - movementStart.y,
-      );
+      const actualMovementDistance = world3d
+        ? world3dMetres * world3d.metre * WORLD3D_STRIDE_SCALE
+        : Math.hypot(
+          player.x - movementStart.x,
+          player.y - movementStart.y,
+        );
       const actualMovementSpeed =
         actualMovementDistance / Math.max(deltaTime, Number.EPSILON);
       const isActuallyMoving =
@@ -18857,7 +18998,61 @@ export function MovementLab() {
       }
     };
 
+    // 3D 版的底圖：道具先畫在 3D 場景的地板層，再請 3D 場景畫一張，貼到遊戲畫布上（介面與提示照原本的畫法疊上去）
+    const drawWorld3d = (
+      world: World3d, time: number, deltaTime: number, ratio: number, zoom: number, shake: Point, entryTime: number | null,
+    ) => {
+      const under = world.under;
+      const underContext = under.getContext("2d")!;
+      if (under.width !== canvas.width || under.height !== canvas.height) {
+        under.width = canvas.width;
+        under.height = canvas.height;
+      }
+      const hasItems = worldItemPickupFlashesRef.current.length > 0 ||
+        sceneInteractablesRef.current.some((interactable) => interactable.worldItemKind);
+      under.dataset.used = hasItems ? "1" : "";
+      underContext.setTransform(1, 0, 0, 1, 0, 0);
+      if (hasItems) underContext.clearRect(0, 0, under.width, under.height);
+      underContext.setTransform(
+        ratio * zoom, 0, 0, ratio * zoom,
+        ratio * (viewportWidth / 2 + (shake.x - camera.x) * zoom),
+        ratio * (viewportHeight / 2 + (shake.y - camera.y) * zoom),
+      );
+      drawWorldItemPickups(time, underContext);
+      drawShipFire(time);
+      const flags = storyProgressRef.current.storyFlags;
+      const { npcs, bindings } = getSceneNpcs(SCENE_DATA);
+      const crew: Record<string, { present: boolean; spot: string | null }> = {};
+      for (const npc of npcs.values()) {
+        const placed = placeSceneNpc(SCENE_DATA, npc);
+        crew[npc.id] = {
+          present: isSceneNpcOnStage(npc) && getSceneNpcFadeOpacity(npc) > 0,
+          spot: placed === npc ? null
+            : SCENE_TELEPORT_POINTS.find((point) => point.x === placed.x && point.y === placed.y)?.id ?? null,
+        };
+      }
+      const talkingTo = dialoguePlaybackRef.current
+        ? bindings.get(dialoguePlaybackRef.current.interactable.id) ?? null
+        : null;
+      world.speak(talkingTo);
+      world.draw(deltaTime, camera, viewportWidth / zoom, viewportHeight / zoom, {
+        flags,
+        alert: currentStoryChapterRef.current === 2 && flags[RED_ALERT_STORY_FLAG] === true,
+        entryTime,
+        fire: isShipEffectsScene(SHIP_EFFECTS_DATA, SCENE_DATA.sceneId, currentStoryChapterRef.current)
+          ? (shipFireRef.current as ReturnType<typeof createWorld3dFire> | null)?.env ?? null
+          : null,
+        shake,
+        npcs: crew,
+      });
+      context.save();
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.drawImage(world.canvas, 0, 0, viewportWidth, viewportHeight);
+      context.restore();
+    };
+
     const render = (time: number) => {
+      const world3d = getWorld3d(SCENE_DATA.sceneId);
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const zoom = getSceneZoom(viewportWidth, viewportHeight);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -18878,19 +19073,22 @@ export function MovementLab() {
       const atmosphereParams = atmosphereTimeline.active && currentStoryChapterRef.current === 2 && SCENE_DATA.sceneId === "ship_interior"
         ? { ...CHAPTER02_ATMOSPHERE_PARAMS, flowAngle: sceneBackdrop?.angle ?? CHAPTER02_ATMOSPHERE_PARAMS.flowAngle }
         : null;
-      const atmosphereState = atmosphereParams
-        ? resolveAtmosphereEntryState(atmosphereParams, atmosphereTimeline.advance(atmosphereDt))
+      const atmosphereSeconds = atmosphereParams ? atmosphereTimeline.advance(atmosphereDt) : null;
+      const atmosphereState = atmosphereParams && atmosphereSeconds !== null
+        ? resolveAtmosphereEntryState(atmosphereParams, atmosphereSeconds)
         : null;
       // 第二章船艙中、迫降開始前：每幀花最多 3ms 預先畫好雲貼圖，line-001 開始時不再一口氣繪製而卡一下
       if (
-        !atmospherePrewarmed && !atmosphereParams && currentStoryChapterRef.current === 2 &&
+        !world3d && !atmospherePrewarmed && !atmosphereParams && currentStoryChapterRef.current === 2 &&
         SCENE_DATA.sceneId === "ship_interior" && sceneBackdrop?.type === "starfield"
       ) {
         atmospherePrewarmed = atmosphereBackdrop.prewarm(
           { ...CHAPTER02_ATMOSPHERE_PARAMS, flowAngle: sceneBackdrop.angle ?? CHAPTER02_ATMOSPHERE_PARAMS.flowAngle }, 3,
         );
       }
-      if (sceneBackdrop?.type === "starfield" && atmosphereParams && atmosphereState) {
+      if (world3d) {
+        // 星空、大氣、船身光痕都畫在 3D 場景裡
+      } else if (sceneBackdrop?.type === "starfield" && atmosphereParams && atmosphereState) {
         const acceleratedBackdrop = { ...sceneBackdrop, speed: atmosphereState.speed };
         atmosphereBackdrop.draw(context, viewportWidth, viewportHeight, ratio, atmosphereDt, atmosphereParams, atmosphereState,
           (starContext) => sceneStarfield.draw(starContext, viewportWidth, viewportHeight, time, acceleratedBackdrop));
@@ -18942,35 +19140,38 @@ export function MovementLab() {
         player.y = previousPlayerY;
       } else {
         const shake = getEmergencyShakeOffset(time);
+        if (world3d) drawWorld3d(world3d, time, atmosphereDt, ratio, zoom, shake, atmosphereSeconds);
         context.translate(-camera.x + shake.x, -camera.y + shake.y);
-        // 船身流動光痕：後層在底圖下（被船殼遮住一部分），前層在牆面等前景圖層之上
-        // 第二章脫離曲速後與星空同比例減速
-        // 迫降時光痕跟星空同比例加速（星空倍率 ÷ 場景 backdrop.speed × 光痕額外倍率）
-        const hullStreams = atmosphereParams && atmosphereState
-          ? SCENE_DATA.hullStreams?.map((lane) => ({
-            ...lane,
-            speed: (lane.speed ?? 1) * (atmosphereState.speed / Math.max(0.01, SCENE_DATA.backdrop?.speed ?? 1)) * atmosphereParams.hullBoost,
-          }))
-          : resolveChapter02HullStreams(
-            SCENE_DATA.hullStreams, SCENE_DATA.backdrop, storyProgressRef.current.storyFlags, currentStoryChapterRef.current, SCENE_DATA.sceneId,
-          );
-        sceneHullStreams.draw(context, hullStreams, "back", time, SCENE_DATA.backdrop?.mode);
-        // 艦首燃燒噴焰（預設畫在船底圖下方，被船殼遮住只露出外側）
-        if (atmosphereParams && atmosphereState && atmosphereParams.flameEnabled && atmosphereParams.flameLayer === "back") {
-          atmosphereBowFlame.draw(context, atmosphereDt, time, atmosphereParams, atmosphereState.flameIntensity);
-        }
-        drawMap();
-        drawWorldItemPickups(time);
-        drawSceneCollision();
-        drawSceneCharacters(SCENE_DATA);
-        drawSceneForegroundLayers();
-        drawRedAlertLighting(time);
-        updateNpcBlockers();
-        drawShipFire(time);
-        drawNpcCollisionDebug();
-        sceneHullStreams.draw(context, hullStreams, "front", time, SCENE_DATA.backdrop?.mode);
-        if (atmosphereParams && atmosphereState && atmosphereParams.flameEnabled && atmosphereParams.flameLayer === "front") {
-          atmosphereBowFlame.draw(context, atmosphereDt, time, atmosphereParams, atmosphereState.flameIntensity);
+        if (!world3d) {
+          // 船身流動光痕：後層在底圖下（被船殼遮住一部分），前層在牆面等前景圖層之上
+          // 第二章脫離曲速後與星空同比例減速
+          // 迫降時光痕跟星空同比例加速（星空倍率 ÷ 場景 backdrop.speed × 光痕額外倍率）
+          const hullStreams = atmosphereParams && atmosphereState
+            ? SCENE_DATA.hullStreams?.map((lane) => ({
+              ...lane,
+              speed: (lane.speed ?? 1) * (atmosphereState.speed / Math.max(0.01, SCENE_DATA.backdrop?.speed ?? 1)) * atmosphereParams.hullBoost,
+            }))
+            : resolveChapter02HullStreams(
+              SCENE_DATA.hullStreams, SCENE_DATA.backdrop, storyProgressRef.current.storyFlags, currentStoryChapterRef.current, SCENE_DATA.sceneId,
+            );
+          sceneHullStreams.draw(context, hullStreams, "back", time, SCENE_DATA.backdrop?.mode);
+          // 艦首燃燒噴焰（預設畫在船底圖下方，被船殼遮住只露出外側）
+          if (atmosphereParams && atmosphereState && atmosphereParams.flameEnabled && atmosphereParams.flameLayer === "back") {
+            atmosphereBowFlame.draw(context, atmosphereDt, time, atmosphereParams, atmosphereState.flameIntensity);
+          }
+          drawMap();
+          drawWorldItemPickups(time);
+          drawSceneCollision();
+          drawSceneCharacters(SCENE_DATA);
+          drawSceneForegroundLayers();
+          drawRedAlertLighting(time);
+          updateNpcBlockers();
+          drawShipFire(time);
+          drawNpcCollisionDebug();
+          sceneHullStreams.draw(context, hullStreams, "front", time, SCENE_DATA.backdrop?.mode);
+          if (atmosphereParams && atmosphereState && atmosphereParams.flameEnabled && atmosphereParams.flameLayer === "front") {
+            atmosphereBowFlame.draw(context, atmosphereDt, time, atmosphereParams, atmosphereState.flameIntensity);
+          }
         }
         drawWorldItemLabels();
         drawInteractionHintPoints(time);
@@ -18992,7 +19193,13 @@ export function MovementLab() {
       lastTime = time;
       updateSceneNpcWalks(deltaTime);
       updateCutsceneWorld(deltaTime);
+      world3dStepped = false;
       update(deltaTime, survivalDeltaSeconds);
+      // 小遊戲等介面讓 update 提早結束時，3D 場景仍要繼續（角色與 NPC 站著呼吸）
+      const world3d = getWorld3d(SCENE_DATA.sceneId);
+      if (world3d && !world3dStepped) {
+        moveInWorld3d(world3d, deltaTime, { x: 0, y: 0, mag: 1, keys: false, fast: false, blocked: true });
+      }
       // Returning through an inner page does not close the outer menu. Start the
       // delay only once all blocking UI is gone, and recheck it at timer expiry.
       craftingReturnDialogueController.reconcile();

@@ -6,6 +6,7 @@ import { playerVisualConfigWriterPlugin } from "./scripts/player-visual-config-v
 import { npcWalkConfigWriterPlugin } from "./scripts/npc-walk-config-vite-plugin";
 import { saveDataFileApiPlugin } from "./scripts/save-data-vite-plugin";
 import { effectEditorPlugin } from "./scripts/effect-editor-vite-plugin";
+import { scene3dPagesPlugin } from "./scripts/scene3d-vite-plugin";
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
@@ -78,6 +79,7 @@ export default defineConfig(async () => {
       playerVisualConfigWriterPlugin(),
       npcWalkConfigWriterPlugin(),
       effectEditorPlugin(),
+      scene3dPagesPlugin(),
       vinext(),
       sites(),
       cloudflare({

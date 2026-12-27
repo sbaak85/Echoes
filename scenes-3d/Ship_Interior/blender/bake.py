@@ -1,5 +1,6 @@
 # Renders what the walkable version needs. blender -b ship.blend --python bake.py -- <outdir> <job> [px per metre] [samples]
 #  full   the ship as it stands            rooms  one picture per room (rooms.py) with everything in front of it removed; 'rooms:bath,hall' for some
+#  alert  the same pictures under the red alarm lights ('alert' = ship and rooms, 'alert:full' or 'alert:bath,hall' for some)    mask  what is ship and what is open space, for all of them
 #  depth  distance of all those pictures (exact, one sample)    probe  light arriving at walk.py's points    lamps  the lamps as a list    tone  the film look as a table
 import bpy,sys,os,math,json
 import numpy as np
@@ -33,6 +34,21 @@ def exr(path):
 if job in('full','rooms'):
     cy.samples=N;R.use_persistent_data=True
     for n in LIST if job=='rooms' else [None]:open_room(n);frame(n);R.filepath=f"{out}/{n or 'full'}.png";bpy.ops.render.render(write_still=True);print('DONE',n or 'full',flush=True)
+elif job=='alert':   # lamps down, one red alarm light under the ceiling of every room; the engine room and the wash room keep their own light, as in the 2D game
+    KEEP=('引擎紅光','引擎側光','引擎底光','浴室頂光')
+    for o in bpy.data.collections['燈光'].objects:
+        n=o.name.split('.')[0]
+        if n not in KEEP:o.data.energy*=.34 if o.data.type=='SUN' else .22
+    RED=[(-11.4,-3.2,1.9,190),(-11.0,3.0,1.9,150),(-9.0,.0,1.9,90),(-6.9,-4.3,2.5,120),(-4.4,-3.0,2.5,70),(-6.4,4.3,2.5,150),(-8.2,2.2,2.4,70),(-3.6,-4.4,2.5,75),(.2,-4.3,2.5,95),(-1.6,-1.35,2.4,45),
+         (-2.2,.0,2.6,70),(1.2,.0,2.6,70),(4.4,.0,2.6,70),(8.0,.0,2.6,75),(11.8,.0,2.6,75),(8.4,-4.4,2.5,95),(12.6,-4.4,2.5,95),(10.3,-1.4,2.5,60),(-.3,4.5,2.4,75),(2.8,4.5,2.4,75),(4.4,2.0,2.5,80),(7.4,4.4,2.6,110),(11.2,4.2,2.6,120),(13.2,2.2,2.6,90)]
+    for i,(x,z,y,w) in enumerate(RED):
+        l=bpy.data.lights.new('警戒紅燈','POINT');l.color=(1,.035,.018);l.energy=w*3.4;l.shadow_soft_size=.09;o=bpy.data.objects.new('警戒紅燈',l);S.collection.objects.link(o);o.location=(x,-z,y);o.visible_camera=False
+    cy.samples=N;R.use_persistent_data=True
+    for n in ([None]+LIST if not only else [None if q=='full' else q for q in only.split(',')]):open_room(n);frame(n);R.filepath=f"{out}/alert_{n or 'full'}.png";bpy.ops.render.render(write_still=True);print('DONE',n or 'full',flush=True)
+elif job=='mask':
+    bpy.data.objects['星空'].hide_render=True;bpy.data.objects['艙內薄霧'].hide_render=True;R.film_transparent=True;S.compositing_node_group=None;R.use_compositing=False;cy.samples=24;cy.use_denoising=False;cy.max_bounces=0;R.image_settings.color_mode='RGBA'
+    for o in bpy.data.collections['燈光'].objects:o.hide_render=True
+    for n in [None]+LIST:open_room(n);frame(n);R.filepath=f"{out}/mask_{n or 'full'}.png";bpy.ops.render.render(write_still=True);print('DONE',n or 'full',flush=True)
 elif job=='depth':
     vl=S.view_layers[0];vl.use_pass_z=True;cy.samples=1;cy.use_denoising=False;cy.max_bounces=0;cy.pixel_filter_type='BOX';cy.filter_width=.01
     bpy.data.objects['艙內薄霧'].hide_render=True

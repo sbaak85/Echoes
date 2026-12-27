@@ -3,7 +3,7 @@
 function installSceneWalk(cfg){
  const objects=[...window.objectEditor?.objects||[],...sceneObjects()]
  for(const o of objects){o.userData.id??=o.name;o.userData.label??=o.name}
- const layout=installSceneLayout({sceneId:SCENE3D.id,data:SCENE3D.data,spawn:cfg.spawn,objects,pickObject:e=>pickSceneObject(e,objects),characters:cfg.characters})
+ const layout=installSceneLayout({sceneId:SCENE3D.id,data:SCENE3D.data,spawn:cfg.spawn,objects,pickObject:e=>pickSceneObject(e,objects),characters:cfg.characters,director:cfg.director})
  const walker=installCapsuleWalk({...cfg,spawn:()=>layout.spawn(),zones:()=>layout.zones(),blockers:()=>layout.blockers(),guides:()=>layout.guides(),
   hooks:{...cfg.hooks,editing:()=>!!cfg.hooks.editing?.()||layout.editing,locked:()=>layout.locked}})
  layout.attach(walker)

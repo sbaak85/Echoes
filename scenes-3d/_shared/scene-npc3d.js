@@ -6,10 +6,12 @@
 //  npcRadius: how close the player's centre may come to an NPC's, metres; 0 lets him through
 // Node settings mean the same as in the 2D game (docs/scene-format.md, walkPath).
 //
+// direct (optional): the chapter being played in this scene. present(npcId) false: gone; spot(npcId): the
+//  teleport point he has been moved to, {x,y,z,yaw}, or null for his own place.
 // models: {characterId:{load:()=>Promise<{root,locomotion}>}} with createEchoLocomotion's interface.
 // A character without a 3D model is shown as a plain figure.
 const NPC_RADIUS=.55,NPC_WALK=.42,NPC_RUN=1.15
-function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen,isHidden,skip,strict=false}){
+function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen,isHidden,skip,strict=false,direct=null}){
  const actors=new Map(),rad=d=>d*Math.PI/180,clamp=x=>Math.max(0,Math.min(1,x))
  const angle=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI
  const recordOf=it=>story.records.npcs.find(r=>r.id===it.storyIds?.[0])
@@ -49,9 +51,11 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
   if(models[key])models[key].load().then(wear).catch(e=>{console.error('NPC',key,e);wear(standIn())});else wear(standIn())
   rest(a,it);return a
  }
+ const directed=()=>!!direct?.active&&isPlaying()
  // Back to the place it was given, with nothing done yet.
  function rest(a,it){
-  Object.assign(a,{x:it.x,y:it.y,z:it.z,home:rad(it.yaw||0),stage:'idle',started:false,greeted:false,walk:null,action:null,queue:[],listening:false,forced:false,removed:false,fade:null})
+  const p=directed()&&direct.spot(it.storyIds?.[0])||it
+  Object.assign(a,{x:p.x,y:p.y,z:p.z,home:rad(p.yaw||0),post:p,stage:'idle',started:false,greeted:false,walk:null,action:null,queue:[],listening:false,forced:false,removed:false,fade:null})
   a.body?.locomotion.reset(a.home)
  }
  // Fading shows only the outer surface: the body is first drawn into the depth buffer alone.
@@ -79,7 +83,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
  const starting=it=>nodesOf(it).some(n=>n.fadeInEnd)
  function onStage(it){
   const a=actors.get(it.id),r=recordOf(it)
-  if(!a||!r||a.stage==='gone'||a.removed)return false
+  if(!a||!r||a.stage==='gone'||a.removed||directed()&&!direct.present(r.id))return false
   return a.forced||story.holds(r.presence,!isPlaying()||!strict)
  }
  const seen=a=>a.holder.visible&&a.opacity>.5
@@ -258,6 +262,8 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
     if(a.started||a.greeted||a.x!==it.x||a.z!==it.z||a.y!==it.y||a.home!==rad(it.yaw||0))rest(a,it)
     a.body.locomotion.update(dt,{});a.holder.visible=!isHidden()
    }else{
+    const post=directed()&&direct.spot(it.storyIds?.[0])||it
+    if(a.post!==post)rest(a,it)
     a.holder.visible=onStage(it)&&!(without&&without===a.key)
     if(!a.holder.visible){if(a.stage==='idle'&&a.greeted&&!a.removed)rest(a,it);continue}
     o=step(a,it,dt)

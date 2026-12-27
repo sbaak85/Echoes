@@ -11,6 +11,8 @@ import {
 import { cursorOwnership } from "./cursor-ownership";
 import { PROLOGUE_NEXT_CHAPTER } from "./prologue-flow";
 import { preloadPrologueIllustrations, stopPrologueIllustrationPreload } from "./prologue-preload";
+import { takeEntryNotice, takeResumeIn3d } from "./world3d";
+import { hasScene3dChapter, openScene3dChapter, type Scene3dChapter } from "./scene3d-frame";
 import { isDocumentFullscreen, subscribeStageFullscreenChanges } from "./stage-fullscreen";
 
 const endChapterHandoff = () => hideChapterHandoffCover();
@@ -55,6 +57,18 @@ const ENTRY_OPTIONS = [
 ] as const;
 type EntryOptionId = (typeof ENTRY_OPTIONS)[number]["id"];
 
+/** 章節選單的兩個分頁：章節與流程相同，差別只在序章之後進入 2D 地圖或 3D 場景。序章兩邊共用 */
+const EDITIONS = [
+  { id: "2d", title: "2D 版" },
+  { id: "3d", title: "3D 版" },
+] as const;
+type Edition = (typeof EDITIONS)[number]["id"];
+/** 3D 版還沒做好的章節不能選 */
+const isOptionAvailable = (edition: Edition, id: EntryOptionId) =>
+  edition === "2d" || id === "prologue" || hasScene3dChapter(id);
+/** 序章播出開場字幕後才在背景載入 3D 場景：載入時的短暫停頓落在黑畫面字幕期間 */
+const SCENE3D_PRELOAD_DELAY_MS = 600;
+
 export function GameEntry() {
   const [Game, setGame] = useState<ComponentType | null>(null);
   const [ProloguePlayer, setProloguePlayer] = useState<ComponentType<{ onComplete: () => void; initialGamepadMode?: boolean }> | null>(null);
@@ -75,9 +89,15 @@ export function GameEntry() {
     return subscribeStageFullscreenChanges(update);
   }, []);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [edition, setEdition] = useState<Edition>("2d");
+  const editionRef = useRef<Edition>("2d");
+  // 3D 版：同一個遊戲本體，地圖空間換成 3D 場景（scene3d-frame.ts 載入、world3d.ts 銜接）
+  const scene3dRef = useRef<Scene3dChapter | null>(null);
   const busy = useRef(false);
   const selectedRef = useRef(0);
   const autoStartChapterRef = useRef<2 | 3 | null | undefined>(undefined);
+  const resumeIn3dRef = useRef<boolean | undefined>(undefined);
   const choose = useCallback(async (chapter: 2 | 3 | null) => {
     if (busy.current) return;
     busy.current = true;
@@ -98,6 +118,43 @@ export function GameEntry() {
       setLoading(false);
     }
   }, []);
+  useEffect(() => () => { scene3dRef.current?.dispose(); scene3dRef.current = null; }, []);
+  /** 在背景載入 3D 章節；序章期間先呼叫一次，進場時沿用同一個 */
+  const prepareScene3d = useCallback((chapter: 2 | 3) => {
+    scene3dRef.current ??= openScene3dChapter(chapter);
+    return scene3dRef.current;
+  }, []);
+  /** 進入 3D 章節：等場景備妥，把它交給遊戲當地圖，之後與 2D 版完全相同。resume：接續存檔，不開新遊戲 */
+  const enterScene3d = useCallback(async (chapter: 2 | 3, resume = false) => {
+    if (busy.current) return;
+    busy.current = true;
+    setLoading(true);
+    setError("");
+    setNotice("");
+    stopPrologueIllustrationPreload();
+    try {
+      const [world, gameModule] = await Promise.all([prepareScene3d(chapter).ready, import("./movement-lab")]);
+      gameModule.installWorld3d(world);
+      if (!resume) await gameModule.prepareChapterStart(chapter);
+      setGame(() => gameModule.MovementLab);
+      endChapterHandoff();
+    } catch (cause) {
+      scene3dRef.current?.dispose();
+      scene3dRef.current = null;
+      setProloguePlayer(null);
+      endChapterHandoff();
+      setError(`載入失敗，請重新選擇章節。${cause instanceof Error ? cause.message : ""}`);
+      busy.current = false;
+      setLoading(false);
+    }
+  }, [prepareScene3d]);
+  /** 上下移動時跳過目前分頁不能選的章節 */
+  const step = useCallback((from: number, direction: number) => {
+    let next = from;
+    do next = (next + direction + ENTRY_OPTIONS.length) % ENTRY_OPTIONS.length;
+    while (!isOptionAvailable(editionRef.current, ENTRY_OPTIONS[next].id));
+    return next;
+  }, []);
   const select = useCallback((index: number) => {
     selectedRef.current = (index + ENTRY_OPTIONS.length) % ENTRY_OPTIONS.length;
     setSelected(selectedRef.current);
@@ -105,42 +162,73 @@ export function GameEntry() {
     document.querySelectorAll<HTMLElement>(".chapter-entry-options button")[selectedRef.current]
       ?.scrollIntoView({ block: "nearest" });
   }, []);
+  const showEdition = useCallback((next: Edition) => {
+    if (busy.current || editionRef.current === next) return;
+    editionRef.current = next;
+    setEdition(next);
+    setError("");
+    setNotice("");
+    if (!isOptionAvailable(next, ENTRY_OPTIONS[selectedRef.current].id)) select(step(selectedRef.current, -1));
+  }, [select, step]);
+  const switchEdition = useCallback((direction: number) => {
+    const index = EDITIONS.findIndex((item) => item.id === editionRef.current);
+    showEdition(EDITIONS[(index + direction + EDITIONS.length) % EDITIONS.length].id);
+  }, [showEdition]);
   // 序章：不載入地圖，直接播放序章劇情畫面；播完（序章結束字幕之後）照「選擇第二章」的流程進入第二章
   const startPrologue = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
     setLoading(true);
     setError("");
+    setNotice("");
     try {
       const prologueModule = await import("./prologue-player");
       setProloguePlayer(() => prologueModule.ProloguePlayer);
       // 序章播放期間先在背景載入遊戲模組，序章結束後能直接接上第二章
-      void import("./movement-lab").catch(() => {});
+      if (editionRef.current === "3d") window.setTimeout(() => prepareScene3d(PROLOGUE_NEXT_CHAPTER), SCENE3D_PRELOAD_DELAY_MS);
+      else void import("./movement-lab").catch(() => {});
     } catch (cause) {
       setError(`載入失敗，請重新選擇章節。${cause instanceof Error ? cause.message : ""}`);
       busy.current = false;
       setLoading(false);
     }
-  }, []);
+  }, [prepareScene3d]);
   const chooseOption = useCallback((id: EntryOptionId) => {
+    if (!isOptionAvailable(editionRef.current, id)) return;
     if (id === "prologue") void startPrologue();
+    else if (editionRef.current === "3d") void enterScene3d(id);
     else void choose(id);
-  }, [choose, startPrologue]);
+  }, [choose, enterScene3d, startPrologue]);
   const finishPrologue = useCallback(() => {
     busy.current = false;
-    void choose(PROLOGUE_NEXT_CHAPTER);
-  }, [choose]);
+    if (editionRef.current === "3d") void enterScene3d(PROLOGUE_NEXT_CHAPTER);
+    else void choose(PROLOGUE_NEXT_CHAPTER);
+  }, [choose, enterScene3d]);
 
   useEffect(() => {
     // 章節結尾交接（例：第二章墜毀後）：重新載入後不顯示選單，全黑直接開始下一章
     // 標記只讀一次（StrictMode 重跑 effect 時沿用同一個結果）
     if (autoStartChapterRef.current === undefined) autoStartChapterRef.current = takeChapterAutoStart();
     const chapter = autoStartChapterRef.current;
+    // 3D 版讀檔或重試後的重新載入：全黑等場景備妥，直接接續存檔
+    if (resumeIn3dRef.current === undefined) {
+      resumeIn3dRef.current = takeResumeIn3d();
+      if (takeEntryNotice() === "chapter02-ended") {
+        editionRef.current = "3d";
+        setEdition("3d");
+        setNotice("3D 版第二章到此結束。第三章的 3D 版還在製作，可以切到 2D 版分頁接著玩。");
+      }
+    }
+    if (resumeIn3dRef.current) {
+      showChapterHandoffCover();
+      const frame = requestAnimationFrame(() => { void enterScene3d(2, true); });
+      return () => cancelAnimationFrame(frame);
+    }
     if (chapter === null) { endChapterHandoff(); return; }
     showChapterHandoffCover();
     const frame = requestAnimationFrame(() => { void choose(chapter); });
     return () => cancelAnimationFrame(frame);
-  }, [choose]);
+  }, [choose, enterScene3d]);
 
   useEffect(() => {
     // Preserve the existing dedicated scene-preview URL contract.
@@ -151,25 +239,33 @@ export function GameEntry() {
 
   useEffect(() => {
     // 章節選單一出現就依播放順序預載序章插圖（章節交接自動開始、場景預覽網址不會停在選單，不預載）
-    if (autoStartChapterRef.current || new URLSearchParams(location.search).has("scene")) return;
+    if (autoStartChapterRef.current || resumeIn3dRef.current || new URLSearchParams(location.search).has("scene")) return;
     preloadPrologueIllustrations();
   }, []);
 
   useEffect(() => {
     if (Game || ProloguePlayer) return;
-    let frame = 0, armed = false, nextMove = 0, lastDirection = 0;
+    let frame = 0, armed = false, nextMove = 0, lastDirection = 0, lastSide = 0;
     const tick = (time: number) => {
       const pad = Array.from(navigator.getGamepads?.() ?? []).find((entry) => entry?.connected);
       const confirm = !!pad?.buttons[0]?.pressed;
       const axis = pad?.axes[1] ?? 0;
       const direction = pad?.buttons[12]?.pressed || axis < -.55 ? -1
         : pad?.buttons[13]?.pressed || axis > .55 ? 1 : 0;
-      if (!confirm && !direction) armed = true;
+      // 左右（十字鍵、左搖桿、LB／RB）切換 2D／3D 分頁；斜推時以上下為主
+      const sideAxis = pad?.axes[0] ?? 0;
+      const side = direction ? 0 : pad?.buttons[14]?.pressed || pad?.buttons[4]?.pressed || sideAxis < -.55 ? -1
+        : pad?.buttons[15]?.pressed || pad?.buttons[5]?.pressed || sideAxis > .55 ? 1 : 0;
+      if (!confirm && !direction && !side) armed = true;
       if (armed && !busy.current) {
         if (direction && (!lastDirection || direction !== lastDirection || time >= nextMove)) {
           takeDirectional(true);
-          select(selectedRef.current + direction);
+          select(step(selectedRef.current, direction));
           nextMove = time + (lastDirection === direction ? 180 : 350);
+        }
+        if (side && !lastSide) {
+          takeDirectional(true);
+          switchEdition(side);
         }
         if (confirm) {
           armed = false;
@@ -178,14 +274,18 @@ export function GameEntry() {
         }
       }
       lastDirection = direction;
+      lastSide = side;
       frame = requestAnimationFrame(tick);
     };
-    const blur = () => { armed = false; lastDirection = 0; };
+    const blur = () => { armed = false; lastDirection = 0; lastSide = 0; };
     const key = (event: KeyboardEvent) => {
       if (busy.current || event.repeat) return;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(event.key)) {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault(); takeDirectional();
-        select(selectedRef.current + (event.key === "ArrowUp" || event.key === "ArrowLeft" || event.shiftKey ? -1 : 1));
+        switchEdition(event.key === "ArrowLeft" ? -1 : 1);
+      } else if (["ArrowUp", "ArrowDown", "Tab"].includes(event.key)) {
+        event.preventDefault(); takeDirectional();
+        select(step(selectedRef.current, event.key === "ArrowUp" || event.shiftKey ? -1 : 1));
       } else if (event.key === "Enter" || event.key === " ") {
         event.preventDefault(); takeDirectional();
         chooseOption(ENTRY_OPTIONS[selectedRef.current].id);
@@ -195,7 +295,7 @@ export function GameEntry() {
     window.addEventListener("blur", blur);
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("keydown", key); window.removeEventListener("blur", blur); };
-  }, [Game, ProloguePlayer, chooseOption, select, takeDirectional]);
+  }, [Game, ProloguePlayer, chooseOption, select, step, switchEdition, takeDirectional]);
 
   if (Game) return <Game />;
   if (ProloguePlayer) return <ProloguePlayer onComplete={finishPrologue} initialGamepadMode={gamepadMode} />;
@@ -218,16 +318,24 @@ export function GameEntry() {
     <section aria-labelledby="chapter-entry-title">
       <p className="chapter-entry-kicker">遠星迴聲</p>
       <h1 id="chapter-entry-title">選擇起始章節</h1>
-      <div className="chapter-entry-options">
-        {ENTRY_OPTIONS.map((option, index) => <button key={option.id} type="button"
-          disabled={loading} data-selected={selected === index}
-          onFocus={() => select(index)} onClick={() => chooseOption(option.id)}>
-          <span>{option.kicker}</span>
-          <strong>{option.title}</strong>
-          <small>{option.subtitle}</small>
-        </button>)}
+      <div className="chapter-entry-tabs" role="tablist" aria-label="遊戲版本">
+        {EDITIONS.map((item) => <button key={item.id} type="button" role="tab" id={`chapter-entry-tab-${item.id}`}
+          aria-selected={edition === item.id} aria-controls="chapter-entry-options" tabIndex={-1}
+          disabled={loading} onClick={() => showEdition(item.id)}>{item.title}</button>)}
       </div>
-      <p className="chapter-entry-note" role="status">{loading ? "正在載入場景…" : "選擇章節開始新遊戲。可使用滑鼠、觸控、方向鍵或手把操作。"}</p>
+      <div className="chapter-entry-options" id="chapter-entry-options" role="tabpanel" aria-labelledby={`chapter-entry-tab-${edition}`}>
+        {ENTRY_OPTIONS.map((option, index) => {
+          const available = isOptionAvailable(edition, option.id);
+          return <button key={option.id} type="button"
+            disabled={loading || !available} data-selected={selected === index} data-unavailable={available ? undefined : ""}
+            onFocus={() => select(index)} onClick={() => chooseOption(option.id)}>
+            <span>{option.kicker}</span>
+            <strong>{option.title}</strong>
+            <small>{available ? option.subtitle : "3D 版製作中"}</small>
+          </button>;
+        })}
+      </div>
+      <p className="chapter-entry-note" role="status">{loading ? "正在載入場景…" : notice || <>上下選擇章節開始新遊戲，左右切換 2D／3D 版。<br />可使用滑鼠、觸控、方向鍵或手把操作。</>}</p>
       {error && <p role="alert">{error}</p>}
     </section>
     {/* 行動裝置版右下角：全螢幕切換。全螢幕需要真的點擊才能開啟，所以不加入方向鍵／手把的選項循環 */}

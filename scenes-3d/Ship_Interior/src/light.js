@@ -40,6 +40,8 @@ function shipLight(scene,VIEW){
   if(l.kind==='AREA')return max(0,c)*l.w/(PI*d*d)*min(1,PI*d/(2*l.long))
   const outer=cos(l.angle),inner=cos(l.angle*(1-l.blend)),k=max(0,min(1,(c-outer)/(inner-outer)));return l.w/(4*PI*d*d)*k*k*(3-2*k)
  }
+ // What the chapter adds: the red alarm (0..1, breathing) and the fires near a figure.
+ const story={alarm:0,pulse:1,fires:[]}
  function lightAt(p,dt,id='player'){
   key.intensity=id==='player'?3.9:2;rim.intensity=id==='player'?4.6:2.4   // his own two lights make up for Holt's dark clothes
   const {share,spots:held}=litBy(id),room=roomAt(p.x,p.z);chest.copy(p);chest.y+=1.05
@@ -51,6 +53,8 @@ function shipLight(scene,VIEW){
    let total=0;for(const q of VIEW.probe[n])total+=q.w=1/((q.x-p.x)**2+(q.z-p.z)**2+.12)**2
    for(const q of VIEW.probe[n])sh.forEach((c,k)=>{const f=q.w/total*share[n]/sum;c.x+=q.sh[k][0]*f;c.y+=q.sh[k][1]*f;c.z+=q.sh[k][2]*f})
   }
+  if(story.alarm>0){const k=1-story.alarm*.68;for(const c of sh)c.multiplyScalar(k);const e=story.alarm*story.pulse*1.5;to.set(-.25,.9,.35).normalize();basis(to).forEach((b,k)=>{sh[k].x+=b*e;sh[k].y+=b*e*.1;sh[k].z+=b*e*.07})}
+  for(const f of story.fires){to.set(f.x-p.x,f.y+.4-chest.y,f.z-p.z);const d=max(.5,to.length());if(d>5)continue;to.normalize();const e=min(6,2.2*f.power/(d*d));basis(to).forEach((b,k)=>{sh[k].x+=b*e;sh[k].y+=b*e*.42;sh[k].z+=b*e*.12})}
   const spots=[]
   for(const l of VIEW.lamps){
    const s=l.room==='*'?1:share[l.room]/sum;if(!s)continue
@@ -62,11 +66,12 @@ function shipLight(scene,VIEW){
   held.forEach((q,i)=>{
    if(!best.includes(q.lamp)&&q.on<=0)q.lamp=best.find(l=>!held.some(o=>o.lamp===l))||null
    q.on=max(0,min(1,q.on+(best.includes(q.lamp)?1:-1)*dt*5))
-   const l=q.lamp,s=slots[i].light;s.intensity=l?l.w/(4*PI)*q.on:0
+   const l=q.lamp,s=slots[i].light;s.intensity=l?l.w/(4*PI)*q.on*(1-.8*story.alarm):0
    if(l){s.color.setRGB(...l.c);s.angle=l.angle;s.penumbra=l.blend;s.position.set(...l.p);s.target.position.set(l.p[0]+l.d[0],l.p[1]+l.d[1],l.p[2]+l.d[2])}
   })
   // the light that always stays with him takes on some of the room's colour
   const a=sh[0],m=max(a.x,a.y,a.z,1e-4);key.color.copy(keyWarm);key.color.r+=(a.x/m-key.color.r)*.45;key.color.g+=(a.y/m-key.color.g)*.45;key.color.b+=(a.z/m-key.color.b)*.45
+  key.intensity*=1-.45*story.alarm;rim.intensity*=1-.35*story.alarm;rim.color.setRGB(.55+.45*story.alarm,.78-.6*story.alarm,1-.85*story.alarm)
   for(const l of [key,rim]){l.target.position.copy(p);l.position.copy(p).add(l.userData.from)}
   return room
  }
@@ -78,5 +83,5 @@ function shipLight(scene,VIEW){
    m.userData.calm=true;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=min(outgoingLight,reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+totalEmissiveRadiance+vec3(.16));\n#include <opaque_fragment>')};m.needsUpdate=true
   }
  }
- return {roomAt,lightAt,litBy,lit,slots,key,rim,probe,calm}
+ return {story,roomAt,lightAt,litBy,lit,slots,key,rim,probe,calm}
 }

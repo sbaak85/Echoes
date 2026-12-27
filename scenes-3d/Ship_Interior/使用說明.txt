@@ -36,9 +36,30 @@ src/stage.js 建立畫面，必須排在共用模組前面；src/main.js 是其�
   blender -b <場景.blend> --python blender/bake.py -- <資料夾> tone
   blender -b <場景.blend> --python blender/bake.py -- <資料夾> rooms 180 110
   blender -b <場景.blend> --python blender/bake.py -- <資料夾> full 180 110
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> mask
+  blender -b <場景.blend> --python blender/bake.py -- <資料夾> alert 180 110
   python blender/check.py <資料夾> <檢查圖.png>
   python blender/pack.py <資料夾> assets
   node build.cjs
-只改一間時可寫 rooms:bath 或 depth:bath,cargo。
+只改一間時可寫 rooms:bath 或 depth:bath,cargo。alert 是紅色警報下的同一組圖；一次算完全部時 Blender 曾中途當掉，改成一間一間分開執行（alert:bath）就能完成。
 可走範圍由 walk.py 從 Blender 量到的地面高度自動產生（assets/walk.png），設備一搬動就跟著變。check.py 會檢查每個能站的位置：綠色看得清楚，黃色腿被擋，紅色上半身被擋。
 角色身上的燈光與色調在 src/light.js，Holt 移動測試場也用同一份；改它之後兩邊都要重建。
+
+第二章流程
+打開頁面會先出現「第二章流程」選單：從開頭玩，或從任一段開始，也可以自由走動。Esc（手把 Start）隨時叫出選單。進度只留在記憶體，不讀寫 SaveData。
+要有聲音與小遊戲，請用 output/ship-interior/ 整個資料夾，或從場景預覽伺服器的 /ship 開啟。build.cjs 會把需要的音效、圖片、小遊戲複製到 output/ship-interior/public/。
+劇情、任務、對話、倒數、白畫面都直接使用 2D 版 app/ 裡的同一份程式與資料；2D 改了內容，這裡重新 node build.cjs 就會跟上。沒有修改 app/。
+  src/chapter02.tsx      流程導演：任務、互動、對話、選單、手把、倒數與重試
+  src/ship-effects.ts    星空、船殼氣流、火花、火焰、爆炸、進入大氣與船頭火焰
+  src/chapter02.css      只有這個頁面需要的樣式
+  chapter02-build.cjs    打包上面三個檔案並複製素材
+火花與爆炸的位置在 public/effects/ship_interior.effects3d.json，編號和 2D 的 ship_interior.effects.json 相同；時間、條件與 LineID 仍讀 2D 那一份。
+互動物件、NPC、傳送點、劇情區的位置在 public/maps/ship_interior.scene3d.json，可在 MapEditor 3D 調整。
+地圖編輯器、?objective= 與 3D 世界開啟時不會出現選單，維持原本一步一步測試的方式。
+船員目前沒有 3D 模型，以替代人形站位。
+
+從遊戲的章節選單進入
+啟動遊戲後，章節選單的「3D 版」分頁執行的是和 2D 版同一個遊戲本體：生存計量、快捷列、小地圖、選項、背包、道具、互動提示、對話、任務、小遊戲與存檔都是同一份程式，只有地圖空間換成這個頁面的 3D 畫面（網址加 ?embed=1，藏在背景）。
+序章與 2D 版共用，播放時先在背景載入 3D，播完直接接第二章開場。第二章結束後回到章節選單。
+遊戲以 2D 地圖座標計算，app/world3d.ts 負責換算與溝通；頁面這邊是 src/hosted.js（window.world3d）與 src/hosted.ts。上面的「第二章流程」選單只在單獨打開這個頁面時出現。
+開發伺服器讀的是 output/ship-interior/，改完要重新 node build.cjs。相關程式：app/scene3d-frame.ts、scripts/scene3d-vite-plugin.ts、src/main.js 最後一段。

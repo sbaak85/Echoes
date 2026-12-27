@@ -6,6 +6,6 @@
 import * as T from 'three'
 import {OrbitControls} from 'orbit'
 const {sin,cos,sqrt,max,min,abs,PI}=Math,vec=(x,y,z)=>new T.Vector3(x,y,z)
-const renderer=new T.WebGLRenderer({powerPreference:'high-performance',antialias:false}),canvas=renderer.domElement,scene=new T.Scene()
+const renderer=new T.WebGLRenderer({powerPreference:'high-performance',antialias:false,preserveDrawingBuffer:true}),canvas=renderer.domElement,scene=new T.Scene()
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.autoClear=false
 document.body.prepend(canvas)

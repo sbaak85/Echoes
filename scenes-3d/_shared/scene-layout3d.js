@@ -22,7 +22,11 @@
 // A polygon corner carries its own ground height; the zone reaches from .35 m under the lowest
 // corner to `height` above the highest, so a bridge and the path under it stay separate.
 
+// cfg.director (optional): a page that plays its chapter for real, instead of one step at a time. While
+// director.active: offer/use(storyIds,clicked), touch(storyIds) for the zones he stands in, drops
+// [{id,label,from,at,born}] and pickup(id), blockers(), busy, quiet (true: zones do nothing), and present/spot for the NPCs (scene-npc3d.js).
 function installSceneLayout(cfg){
+ const chapter=()=>cfg.director?.active?cfg.director:null
  const canvas=renderer.domElement,host=window.chrome?.webview
  const active=!!host||new URLSearchParams(location.search).has('mapeditor')
  const LISTS=['interactables','storyTriggers','connections','entryPoints','teleportPoints','itemPoints','movementGuides','npcs','cameraPoints','noWalk','walkable']
@@ -33,7 +37,8 @@ function installSceneLayout(cfg){
  let play=!active
  const V=(x,y,z)=>new T.Vector3(x,y,z)
  const npcs=createSceneNpcs({story,getLayout:()=>layout,getWalker:()=>walker,models:cfg.characters,skip:cfg.withoutNpc,
-  isPlaying:()=>play,strict:!active,isFrozen:()=>(!!open||moving)&&!cutscene.active,isHidden:()=>active&&hidden.has('npcs')})
+  isPlaying:()=>play,strict:!active,isFrozen:()=>(!!open||moving)&&!cutscene.active,isHidden:()=>active&&hidden.has('npcs'),
+  direct:cfg.director&&{get active(){return cfg.director.active},present:id=>cfg.director.present(id),spot:id=>{const p=cfg.director.spot(id);return p&&pointFor('teleportPoints',p)||null}}})
  story.setOnStage(npcs.here)
  const objectOf=it=>it.objectId?cfg.objects.find(o=>o.userData.id===it.objectId):null
  const toWorld=(it,p)=>{const o=objectOf(it);if(!o)return {x:p.x,y:p.y,z:p.z};o.updateWorldMatrix(true,false);const v=o.localToWorld(V(p.x,p.y,p.z));return {x:v.x,y:v.y,z:v.z}}
@@ -73,8 +78,8 @@ function installSceneLayout(cfg){
    if(it.objectId&&!objectOf(it))continue
    put({id:it.id,label:it.label,reach:it.arriveRadius??.3,useRadius:it.useRadius??2,loops:it.loops??1,...area(it),
     // With quest progress chosen, only what the game would offer now can be used.
-    get enabled(){return !story.step||!!story.interaction(it.storyIds,false)},
-    onUse:(_,clicked)=>interact(it,clicked),onDone:()=>console.info('[interaction] done',it.id)})
+    get enabled(){const c=chapter();return c?c.offer(it.storyIds,false):!story.step||!!story.interaction(it.storyIds,false)},
+    onUse:(_,clicked)=>{const c=chapter();if(c)c.use(it.storyIds,clicked);else interact(it,clicked)},onDone:()=>console.info('[interaction] done',it.id)})
   }
   for(const it of layout.connections)put({id:it.id,label:it.label,reach:.4,useRadius:2,loops:0,...area(it),
    get enabled(){const r=recordOf('connections',it);return r?.triggerMode==='manual'&&story.exitReady(r)},onUse:()=>leave(it)})
@@ -84,8 +89,8 @@ function installSceneLayout(cfg){
    onUse:()=>{const r=recordOf('itemPoints',it);story.take(r);console.info('[item]',it.id,r.itemId,r.quantity);notice('取得 '+story.itemName(r.itemId)+' ×'+r.quantity)}})
   // Whoever has a story bound to him can be talked to where he stands.
   for(const it of layout.npcs)put({id:it.id,label:it.label,reach:.35,useRadius:1.8,loops:0,...npcs.talkZone(it),
-   get enabled(){const ids=npcs.talks(it);return ids.length>0&&npcs.shown(it)&&!cutscene.active&&!!story.interaction(ids,false)},
-   onUse:(_,clicked)=>{npcs.listen(it,true);interact({id:it.id,label:it.label,storyIds:npcs.talks(it)},clicked,()=>npcs.listen(it,false))}})
+   get enabled(){const ids=npcs.talks(it);return ids.length>0&&npcs.shown(it)&&!cutscene.active&&(chapter()?chapter().offer(ids,false):!!story.interaction(ids,false))},
+   onUse:(_,clicked)=>{if(chapter()){chapter().use(npcs.talks(it),clicked);return}npcs.listen(it,true);interact({id:it.id,label:it.label,storyIds:npcs.talks(it)},clicked,()=>npcs.listen(it,false))}})
  }
  function interact(it,clicked,after){
   const r=story.interaction(it.storyIds,clicked)
@@ -161,18 +166,36 @@ function installSceneLayout(cfg){
  for(const k of ['pointerup','pointercancel'])window.addEventListener(k,e=>{if(e.pointerType==='touch')cutscene.letGo('touch')},true)
 
  // ---- Item points: a small supply box stands in for every item
- const boxes=new Map()
+ const boxes=new Map(),dropped=new Map()
  const itemShown=it=>{const r=recordOf('itemPoints',it);return play&&!!r&&story.itemReady(r)}
+ function crate(name){
+  const b=new T.Group();b.name=name
+  const mesh=(g,c,y,glow=0)=>{const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.5,metalness:.35,emissive:glow,emissiveIntensity:1.4}));m.position.y=y;m.castShadow=true;b.add(m)}
+  mesh(new T.BoxGeometry(.3,.2,.22),0x5a6672,.1);mesh(new T.BoxGeometry(.31,.03,.23),0x78e8dc,.13,0x2aa79c)
+  b.traverse(o=>{o.userData.capsule=true});scene.add(b);return b
+ }
+ // What the chapter puts on the floor: thrown from the player's hands to its place, then picked up by hand.
+ function updateDrops(t){
+  const list=chapter()?.drops||[]
+  for(const [id,d] of dropped)if(!list.some(i=>i.id===id)){scene.remove(d.box);walker.removeInteractable(d.def);dropped.delete(id)}
+  for(const it of list){
+   let d=dropped.get(it.id)
+   if(!d){
+    const {x,y,z}=it.at
+    d={box:crate('Item '+it.id),def:walker.addInteractable({id:it.id,label:'拾取 '+it.label,reach:.45,useRadius:1.6,loops:0,enabled:true,polygon:()=>[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]].map(([a,b])=>({x:x+a,y,z:z+b})),
+     height:()=>[y-.1,y+.6],points:()=>[{x,y,z}],lookAt:()=>({x,z}),hint:()=>({x,y:y+.75,z}),onUse:()=>chapter()?.pickup(it.id)})};dropped.set(it.id,d)
+   }
+   const k=Math.min(1,(performance.now()-it.born)/650),mix=q=>it.from[q]+(it.at[q]-it.from[q])*k
+   d.box.position.set(mix('x'),mix('y')+(1-k)*.9+Math.sin(k*Math.PI)*.35+(k<1?0:.02+.02*Math.sin(t*2)),mix('z'))
+  }
+ }
  function updateItems(t){
   for(const [id,b] of boxes)if(!layout.itemPoints.some(i=>i.id===id)){scene.remove(b);boxes.delete(id)}
   for(const it of layout.itemPoints){
    let b=boxes.get(it.id)
    if(!b){
     if(!itemShown(it))continue
-    b=new T.Group();b.name='Item '+it.id
-    const mesh=(g,c,y,glow=0)=>{const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.5,metalness:.35,emissive:glow,emissiveIntensity:1.4}));m.position.y=y;m.castShadow=true;b.add(m)}
-    mesh(new T.BoxGeometry(.3,.2,.22),0x5a6672,.1);mesh(new T.BoxGeometry(.31,.03,.23),0x78e8dc,.13,0x2aa79c)
-    b.traverse(o=>{o.userData.capsule=true});scene.add(b);boxes.set(it.id,b)
+    b=crate('Item '+it.id);boxes.set(it.id,b)
    }
    b.visible=itemShown(it);b.position.set(it.x,it.y+.02+.02*Math.sin(t*2),it.z)
   }
@@ -260,15 +283,18 @@ function installSceneLayout(cfg){
   if(!walker?.grid)return
   if(active)editorFrame()
   const dt=lastT===null?0:Math.min(.08,Math.max(0,t-lastT));lastT=t
-  talkPad();updateItems(t);npcs.update(dt);cutscene.update(dt)
+  talkPad();updateItems(t);updateDrops(t);npcs.update(dt);cutscene.update(dt)
+  if(open&&chapter()){open.done=null;endTalk()}   // words from before the chapter was started
   if(!settled){settled=true;arrived()}
-  if(!play||open||moving||world?.busy||cutscene.active||cfg.quiet?.())return
+  if(!play||open||moving||world?.busy||cutscene.active||cfg.quiet?.()||cfg.director?.quiet)return
   for(const it of layout.connections){
    if(!within(it)){fired.delete(it.id);continue}
    const r=recordOf('connections',it)
    if(!r||fired.has(it.id)||r.triggerMode==='manual'||!story.exitReady(r))continue
    fired.add(it.id);leave(it);return
   }
+  // The chapter decides itself whether a zone counts; it is asked as long as he stands in it.
+  if(chapter()){if(!chapter().busy)for(const it of layout.storyTriggers)if(it.storyIds.length&&within(it))chapter().touch(it.storyIds);return}
   for(const it of layout.storyTriggers){
    const hit=within(it)
    if(hit===touching.has(it.id))continue
@@ -299,7 +325,7 @@ function installSceneLayout(cfg){
   }
   toast.textContent=text;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.style.opacity=0},4200)
  }
- const api={active,attach,zones,guides,markers:()=>layout.interactables.flatMap(it=>{const p=markerOf(it);return p?[{id:it.id,storyIds:it.storyIds,...p}]:[]}),spawn,update,notice,teleport,story,npcs,blockers:()=>npcs.blockers(),cutscene,get locked(){return !!open||moving||!!world?.busy||cutscene.locked},get talking(){return open&&{title:open.title,line:open.lines[open.at]?.text}},get editing(){return active&&!play},objectCount:cfg.objects.length,get layout(){return layout}}
+ const api={active,attach,zones,guides,markers:()=>layout.interactables.flatMap(it=>{const p=markerOf(it);return p?[{id:it.id,storyIds:it.storyIds,...p}]:[]}),spawn,update,notice,teleport,story,npcs,blockers:()=>[...npcs.blockers(),...chapter()?.blockers()||[]],cutscene,get locked(){return !!open||moving||!!world?.busy||cutscene.locked||!!cfg.director?.busy},get talking(){return open&&{title:open.title,line:open.lines[open.at]?.text}},get editing(){return active&&!play},objectCount:cfg.objects.length,get layout(){return layout}}
  window.layout3d=api
  // A page of its own judges no conditions, but an NPC that has one stays away, and so does the
  // cutscene he plays in. ?objective=<id> shows the scene as it is once that objective is available.
