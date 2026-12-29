@@ -9,6 +9,8 @@ export const CHAPTER02_END_SUBTITLE_EVENT_ID = "chapter02-End";
 
 /** 重新載入後由章節選單（game-entry）讀取一次：直接開始指定章節，不顯示選單 */
 export const CHAPTER_AUTO_START_STORAGE_KEY = "echoes:auto-start-chapter";
+/** 讀檔或重試後重新載入：記下存檔的場景，不顯示選單，直接接續存檔（2D／3D 版共用） */
+export const SAVED_GAME_RESUME_STORAGE_KEY = "echoes:resume-saved-scene";
 /** 章節選單在 HTML 解析時就先遮住（避免重新載入時閃出選單畫面）：<head> 內插入這個 id 的 <style> */
 export const CHAPTER_AUTO_START_STYLE_ID = "chapter-handoff-style";
 const CHAPTER_AUTO_START_CSS =
@@ -46,6 +48,26 @@ export function takeChapterAutoStart(store = getSessionStore()): AutoStartChapte
   }
 }
 
+export function requestSavedGameResume(sceneId: string, store = getSessionStore()) {
+  try {
+    store?.setItem(SAVED_GAME_RESUME_STORAGE_KEY, sceneId);
+    return Boolean(store);
+  } catch {
+    return false;
+  }
+}
+
+/** 讀取並清除要接續的存檔場景；null＝沒有要接續，照常顯示章節選單 */
+export function takeSavedGameResume(store = getSessionStore()): string | null {
+  try {
+    const sceneId = store?.getItem(SAVED_GAME_RESUME_STORAGE_KEY) ?? null;
+    store?.removeItem(SAVED_GAME_RESUME_STORAGE_KEY);
+    return sceneId || null;
+  } catch {
+    return null;
+  }
+}
+
 /** 遮住章節選單（全黑）；已遮住就不重複插入。不改 React 管理的元素屬性，避免水合不一致 */
 export function showChapterHandoffCover(doc: Document = document) {
   if (doc.getElementById(CHAPTER_AUTO_START_STYLE_ID)) return;
@@ -59,9 +81,10 @@ export function hideChapterHandoffCover(doc: Document = document) {
   doc.getElementById(CHAPTER_AUTO_START_STYLE_ID)?.remove();
 }
 
-/** 內嵌在章節選單 HTML 的同步腳本：有交接標記時先插入全黑樣式（在 React 水合之前） */
+/** 內嵌在章節選單 HTML 的同步腳本：有章節交接或接續存檔的標記時先插入全黑樣式（在 React 水合之前） */
 export const CHAPTER_AUTO_START_INLINE_SCRIPT =
-  `try{if(sessionStorage.getItem(${JSON.stringify(CHAPTER_AUTO_START_STORAGE_KEY)})` +
+  `try{if((sessionStorage.getItem(${JSON.stringify(CHAPTER_AUTO_START_STORAGE_KEY)})` +
+  `||sessionStorage.getItem(${JSON.stringify(SAVED_GAME_RESUME_STORAGE_KEY)}))` +
   `&&!document.getElementById(${JSON.stringify(CHAPTER_AUTO_START_STYLE_ID)})){` +
   `var s=document.createElement("style");s.id=${JSON.stringify(CHAPTER_AUTO_START_STYLE_ID)};` +
   `s.textContent=${JSON.stringify(CHAPTER_AUTO_START_CSS)};document.head.appendChild(s)}}catch(e){}`;

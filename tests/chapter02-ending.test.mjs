@@ -6,8 +6,11 @@ import {
   CHAPTER02_ENDING_BLACKOUT,
   CHAPTER02_ENDING_DIALOGUE_ID,
   CHAPTER_AUTO_START_STORAGE_KEY,
+  CHAPTER_AUTO_START_INLINE_SCRIPT,
   requestChapterAutoStart,
+  requestSavedGameResume,
   takeChapterAutoStart,
+  takeSavedGameResume,
 } from "../app/chapter02-ending.ts";
 
 function memoryStore() {
@@ -75,4 +78,30 @@ test("章節交接重新載入：游標在同一位置接續顯示，不必等�
   const lab = readFileSync(new URL("../app/movement-lab.tsx", import.meta.url), "utf8");
   assert.match(lab, /requestChapterAutoStart\(3\);\s*holdPointerCursorForHandoffRef\.current\?\.\(\);\s*window\.location\.reload\(\)/);
   assert.match(lab, /sessionStorage\.getItem\(CURSOR_HANDOFF_VISIBLE_STORAGE_KEY\) === "1"/);
+});
+
+test("讀檔後重新載入：接續存檔的場景，不停在章節選單", () => {
+  const store = memoryStore();
+  assert.equal(takeSavedGameResume(store), null);
+  assert.equal(requestSavedGameResume("Scene_2", store), true);
+  // HTML 解析時就先全黑，不閃出選單
+  const added = [];
+  const doc = { getElementById: () => null, createElement: () => ({}), head: { appendChild: (style) => added.push(style) } };
+  new Function("sessionStorage", "document", CHAPTER_AUTO_START_INLINE_SCRIPT)(store, doc);
+  assert.equal(added.length, 1);
+  assert.equal(takeSavedGameResume(store), "Scene_2");
+  assert.equal(takeSavedGameResume(store), null);
+  new Function("sessionStorage", "document", CHAPTER_AUTO_START_INLINE_SCRIPT)(store, doc);
+  assert.equal(added.length, 1);
+
+  const lab = readFileSync(new URL("../app/movement-lab.tsx", import.meta.url), "utf8");
+  // 選項的讀檔、第二章倒數的重試
+  assert.match(lab, /requestSavedGameResume\(loaded\.save\.progress\.sceneId\);\s*window\.location\.reload\(\)/);
+  assert.match(lab, /requestSavedGameResume\(SCENE_DATA\.sceneId\);\s*window\.location\.reload\(\)/);
+  // 畫面建立前先切到存檔的場景，而且不清掉進度
+  const prepare = lab.match(/export async function prepareSavedScene[\s\S]*?\n\}/)[0];
+  assert.match(prepare, /activateSceneRuntime\(scene\)/);
+  assert.doesNotMatch(prepare, /resetStoredNewGameProgress/);
+  const entry = readFileSync(new URL("../app/game-entry.tsx", import.meta.url), "utf8");
+  assert.match(entry, /prepareSavedScene\(savedSceneId\);\s*setGame/);
 });

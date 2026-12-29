@@ -7,6 +7,7 @@ import {
   hideChapterHandoffCover,
   showChapterHandoffCover,
   takeChapterAutoStart,
+  takeSavedGameResume,
 } from "./chapter02-ending";
 import { cursorOwnership } from "./cursor-ownership";
 import { PROLOGUE_NEXT_CHAPTER } from "./prologue-flow";
@@ -78,7 +79,9 @@ export function GameEntry() {
   const busy = useRef(false);
   const selectedRef = useRef(0);
   const autoStartChapterRef = useRef<2 | 3 | null | undefined>(undefined);
-  const choose = useCallback(async (chapter: 2 | 3 | null) => {
+  const savedSceneRef = useRef<string | null>(null);
+  /** chapter 為 null：不開新遊戲；有 savedSceneId 時接續存檔，從存檔的場景開始 */
+  const choose = useCallback(async (chapter: 2 | 3 | null, savedSceneId: string | null = null) => {
     if (busy.current) return;
     busy.current = true;
     setLoading(true);
@@ -89,8 +92,8 @@ export function GameEntry() {
       // No game/scene/story module is requested before a chapter is selected.
       const gameModule = await import("./movement-lab");
       if (chapter !== null) await gameModule.prepareChapterStart(chapter);
+      else if (savedSceneId) await gameModule.prepareSavedScene(savedSceneId);
       setGame(() => gameModule.MovementLab);
-      endChapterHandoff();
     } catch (cause) {
       endChapterHandoff();
       setError(`載入失敗，請重新選擇章節。${cause instanceof Error ? cause.message : ""}`);
@@ -131,14 +134,20 @@ export function GameEntry() {
     void choose(PROLOGUE_NEXT_CHAPTER);
   }, [choose]);
 
+  // 遊戲畫面換上來之後才收掉全黑，中間不會閃出選單
+  useEffect(() => { if (Game) endChapterHandoff(); }, [Game]);
   useEffect(() => {
     // 章節結尾交接（例：第二章墜毀後）：重新載入後不顯示選單，全黑直接開始下一章
+    // 讀檔或重試後的重新載入：同樣全黑，直接接續存檔
     // 標記只讀一次（StrictMode 重跑 effect 時沿用同一個結果）
-    if (autoStartChapterRef.current === undefined) autoStartChapterRef.current = takeChapterAutoStart();
-    const chapter = autoStartChapterRef.current;
-    if (chapter === null) { endChapterHandoff(); return; }
+    if (autoStartChapterRef.current === undefined) {
+      autoStartChapterRef.current = takeChapterAutoStart();
+      savedSceneRef.current = takeSavedGameResume();
+    }
+    const chapter = autoStartChapterRef.current, savedSceneId = savedSceneRef.current;
+    if (chapter === null && !savedSceneId) { endChapterHandoff(); return; }
     showChapterHandoffCover();
-    const frame = requestAnimationFrame(() => { void choose(chapter); });
+    const frame = requestAnimationFrame(() => { void choose(savedSceneId ? null : chapter, savedSceneId); });
     return () => cancelAnimationFrame(frame);
   }, [choose]);
 
@@ -151,7 +160,7 @@ export function GameEntry() {
 
   useEffect(() => {
     // 章節選單一出現就依播放順序預載序章插圖（章節交接自動開始、場景預覽網址不會停在選單，不預載）
-    if (autoStartChapterRef.current || new URLSearchParams(location.search).has("scene")) return;
+    if (autoStartChapterRef.current || savedSceneRef.current || new URLSearchParams(location.search).has("scene")) return;
     preloadPrologueIllustrations();
   }, []);
 

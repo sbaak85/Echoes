@@ -446,7 +446,7 @@ import {
   validateQuestDebugConfiguration,
 } from "./quest-debug-scenario";
 import { createQuestSkipKeyController } from "./quest-debug-hotkey";
-import { CHAPTER02_END_SUBTITLE_EVENT_ID, CHAPTER02_ENDING_BLACKOUT, CHAPTER02_ENDING_DIALOGUE_ID, requestChapterAutoStart } from "./chapter02-ending";
+import { CHAPTER02_END_SUBTITLE_EVENT_ID, CHAPTER02_ENDING_BLACKOUT, CHAPTER02_ENDING_DIALOGUE_ID, requestChapterAutoStart, requestSavedGameResume } from "./chapter02-ending";
 import {
   SAVE_DATA_FORMAT,
   SAVE_DATA_MANUAL_SLOT_COUNT,
@@ -3880,6 +3880,20 @@ if (PREVIEW_SCENE_ID) activateSceneRuntime(SCENE_REGISTRY.get(PREVIEW_SCENE_ID)!
 export async function prepareChapterStart(chapter: 2 | 3) {
   const scene = SCENE_REGISTRY.get(chapter === 2 ? "ship_interior" : DEFAULT_SCENE_ID);
   if (!scene) throw new Error("找不到起始場景");
+  await loadStartSceneImages(scene);
+  resetStoredNewGameProgress(chapter);
+  activateSceneRuntime(scene);
+}
+
+/** 讀檔後接續：畫面建立前先切到存檔的場景，角色才會站在那個場景的起點；進度由自動存檔讀回 */
+export async function prepareSavedScene(sceneId: string) {
+  const scene = SCENE_REGISTRY.get(sceneId);
+  if (!scene) return;
+  await loadStartSceneImages(scene);
+  activateSceneRuntime(scene);
+}
+
+async function loadStartSceneImages(scene: SceneFile) {
   const loadImage = async (file: string) => {
     const image = new Image();
     image.src = `./maps/${file}`;
@@ -3898,8 +3912,6 @@ export async function prepareChapterStart(chapter: 2 | 3) {
   for (const layer of foregrounds as { file: string; image: HTMLImageElement }[]) {
     SCENE_FOREGROUND_IMAGE_CACHE.set(layer.file, layer.image);
   }
-  resetStoredNewGameProgress(chapter);
-  activateSceneRuntime(scene);
 }
 
 export function MovementLab() {
@@ -8284,6 +8296,7 @@ export function MovementLab() {
     } catch (error) {
       console.error("[Chapter02 countdown] 重試檢查點讀回失敗：", error);
     } finally {
+      requestSavedGameResume(SCENE_DATA.sceneId);
       window.location.reload();
     }
   };
@@ -9492,6 +9505,7 @@ export function MovementLab() {
         await writeSaveDataSlot("autosave", autosaveCopy);
         applySaveDataToRuntimeStorage(loaded.save);
         setSaveDataStatus("讀檔完成，正在重新載入遊戲…");
+        requestSavedGameResume(loaded.save.progress.sceneId);
         window.location.reload();
       }
     } catch (error) {
