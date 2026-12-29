@@ -2,94 +2,80 @@
   "schemaVersion": 1,
   "sceneId": "ship_interior",
   "playerSpawn": {
-    "x": -6.2,
+    "x": -6.432,
     "y": 0.02,
-    "z": 1.9,
-    "yaw": 180
+    "yaw": 180,
+    "z": 1.542
   },
   "interactables": [
     {
+      "arriveRadius": 0.3,
+      "height": 1.2,
+      "hint": {
+        "x": 0.517,
+        "y": 1.55,
+        "z": 0.619
+      },
       "id": "interact3d-001",
       "label": "料理台",
-      "storyIds": [
-        "shipinterior-interaction-001"
-      ],
+      "lookAt": {
+        "x": 0,
+        "y": 0.72,
+        "z": 0
+      },
+      "loops": 1,
       "objectId": "ship-prop-09",
-      "polygon": [
-        {
-          "x": -0.65,
-          "y": 0,
-          "z": -0.4
-        },
-        {
-          "x": 0.65,
-          "y": 0,
-          "z": -0.4
-        },
-        {
-          "x": 0.65,
-          "y": 0,
-          "z": 0.4
-        },
-        {
-          "x": -0.65,
-          "y": 0,
-          "z": 0.4
-        }
-      ],
-      "height": 1.2,
       "points": [
         {
-          "x": 0.0,
-          "y": 0.0,
+          "x": 0,
+          "y": 0,
           "z": 0.8
         }
       ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 0.72,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.0,
-        "y": 1.55,
-        "z": 0.0
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
-    },
-    {
-      "id": "interact3d-002",
-      "label": "洗手台",
-      "storyIds": [
-        "shipinterior-interaction-002",
-        "shipinterior-interaction-022"
-      ],
-      "objectId": "ship-prop-15",
       "polygon": [
         {
-          "x": -0.425,
+          "x": -0.65,
           "y": 0,
-          "z": -0.525
+          "z": -0.4
         },
         {
-          "x": 0.425,
+          "x": 0.65,
           "y": 0,
-          "z": -0.525
+          "z": -0.4
         },
         {
-          "x": 0.425,
+          "x": 0.672,
           "y": 0,
-          "z": 0.525
+          "z": 0.598
         },
         {
-          "x": -0.425,
+          "x": -0.621,
           "y": 0,
-          "z": 0.525
+          "z": 0.648
         }
       ],
+      "storyIds": [
+        "shipinterior-interaction-001"
+      ],
+      "useRadius": 2
+    },
+    {
+      "arriveRadius": 0.3,
       "height": 1.1,
+      "hint": {
+        "x": 0.404,
+        "y": 1.5,
+        "z": 0.319
+      },
+      "id": "interact3d-002",
+      "label": "洗手台",
+      "lookAt": {
+        "x": 0,
+        "y": 0.66,
+        "z": 0
+      },
+      "loops": 1,
+      "objectId": "ship-prop-15",
       "points": [
         {
           "x": 0.705,
@@ -97,131 +83,162 @@
           "z": 0.005
         }
       ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 0.66,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.005,
-        "y": 1.5,
-        "z": 0.005
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "polygon": [
+        {
+          "x": -0.425,
+          "y": 0,
+          "z": -0.525
+        },
+        {
+          "x": 0.425,
+          "y": 0,
+          "z": -0.525
+        },
+        {
+          "x": 0.425,
+          "y": 0,
+          "z": 0.525
+        },
+        {
+          "x": -0.425,
+          "y": 0,
+          "z": 0.525
+        }
+      ],
+      "storyIds": [
+        "shipinterior-interaction-002",
+        "shipinterior-interaction-022"
+      ],
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1,
+      "hint": {
+        "x": 0.582,
+        "y": 1.35,
+        "z": 0.344
+      },
       "id": "interact3d-003",
       "label": "飛航記錄儀",
+      "lookAt": {
+        "x": 0,
+        "y": 0.6,
+        "z": 0
+      },
+      "loops": 1,
+      "objectId": "ship-prop-02",
+      "points": [
+        {
+          "x": 0.81,
+          "y": 0,
+          "z": 0.01
+        }
+      ],
+      "polygon": [
+        {
+          "x": -0.59,
+          "y": 0,
+          "z": -0.26
+        },
+        {
+          "x": 0.59,
+          "y": 0,
+          "z": -0.26
+        },
+        {
+          "x": 0.59,
+          "y": 0,
+          "z": 0.26
+        },
+        {
+          "x": -0.59,
+          "y": 0,
+          "z": 0.26
+        }
+      ],
       "storyIds": [
         "shipinterior-interaction-003",
         "shipinterior-interaction-021"
       ],
-      "objectId": "ship-prop-02",
-      "polygon": [
-        {
-          "x": -0.59,
-          "y": 0,
-          "z": -0.26
-        },
-        {
-          "x": 0.59,
-          "y": 0,
-          "z": -0.26
-        },
-        {
-          "x": 0.59,
-          "y": 0,
-          "z": 0.26
-        },
-        {
-          "x": -0.59,
-          "y": 0,
-          "z": 0.26
-        }
-      ],
-      "height": 1.0,
-      "points": [
-        {
-          "x": 0.81,
-          "y": 0.0,
-          "z": 0.01
-        }
-      ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 0.6,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.0,
-        "y": 1.35,
-        "z": 0.0
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1.9,
+      "hint": {
+        "x": 1.56,
+        "y": 2.1,
+        "z": 0.749
+      },
       "id": "interact3d-004",
       "label": "臥鋪",
-      "storyIds": [
-        "shipinterior-interaction-004",
-        "shipinterior-interaction-023"
-      ],
-      "objectId": "ship-prop-18",
-      "polygon": [
-        {
-          "x": -0.6,
-          "y": 0,
-          "z": -1.4
-        },
-        {
-          "x": 0.6,
-          "y": 0,
-          "z": -1.4
-        },
-        {
-          "x": 0.6,
-          "y": 0,
-          "z": 1.4
-        },
-        {
-          "x": -0.6,
-          "y": 0,
-          "z": 1.4
-        }
-      ],
-      "height": 1.9,
-      "points": [
-        {
-          "x": 0.97,
-          "y": 0.0,
-          "z": -0.55
-        }
-      ],
       "lookAt": {
         "x": 0.25,
         "y": 0.6,
         "z": -0.55
       },
-      "hint": {
-        "x": 0.05,
-        "y": 2.1,
-        "z": -0.2
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "loops": 1,
+      "objectId": "ship-prop-18",
+      "points": [
+        {
+          "x": 0.97,
+          "y": 0,
+          "z": -0.55
+        }
+      ],
+      "polygon": [
+        {
+          "x": -0.6,
+          "y": 0,
+          "z": -1.4
+        },
+        {
+          "x": 0.6,
+          "y": 0,
+          "z": -1.4
+        },
+        {
+          "x": 0.6,
+          "y": 0,
+          "z": 1.4
+        },
+        {
+          "x": -0.6,
+          "y": 0,
+          "z": 1.4
+        }
+      ],
+      "storyIds": [
+        "shipinterior-interaction-004",
+        "shipinterior-interaction-023"
+      ],
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1.6,
+      "hint": {
+        "x": 0.837,
+        "y": 1.95,
+        "z": 0.803
+      },
       "id": "interact3d-005",
       "label": "貨櫃箱T-005",
-      "storyIds": [
-        "shipinterior-interaction-005"
-      ],
+      "lookAt": {
+        "x": 0,
+        "y": 0.96,
+        "z": 0
+      },
+      "loops": 1,
       "objectId": "ship-prop-26",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": -0.805
+        }
+      ],
       "polygon": [
         {
           "x": -0.43,
@@ -244,265 +261,235 @@
           "z": 0.445
         }
       ],
-      "height": 1.6,
-      "points": [
-        {
-          "x": 0.0,
-          "y": 0.0,
-          "z": -0.805
-        }
+      "storyIds": [
+        "shipinterior-interaction-005"
       ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 0.96,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.0,
-        "y": 1.95,
-        "z": 0.0
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1.6,
+      "hint": {
+        "x": 0.842,
+        "y": 1.95,
+        "z": 0.825
+      },
       "id": "interact3d-006",
       "label": "貨櫃箱F-006",
+      "lookAt": {
+        "x": 0,
+        "y": 0.96,
+        "z": 0
+      },
+      "loops": 1,
+      "objectId": "ship-prop-29",
+      "points": [
+        {
+          "x": -0.75,
+          "y": 0,
+          "z": 0
+        }
+      ],
+      "polygon": [
+        {
+          "x": -0.37,
+          "y": 0,
+          "z": -0.42
+        },
+        {
+          "x": 0.37,
+          "y": 0,
+          "z": -0.42
+        },
+        {
+          "x": 0.37,
+          "y": 0,
+          "z": 0.42
+        },
+        {
+          "x": -0.37,
+          "y": 0,
+          "z": 0.42
+        }
+      ],
       "storyIds": [
         "shipinterior-interaction-006",
         "shipinterior-interaction-016"
       ],
-      "objectId": "ship-prop-29",
-      "polygon": [
-        {
-          "x": -0.37,
-          "y": 0,
-          "z": -0.42
-        },
-        {
-          "x": 0.37,
-          "y": 0,
-          "z": -0.42
-        },
-        {
-          "x": 0.37,
-          "y": 0,
-          "z": 0.42
-        },
-        {
-          "x": -0.37,
-          "y": 0,
-          "z": 0.42
-        }
-      ],
-      "height": 1.6,
-      "points": [
-        {
-          "x": -0.75,
-          "y": 0.0,
-          "z": 0.0
-        }
-      ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 0.96,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.0,
-        "y": 1.95,
-        "z": 0.0
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1.2,
+      "hint": {
+        "x": -0.695,
+        "y": 1.7,
+        "z": 0.617
+      },
       "id": "interact3d-007",
       "label": "工作台",
-      "storyIds": [
-        "shipinterior-interaction-007",
-        "shipinterior-interaction-025"
-      ],
-      "objectId": "ship-prop-13",
-      "polygon": [
-        {
-          "x": -2.2,
-          "y": 0,
-          "z": -0.6
-        },
-        {
-          "x": 2.2,
-          "y": 0,
-          "z": -0.6
-        },
-        {
-          "x": 2.2,
-          "y": 0,
-          "z": 0.6
-        },
-        {
-          "x": -2.2,
-          "y": 0,
-          "z": 0.6
-        }
-      ],
-      "height": 1.2,
-      "points": [
-        {
-          "x": -0.6,
-          "y": 0.0,
-          "z": 0.9
-        }
-      ],
       "lookAt": {
         "x": -0.6,
         "y": 0.9,
         "z": 0.2
       },
-      "hint": {
-        "x": -0.6,
-        "y": 1.7,
-        "z": 0.1
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "loops": 1,
+      "objectId": "ship-prop-13",
+      "points": [
+        {
+          "x": -0.6,
+          "y": 0,
+          "z": 0.9
+        }
+      ],
+      "polygon": [
+        {
+          "x": -2.2,
+          "y": 0,
+          "z": -0.6
+        },
+        {
+          "x": 2.2,
+          "y": 0,
+          "z": -0.6
+        },
+        {
+          "x": 2.2,
+          "y": 0,
+          "z": 0.6
+        },
+        {
+          "x": -2.2,
+          "y": 0,
+          "z": 0.6
+        }
+      ],
+      "storyIds": [
+        "shipinterior-interaction-007",
+        "shipinterior-interaction-025"
+      ],
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 2.3,
+      "hint": {
+        "x": 1.066,
+        "y": 2.35,
+        "z": 1.139
+      },
       "id": "interact3d-008",
       "label": "量子曲速引擎",
+      "lookAt": {
+        "x": 0.05,
+        "y": 1.1,
+        "z": 0.1
+      },
+      "loops": 1,
+      "objectId": "ship-prop-12",
+      "points": [
+        {
+          "x": 0.05,
+          "y": 0,
+          "z": 1.46
+        }
+      ],
+      "polygon": [
+        {
+          "x": -2,
+          "y": 0,
+          "z": -1.2
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": -1.2
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 1.2
+        },
+        {
+          "x": -2,
+          "y": 0,
+          "z": 1.2
+        }
+      ],
       "storyIds": [
         "shipinterior-interaction-008",
         "shipinterior-interaction-020"
       ],
-      "objectId": "ship-prop-12",
-      "polygon": [
-        {
-          "x": -2.0,
-          "y": 0,
-          "z": -1.2
-        },
-        {
-          "x": 2.0,
-          "y": 0,
-          "z": -1.2
-        },
-        {
-          "x": 2.0,
-          "y": 0,
-          "z": 1.2
-        },
-        {
-          "x": -2.0,
-          "y": 0,
-          "z": 1.2
-        }
-      ],
-      "height": 2.3,
-      "points": [
-        {
-          "x": 0.05,
-          "y": 0.0,
-          "z": 1.46
-        }
-      ],
+      "useRadius": 2
+    },
+    {
+      "arriveRadius": 0.3,
+      "height": 1.8,
+      "hint": {
+        "x": 1.789,
+        "y": 2.1,
+        "z": 1.006
+      },
+      "id": "interact3d-009",
+      "label": "航線監測終端",
       "lookAt": {
         "x": 0.05,
         "y": 1.1,
-        "z": 0.1
+        "z": 0
       },
-      "hint": {
-        "x": 0.05,
-        "y": 2.35,
-        "z": 0.7
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
-    },
-    {
-      "id": "interact3d-009",
-      "label": "航線監測終端",
+      "loops": 1,
+      "objectId": "ship-prop-05",
+      "points": [
+        {
+          "x": 0.93,
+          "y": 0,
+          "z": 1
+        }
+      ],
+      "polygon": [
+        {
+          "x": -1.45,
+          "y": 0,
+          "z": -0.6
+        },
+        {
+          "x": 1.73,
+          "y": 0,
+          "z": -0.553
+        },
+        {
+          "x": 1.75,
+          "y": 0,
+          "z": 1.268
+        },
+        {
+          "x": -1.38,
+          "y": 0,
+          "z": 1.198
+        }
+      ],
       "storyIds": [
         "shipinterior-interaction-009",
         "shipinterior-interaction-019"
       ],
-      "objectId": "ship-prop-05",
-      "polygon": [
-        {
-          "x": -1.45,
-          "y": 0,
-          "z": -0.6
-        },
-        {
-          "x": 1.45,
-          "y": 0,
-          "z": -0.6
-        },
-        {
-          "x": 1.45,
-          "y": 0,
-          "z": 0.6
-        },
-        {
-          "x": -1.45,
-          "y": 0,
-          "z": 0.6
-        }
-      ],
-      "height": 1.8,
-      "points": [
-        {
-          "x": 0.93,
-          "y": 0.0,
-          "z": 1.0
-        }
-      ],
-      "lookAt": {
-        "x": 0.05,
-        "y": 1.1,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.05,
-        "y": 2.1,
-        "z": 0.1
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1.5,
+      "hint": {
+        "x": -10.218,
+        "y": 1.35,
+        "z": -2.754
+      },
       "id": "interact3d-010",
       "label": "氣壓閥",
-      "storyIds": [
-        "shipinterior-interaction-010"
-      ],
-      "polygon": [
-        {
-          "x": -11.55,
-          "y": -0.455,
-          "z": -3.95
-        },
-        {
-          "x": -10.35,
-          "y": -0.455,
-          "z": -3.95
-        },
-        {
-          "x": -10.35,
-          "y": -0.455,
-          "z": -3.15
-        },
-        {
-          "x": -11.55,
-          "y": -0.455,
-          "z": -3.15
-        }
-      ],
-      "height": 1.5,
+      "lookAt": {
+        "x": -11,
+        "y": 0.45,
+        "z": -3.5
+      },
+      "loops": 1,
       "points": [
         {
           "x": -10.72,
@@ -510,49 +497,49 @@
           "z": -2.62
         }
       ],
-      "lookAt": {
-        "x": -11.0,
-        "y": 0.45,
-        "z": -3.5
-      },
-      "hint": {
-        "x": -11.0,
-        "y": 1.35,
-        "z": -3.4
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
-    },
-    {
-      "id": "interact3d-011",
-      "label": "逃生通道出口",
-      "storyIds": [
-        "shipinterior-interaction-024"
-      ],
       "polygon": [
         {
-          "x": -7.45,
-          "y": 0.02,
-          "z": 4.62
+          "x": -11.55,
+          "y": -0.455,
+          "z": -3.95
         },
         {
-          "x": -5.35,
-          "y": 0.02,
-          "z": 4.62
+          "x": -10.35,
+          "y": -0.455,
+          "z": -3.95
         },
         {
-          "x": -5.35,
-          "y": 0.02,
-          "z": 5.05
+          "x": -10.35,
+          "y": -0.455,
+          "z": -3.15
         },
         {
-          "x": -7.45,
-          "y": 0.02,
-          "z": 5.05
+          "x": -11.55,
+          "y": -0.455,
+          "z": -3.15
         }
       ],
+      "storyIds": [
+        "shipinterior-interaction-010"
+      ],
+      "useRadius": 2
+    },
+    {
+      "arriveRadius": 0.3,
       "height": 2.3,
+      "hint": {
+        "x": -5.823,
+        "y": 1.9,
+        "z": 5.498
+      },
+      "id": "interact3d-011",
+      "label": "逃生通道出口",
+      "lookAt": {
+        "x": -6.4,
+        "y": 1.2,
+        "z": 4.95
+      },
+      "loops": 1,
       "points": [
         {
           "x": -6.4,
@@ -560,78 +547,108 @@
           "z": 4.38
         }
       ],
-      "lookAt": {
-        "x": -6.4,
-        "y": 1.2,
-        "z": 4.95
-      },
-      "hint": {
-        "x": -6.4,
-        "y": 1.9,
-        "z": 4.7
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
-    },
-    {
-      "id": "interact3d-012",
-      "label": "駕駛座",
-      "storyIds": [
-        "shipinterior-interaction-026"
-      ],
-      "objectId": "ship-prop-03",
       "polygon": [
         {
-          "x": -0.45,
-          "y": 0,
-          "z": -0.375
+          "x": -7.45,
+          "y": 0.02,
+          "z": 4.62
         },
         {
-          "x": 0.45,
-          "y": 0,
-          "z": -0.375
+          "x": -5.35,
+          "y": 0.02,
+          "z": 4.62
         },
         {
-          "x": 0.45,
-          "y": 0,
-          "z": 0.375
+          "x": -5.35,
+          "y": 0.02,
+          "z": 5.05
         },
         {
-          "x": -0.45,
-          "y": 0,
-          "z": 0.375
+          "x": -7.45,
+          "y": 0.02,
+          "z": 5.05
         }
       ],
+      "storyIds": [
+        "shipinterior-interaction-024"
+      ],
+      "useRadius": 2
+    },
+    {
+      "arriveRadius": 0.3,
       "height": 1.7,
+      "hint": {
+        "x": 1.2,
+        "y": 2.05,
+        "z": 0.809
+      },
+      "id": "interact3d-012",
+      "label": "駕駛座",
+      "lookAt": {
+        "x": 0,
+        "y": 1.02,
+        "z": 0
+      },
+      "loops": 1,
+      "objectId": "ship-prop-03",
       "points": [
         {
           "x": 0.67,
-          "y": 0.0,
+          "y": 0,
           "z": -0.005
         }
       ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 1.02,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.0,
-        "y": 2.05,
-        "z": 0.0
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "polygon": [
+        {
+          "x": -0.45,
+          "y": 0,
+          "z": -0.375
+        },
+        {
+          "x": 0.45,
+          "y": 0,
+          "z": -0.375
+        },
+        {
+          "x": 0.45,
+          "y": 0,
+          "z": 0.375
+        },
+        {
+          "x": -0.45,
+          "y": 0,
+          "z": 0.375
+        }
+      ],
+      "storyIds": [
+        "shipinterior-interaction-026"
+      ],
+      "useRadius": 2
     },
     {
+      "arriveRadius": 0.3,
+      "height": 1.6,
+      "hint": {
+        "x": 0.887,
+        "y": 1.95,
+        "z": 0.938
+      },
       "id": "interact3d-013",
       "label": "私人置物箱",
-      "storyIds": [
-        "shipinterior-interaction-027"
-      ],
+      "lookAt": {
+        "x": 0,
+        "y": 0.96,
+        "z": 0
+      },
+      "loops": 1,
       "objectId": "ship-prop-20",
+      "points": [
+        {
+          "x": 0.02,
+          "y": 0,
+          "z": -0.625
+        }
+      ],
       "polygon": [
         {
           "x": -0.56,
@@ -654,36 +671,17 @@
           "z": 0.365
         }
       ],
-      "height": 1.6,
-      "points": [
-        {
-          "x": 0.02,
-          "y": 0.0,
-          "z": -0.625
-        }
+      "storyIds": [
+        "shipinterior-interaction-027"
       ],
-      "lookAt": {
-        "x": 0.0,
-        "y": 0.96,
-        "z": 0.0
-      },
-      "hint": {
-        "x": 0.0,
-        "y": 1.95,
-        "z": 0.0
-      },
-      "arriveRadius": 0.3,
-      "useRadius": 2.0,
-      "loops": 1
+      "useRadius": 2
     }
   ],
   "storyTriggers": [
     {
+      "height": 2,
       "id": "trigger3d-001",
       "label": "駕駛艙集合",
-      "storyIds": [
-        "story-trigger-001"
-      ],
       "polygon": [
         {
           "x": -12.2,
@@ -698,22 +696,22 @@
         {
           "x": -10.3,
           "y": -0.455,
-          "z": -1.0
+          "z": -1
         },
         {
           "x": -9.7,
           "y": -0.455,
-          "z": -1.0
+          "z": -1
         },
         {
           "x": -9.7,
           "y": -0.455,
-          "z": 1.0
+          "z": 1
         },
         {
           "x": -10.3,
           "y": -0.455,
-          "z": 1.0
+          "z": 1
         },
         {
           "x": -10.6,
@@ -726,7 +724,9 @@
           "z": 2.1
         }
       ],
-      "height": 2
+      "storyIds": [
+        "story-trigger-001"
+      ]
     }
   ],
   "connections": [],
@@ -738,10 +738,10 @@
       "storyIds": [
         "bridge-captain"
       ],
-      "x": -11.02,
-      "y": -0.455,
-      "z": 0,
-      "yaw": 90
+      "x": -11.343,
+      "y": -0.46,
+      "yaw": 90,
+      "z": -0.263
     },
     {
       "id": "teleport3d-002",
@@ -749,10 +749,10 @@
       "storyIds": [
         "bridge-ian"
       ],
-      "x": -10.88,
-      "y": -0.455,
-      "z": 2.25,
-      "yaw": 140
+      "x": -10.844,
+      "y": -0.46,
+      "yaw": 140,
+      "z": 1.58
     },
     {
       "id": "teleport3d-003",
@@ -760,10 +760,10 @@
       "storyIds": [
         "bridge-rena"
       ],
-      "x": -10.95,
-      "y": -0.455,
-      "z": 1.15,
-      "yaw": 95
+      "x": -11.222,
+      "y": -0.46,
+      "yaw": 95,
+      "z": 0.75
     },
     {
       "id": "teleport3d-004",
@@ -771,10 +771,10 @@
       "storyIds": [
         "bridge-owen"
       ],
-      "x": -10.88,
-      "y": -0.455,
-      "z": -1.7,
-      "yaw": 55
+      "x": -10.693,
+      "y": -0.46,
+      "yaw": 15,
+      "z": -1.126
     },
     {
       "id": "teleport3d-005",
@@ -782,10 +782,10 @@
       "storyIds": [
         "escape-captain"
       ],
-      "x": -7.35,
+      "x": -7.195,
       "y": 0.02,
-      "z": 3.45,
-      "yaw": 65
+      "yaw": 30,
+      "z": 3.394
     },
     {
       "id": "teleport3d-006",
@@ -793,10 +793,10 @@
       "storyIds": [
         "escape-ian"
       ],
-      "x": -7.35,
+      "x": -7.43,
       "y": 0.02,
-      "z": 4.3,
-      "yaw": 75
+      "yaw": 45,
+      "z": 4.051
     },
     {
       "id": "teleport3d-007",
@@ -804,10 +804,10 @@
       "storyIds": [
         "escape-rena"
       ],
-      "x": -5.25,
+      "x": -5.614,
       "y": 0.02,
-      "z": 3.45,
-      "yaw": -20
+      "yaw": -20,
+      "z": 3.281
     },
     {
       "id": "teleport3d-008",
@@ -815,10 +815,10 @@
       "storyIds": [
         "escape-owen"
       ],
-      "x": -5.1,
+      "x": -5.277,
       "y": 0.02,
-      "z": 4.25,
-      "yaw": -70
+      "yaw": -70,
+      "z": 4.252
     },
     {
       "id": "teleport3d-009",
@@ -826,10 +826,10 @@
       "storyIds": [
         "briefing-done-captain"
       ],
-      "x": -12.0,
-      "y": -0.455,
-      "z": -1.88,
-      "yaw": 60
+      "x": -11.709,
+      "y": -0.46,
+      "yaw": 60,
+      "z": -2.25
     },
     {
       "id": "teleport3d-010",
@@ -837,10 +837,10 @@
       "storyIds": [
         "briefing-done-ian"
       ],
-      "x": -7.6,
+      "x": -7.614,
       "y": 0.02,
-      "z": -3.0,
-      "yaw": 170
+      "yaw": 170,
+      "z": -2.804
     },
     {
       "id": "teleport3d-011",
@@ -848,10 +848,10 @@
       "storyIds": [
         "briefing-done-rena"
       ],
-      "x": -7.5,
+      "x": -7.754,
       "y": 0.02,
-      "z": 3.0,
-      "yaw": 90
+      "yaw": -90,
+      "z": 2.526
     },
     {
       "id": "teleport3d-012",
@@ -859,10 +859,10 @@
       "storyIds": [
         "briefing-done-owen"
       ],
-      "x": 5.0,
+      "x": 5.127,
       "y": 0.02,
-      "z": 2.4,
-      "yaw": -90
+      "yaw": -15,
+      "z": 2.477
     }
   ],
   "itemPoints": [],
@@ -871,50 +871,50 @@
     {
       "id": "npc3d-001",
       "label": "艦長",
+      "scale": 1,
       "storyIds": [
         "npc-captain"
       ],
-      "x": -5.72,
+      "x": -6.856,
       "y": 0.02,
-      "z": -1.5,
-      "yaw": -27,
-      "scale": 1
+      "yaw": 0,
+      "z": -1.49
     },
     {
       "id": "npc3d-002",
       "label": "伊恩",
+      "scale": 1,
       "storyIds": [
         "npc-ian"
       ],
-      "x": -4.98,
+      "x": -5.731,
       "y": 0.02,
-      "z": -0.98,
-      "yaw": -57,
-      "scale": 1
+      "yaw": -30,
+      "z": -1.319
     },
     {
       "id": "npc3d-003",
       "label": "蕾娜",
+      "scale": 1,
       "storyIds": [
         "npc-rena"
       ],
-      "x": -7.3,
-      "y": 0.02,
-      "z": -1.42,
+      "x": -7.585,
+      "y": 0.03,
       "yaw": 29,
-      "scale": 1
+      "z": -1.121
     },
     {
       "id": "npc3d-004",
       "label": "歐文",
+      "scale": 1,
       "storyIds": [
         "npc-owen"
       ],
-      "x": -7.42,
+      "x": -7.498,
       "y": 0.02,
-      "z": 1.42,
-      "yaw": 147,
-      "scale": 1
+      "yaw": 135,
+      "z": 1.068
     }
   ],
   "cameraPoints": [],

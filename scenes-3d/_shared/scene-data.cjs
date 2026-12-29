@@ -44,15 +44,16 @@ function sceneData(map){
 // to include capsule-walk.js and call installSceneWalk (scene-walk3d.js) instead of installCapsuleWalk.
 // Pass the page's import map; the condition rules are added to it.
 // holt: the player is Holt (holt-avatar.js) instead of the capsule, when his game GLB is there.
-function walkModules(id,imports,{ownPointerImport=false,holt=false}={}){
+// crew: character ids whose NPCs have a body of their own (crew-avatar.js; needs holt for the loader). The others stay plain figures.
+function walkModules(id,imports,{ownPointerImport=false,holt=false,crew=[]}={}){
  const map=json(path.join(__dirname,'..','editor-scenes.json'))[id]?.map||id,shared=f=>fs.readFileSync(path.join(__dirname,f),'utf8')
  gameModules(imports)
  let walk=shared('capsule-walk.js')
  // A scene that already imports the pointer renderer cannot import the same names twice.
  if(ownPointerImport)walk=walk.replace(/^import \{[^}]*\} from 'game-pointer'\r?\n/m,'')
- const player=holt?holtPlayer(imports,shared):{}
+ const player=holt?holtPlayer(imports,shared):{},cast=player.code?crewCast(crew,shared):{}
  return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-world3d.js'),shared('scene-layout3d.js'),
-  'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+'}',...player.code||[],shared('scene-walk3d.js')].join('\n;\n')
+  'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+(cast.data||'')+'}',...player.code||[],...cast.code||[],shared('scene-walk3d.js')].join('\n;\n')
 }
 // Holt's model and the loader it needs; a missing GLB leaves the capsule.
 // Holt's clip data, with the movement tuned in Holt_Field; without that file he moves by the defaults in holt-avatar.js.
@@ -68,5 +69,12 @@ function holtPlayer(imports,shared){
  imports['gltf-utils']=js(shared('vendor/BufferGeometryUtils.js'))
  imports['gltf-loader']=js(shared('vendor/GLTFLoader.js').replace("'../utils/BufferGeometryUtils.js'","'gltf-utils'"))
  return {code:[shared('holt-avatar.js')],data:',holt:{glb:'+JSON.stringify('data:model/gltf-binary;base64,'+fs.readFileSync(glb).toString('base64'))+',meta:'+JSON.stringify(holtMeta())+'}'}
+}
+// The game GLBs of the crew, scenes-3d/_shared/<id>/<Id>-game.glb and .json; whoever has none stays a plain figure.
+function crewCast(ids,shared){
+ const found=ids.map(id=>[id,path.join(__dirname,id,id[0].toUpperCase()+id.slice(1)+'-game')]).filter(([id,f])=>fs.existsSync(f+'.glb')&&fs.existsSync(f+'.json')||void console.log('Game GLB of '+id+' not found; a plain figure stands in'))
+ if(!found.length)return {}
+ const data=Object.fromEntries(found.map(([id,f])=>[id,{glb:'data:model/gltf-binary;base64,'+fs.readFileSync(f+'.glb').toString('base64'),meta:json(f+'.json')}]))
+ return {code:[shared('crew-avatar.js')],data:',crew:'+JSON.stringify(data)}
 }
 module.exports={sceneData,gameModules,walkModules,holtMeta,load,KINDS}

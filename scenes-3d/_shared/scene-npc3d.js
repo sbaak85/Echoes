@@ -2,6 +2,7 @@
 // scene-layout3d.js. The record (character, presence, appearance action, face the player, what
 // sets the walk off) is the 2D game's own; the 3D layout stores only the place and the route:
 //  npcs {id,label,storyIds:[npc id],x,y,z,yaw,scale,path?}
+//  replyAction?,replyLoops?   true: spoken to, he turns to the player and then plays Use, that many rounds (1)
 //  path {pace,nodes:[{x,y,z,waitSeconds?,yaw?,speedMultiplier?,motion?,fadeInStart?,fadeInEnd?,fadeOutStart?,fadeOutEnd?}]}
 //  npcRadius: how close the player's centre may come to an NPC's, metres; 0 lets him through
 // Node settings mean the same as in the 2D game (docs/scene-format.md, walkPath).
@@ -55,7 +56,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
  // Back to the place it was given, with nothing done yet.
  function rest(a,it){
   const p=directed()&&direct.spot(it.storyIds?.[0])||it
-  Object.assign(a,{x:p.x,y:p.y,z:p.z,home:rad(p.yaw||0),post:p,stage:'idle',started:false,greeted:false,walk:null,action:null,queue:[],listening:false,forced:false,removed:false,fade:null})
+  Object.assign(a,{x:p.x,y:p.y,z:p.z,home:rad(p.yaw||0),post:p,stage:'idle',started:false,greeted:false,walk:null,action:null,queue:[],listening:false,reply:false,forced:false,removed:false,fade:null})
   a.body?.locomotion.reset(a.home)
  }
  // Fading shows only the outer surface: the body is first drawn into the depth buffer alone.
@@ -65,7 +66,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
   const meshes=[];a.body.root.traverse(m=>{if(m.isMesh&&!m.userData.depthOnly)meshes.push(m)})
   if(o<1&&!a.depth){
    a.depth=meshes.map(m=>{
-    const d=m.clone();d.material=new T.MeshBasicMaterial({colorWrite:false});d.castShadow=d.receiveShadow=false;d.frustumCulled=m.frustumCulled
+    const d=m.clone();d.material=new T.MeshBasicMaterial({colorWrite:false,...m.material.alphaTest?{map:m.material.map,alphaTest:m.material.alphaTest,side:m.material.side}:{}});if(m.morphTargetInfluences)d.morphTargetInfluences=m.morphTargetInfluences;d.castShadow=d.receiveShadow=false;d.frustumCulled=m.frustumCulled
     d.userData={capsule:true,depthOnly:true};m.parent.add(d);return d
    })
   }
@@ -74,6 +75,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
    m.castShadow=o>.5
    for(const k of Array.isArray(m.material)?m.material:[m.material]){
     if(k.transparent!==o<1){k.transparent=o<1;k.depthWrite=o>=1;k.needsUpdate=true}
+    if(k.alphaTest){k.userData.cut??=k.alphaTest;k.alphaTest=k.userData.cut*Math.max(.02,o)}   // cut-out strands keep their shape while they fade
     k.opacity=o
    }
   }
@@ -225,6 +227,11 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
   if(!a.greeted){a.greeted=true;if(r.appearanceAction)a.queue.push({id:r.appearanceAction,loop:!!r.appearanceActionLoop})}
   const way=r.walkPath
   if(!a.started&&nodesOf(it).length&&!frozen&&(a.forced||!way?.startByCutscene&&story.holds(way?.start)))depart(a)
+  // Spoken to: once he is done with what he was doing he turns to the player and operates.
+  if(a.reply&&!L.busy){
+   const f=getWalker().feet;a.reply=false
+   L.startUse({yaw:r.facePlayer!==false?Math.atan2(f.x-a.x,f.z-a.z):L.yaw,loops:Math.max(1,it.replyLoops||1)})
+  }
   if(!L.busy&&!a.walk&&!a.listening&&a.queue.length){
    const job=a.queue.shift()
    if(job.walk)startWalk(a,it,job.done);else perform(a,job)
@@ -247,10 +254,34 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
   }
   return a.stage==='gone'||a.removed?0:o
  }
+ // ---- Laying out: a see-through, motionless figure at the place being dragged. An NPC is his own figure;
+ // a teleport point borrows the character it is meant for, or the plain one when that is not known.
+ const GUIDE=.65,guides=new Map()
+ let lined=null
+ // Teleport points of an NPC end with his id, as in MapEditor: bridge-captain belongs to npc-captain.
+ const ownerOf=it=>story.records.npcs.filter(r=>it.storyIds?.some(id=>id.toLowerCase().endsWith('-'+r.id.toLowerCase().replace(/^npc-/,'')))).sort((a,b)=>b.id.length-a.id.length)[0]
+ // it: the placed NPC or teleport point; null when it is let go
+ function lineUp(it){lined=it}
+ function guide(){
+  const it=!isPlaying()&&lined&&!getLayout().npcs.includes(lined)?lined:null,r=it&&ownerOf(it),key=it&&(models[r?.characterId]?r.characterId:'')
+  for(const [k,a] of guides)a.holder.visible=!!it&&k===key&&!!a.body
+  if(!it)return
+  let a=guides.get(key)
+  if(!a){
+   guides.set(key,a={holder:new T.Group(),body:null,opacity:1})
+   a.holder.name='NPC guide '+key;a.holder.visible=false;a.holder.userData.capsule=true;scene.add(a.holder)
+   const wear=b=>{a.body=b;b.root.traverse(o=>{o.userData.capsule=true});a.holder.add(b.root)}
+   if(key)models[key].load().then(wear).catch(e=>{console.error('NPC',key,e);wear(standIn())});else wear(standIn())
+  }
+  if(!a.body)return
+  a.body.locomotion.reset(rad(it.yaw||0));a.body.locomotion.update(0,{})
+  a.body.root.scale.setScalar(r&&placed(r.id)?.scale||1);a.body.root.rotation.y=a.body.locomotion.yaw
+  setOpacity(a,GUIDE);a.holder.position.set(it.x,it.y,it.z);a.holder.visible=true
+ }
  function update(dt){
   const w=getWalker(),list=getLayout().npcs,without=skip?.()
   if(!w?.grid)return
-  dt=Math.min(dt,.08)
+  dt=Math.min(dt,.08);guide()
   for(const a of [...actors.values()])if(!list.some(it=>it.id===a.id))drop(a)
   for(const it of list){
    const a=actorFor(it)
@@ -260,7 +291,8 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
    if(!isPlaying()){
     // Laying out: always shown, standing at its place.
     if(a.started||a.greeted||a.x!==it.x||a.z!==it.z||a.y!==it.y||a.home!==rad(it.yaw||0))rest(a,it)
-    a.body.locomotion.update(dt,{});a.holder.visible=!isHidden()
+    if(lined===it)o=GUIDE
+    a.body.locomotion.update(o<1?0:dt,{});a.holder.visible=!isHidden()
    }else{
     const post=directed()&&direct.spot(it.storyIds?.[0])||it
     if(a.post!==post)rest(a,it)
@@ -291,7 +323,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
  }
  const listen=(it,on)=>{
   const a=actors.get(it.id);if(!a?.body)return
-  a.listening=on
+  a.listening=on;a.reply=on&&!!it.replyAction
   const r=recordOf(it)
   if(on){a.again=a.action?.loop?a.action.id:null;if(r?.facePlayer!==false)release(a)}
   else if(a.again&&!a.started){if(!a.action?.loop)a.queue.push({id:a.again,loop:true});a.again=null}
@@ -299,7 +331,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
  // Where an NPC is, by the id of its record.
  const where=id=>{const it=placed(id);return it&&(actors.get(it.id)||it)}
  const present=id=>{const it=placed(id);return !!it&&onStage(it)}
- return {update,blockers,talks,talkZone,listen,command,settle,where,present,facingYaw,here,onStage,recordOf,nodesOf,placed,
+ return {update,lineUp,blockers,talks,talkZone,listen,command,settle,where,present,facingYaw,here,onStage,recordOf,nodesOf,placed,
   shown:it=>{const a=actors.get(it.id);return !!a&&seen(a)},
   reset(){for(const it of getLayout().npcs){const a=actors.get(it.id);if(a)rest(a,it)}},
   // Watch one route on its own, whatever the quests say.

@@ -6,6 +6,8 @@ from mathutils import Matrix,Vector
 from kit import C,CI
 RZ=lambda a:Matrix.Rotation(a,4,'Z');TR=lambda x,y,z:Matrix.Translation((x,y,z))
 ALI={'cyan':'L_cyan','amber':'L_amber','glass':'window','glassclear':'shower','sofa-upholstery':'leather','sofa-base':'leatherD','sofa-welt':'welt','tool-brushed-steel':'brushed','tool-red-rubber':'red','tool-blue-rubber':'mat','tool-yellow-grip':'yellow','workbench-mat':'mat','bath-tile':'tile','bath-ceramic':'ceramic','bath-rubber':'rubber','bath-mirror':'mirror','bunk-mattress':'mattress','chemical-tank':'tank','chemical-band':'yellow','forklift-yellow':'yellow','forklift-tyre':'tyre','forklift-seat':'seat','lamp-command':'L_white','lamp-galley':'L_warm','lamp-workshop':'L_white','lamp-reactor':'L_redGlow','lamp-cargo':'L_amber','bridge-recess-floor':'dark','dark':'slate','black':'inkpad'}
+CHAIR=.9;TABLE=(-1.05,3.12,.9)   # chairs, and the dining table (x, y, size) with everything on it
+def small(k):x,y,s=TABLE;k.push(TR(x,y,0)@Matrix.Scale(s,4)@TR(-x,-y,0))
 def cname(p):return '設備｜'+{'bay':'駕駛艙機電','':'固定構件'}.get(p,p)
 def importdraft(k,d,mdraft):
     rg=random.Random(3);sc=[]
@@ -13,7 +15,7 @@ def importdraft(k,d,mdraft):
         if it['k'] in('wall','door'):continue
         M=C@Matrix(np.array(it['m']).reshape(4,4).T.tolist())@CI;t=M.translation;x,z=t.x,-t.y;prop=it.get('prop','');k.g=cname(prop)
         if it['k']=='monitor':sc.append((M,it,prop));continue
-        if it['k']=='chair':k.push(M);chair(k,'pilot' if prop=='駕駛座椅' else 'work');k.pop();continue
+        if it['k']=='chair':k.push(M@Matrix.Scale(CHAIR,4));chair(k,'pilot' if prop=='駕駛座椅' else 'work');k.pop();continue
         m=it['mat'];mat='viewport' if it.get('name')=='bridge-observation-window' else ALI.get(m,m);bow=not prop and it.get('tag')!='bridge'
         if bow:
             if z>.9 and x<-8 and t.z>.5 and it.get('name')!='x' and it.get('tag')!='ship':continue      # front-left hull is cut away
@@ -33,6 +35,10 @@ def importdraft(k,d,mdraft):
         if prop=='工作台與工具牆' and m=='cream' and it.get('s',[0])[0]>1:mat='counter'
         if prop=='貨櫃堆疊' and m=='olive':mat=rg.choice(['olive','olive','wall2'])
         if prop=='貨櫃堆疊' and m=='steel' and it.get('s',[0,0])[1]>.3:mat='panel'
+        # the old flat wash basin is drawn into a group that is thrown away, so every other part keeps its own paint tone
+        if prop=='浴室衛生設備' and abs(z-2.27)<.05 and -3.7<x<-3.55 and t.z<1.1 and (m in('dark','black') or m=='steel' or m=='bath-ceramic'):k.g='_drop'
+        table=prop=='餐桌與沙發' and it['k']=='mesh' and it['t']=='CylinderGeometry' and math.hypot(x-TABLE[0],-z-TABLE[1])<.5
+        if table:small(k)
         if it['k']=='box':
             w,h,dd=it['s'];s=(w,dd,h)
             if m=='blanket':continue
@@ -48,6 +54,7 @@ def importdraft(k,d,mdraft):
             elif it['t']=='BufferGeometry':
                 uv=np.array(g['uv']).reshape(-1,2);k.raw('scr_CARGO',v,g['i'],M,[(1-u[0],u[1]) for u in uv],False,.5)
             else:k.raw(mat,v,g['i'] if g['i'] else list(range(len(v))),M)
+        if table:k.pop()
     fl=iter(['scr_FLIGHT','scr_FLIGHT2','scr_FLIGHT3']*9)
     for M,it,prop in sc:
         if it['caption']=='MAP':continue
@@ -80,7 +87,7 @@ def chair(k,kind):
         k.box('gun',(s*(w/2+.07),.10,.80),(.05,.07,.28),.01);k.rbox('black',(s*(w/2+.07),-.02,.96),(.10,.46,.06),.025)
         if kind=='pilot':k.box('dark',(s*(w/2+.07),-.20,1.0),(.09,.12,.03),.008);k.box('L_cyan' if s>0 else 'L_amber',(s*(w/2+.07),-.20,1.018),(.05,.05,.004),.001);k.cyl('black',(s*(w/2+.07),-.10,1.04),.017,.10,'z',14)
 def holotable(k):
-    k.g=cname('航圖全息圓桌');k.push(TR(-6.5,0,0)@Matrix.Diagonal((.84,.84,.95,1)))   # table size
+    k.g=cname('航圖全息圓桌');k.push(TR(-6.5,0,0)@Matrix.Diagonal((.798,.798,.9025,1)))   # table size
     k.lathe('dark',[(0,.02),(.95,.02),(.95,.10),(.80,.16),(.62,.22),(.56,.60),(.70,.74),(1.12,.80),(1.12,.70)],Matrix(),64)
     k.lathe('steel',[(1.05,.74),(1.26,.78),(1.30,.84),(1.30,.93),(1.22,1.0),(1.09,1.0),(1.07,.965),(0,.965)],Matrix(),96)
     k.ring('L_cyan',(0,0,.905),1.303,.011);k.ring('L_cyan',(0,0,.985),1.075,.010);k.ring('L_blueUnder',(0,0,.13),.93,.016)
@@ -168,8 +175,9 @@ def clutter(k):
     def firstaid(x,y,z,face):k.push(TR(x,y,z)@RZ(face));k.box('white',(0,-.05,0),(.34,.10,.26),.02);k.box('red',(0,-.103,0),(.13,.006,.04),.001);k.box('red',(0,-.103,0),(.04,.006,.13),.001);k.pop()
     k.g='生活雜物'
     # galley
-    mug(-.95,2.95,1.025,'orange');mug(-1.22,3.42,1.025);tablet(-1.02,3.32,1.022,.5,'scr_NAV');plant(-3.6,4.42,1.158,1.15);bottle(-3.75,2.15,1.158);bottle(-3.62,2.05,1.158,'olive',.2);k.lathe('ceramic',[(0,0),(.06,0),(.13,.07),(.12,.07),(.05,.015),(0,.015)],TR(-1.1,2.78,1.022),32)
+    small(k);mug(-.95,2.95,1.025,'orange');mug(-1.22,3.42,1.025);tablet(-1.02,3.32,1.022,.5,'scr_NAV');k.pop();plant(-3.6,4.42,1.158,1.15);bottle(-3.75,2.15,1.158);bottle(-3.62,2.05,1.158,'olive',.2);small(k);k.lathe('ceramic',[(0,0),(.06,0),(.13,.07),(.12,.07),(.05,.015),(0,.015)],TR(-1.1,2.78,1.022),32)
     for i,c in enumerate(('orange','leaf','red')):sphere(k,c,(-1.1+.045*math.cos(i*2.1),2.78+.045*math.sin(i*2.1),1.075),.036)
+    k.pop()
     k.lathe('brushed',[(0,0),(.12,0),(.13,.02),(.13,.14),(.12,.14),(.12,.02),(0,.02)],TR(-2.87,4.31,1.215),36);k.box('black',(-2.70,4.18,1.33),(.22,.03,.02),.006,rot=RZ(-.8));k.rbox('towel',(-3.13,2.6,.80),(.03,.26,.34),.012)
     for i in range(4):k.cyl(['white','cream','orange','white'][i],(-3.8,3.55+i*.115,1.21),.042,.10,'z',20)
     k.box('panel',(-1.15,4.66,1.78),(1.5,.30,.06),.012)
@@ -178,7 +186,7 @@ def clutter(k):
     k.rbox('leather',(-.05,3.95,1.02),(.34,.13,.34),.06,rot=RZ(.7));k.rbox('blanket',(-1.35,4.33,1.0),(.36,.13,.34),.06,rot=RZ(.12))
     # command room
     tablet(-6.0,3.95,1.15,.3);mug(-7.45,3.85,1.15,'red');paper(-5.35,3.95,1.145,.3,3)
-    k.rbox('blanket2',(-6.52,3.33,1.33),(.40,.06,.46),.028)
+    k.push(TR(-6.55,3.1,0)@Matrix.Scale(CHAIR,4)@TR(6.55,-3.1,0));k.rbox('blanket2',(-6.52,3.33,1.33),(.40,.06,.46),.028);k.pop()
     # workshop
     k.g='生活雜物';paper(9.05,4.0,1.175,.2,4);mug(11.0,4.35,1.175,'yellow');bottle(12.1,4.42,1.175,'orange',.16)
     for i in range(7):k.cyl('brushed',(10.3+rg.uniform(-.25,.25),4.0+rg.uniform(-.2,.2),1.185),rg.uniform(.012,.03),.02,'z',rg.choice([6,16]))
@@ -198,7 +206,7 @@ def clutter(k):
     for i in range(4):
         k.push(TR(-.72,-2.3-.30*i+.1*(i%2),1.98-.16*(i%2))@RZ(math.pi/2)@Matrix.Rotation(math.pi/2,4,'X')@RZ(rg.uniform(-.1,.1)));k.quad(f'photo_{i}',Matrix(),.20,.15);k.pop()
     # wash room
-    k.rbox('towel',(-1.05,-2.65,1.15),(.05,.42,.60),.02);k.rbox('white',(-3.32,-2.5,1.15),(.10,.06,.10),.025);bottle(-3.82,-1.95,1.045,'white',.15);bottle(-3.80,-2.05,1.045,'liquid',.12)
+    k.rbox('towel',(-1.05,-2.65,1.15),(.05,.42,.60),.02);k.rbox('white',(-3.945,-2.60,1.056),(.06,.10,.035),.015);bottle(-3.945,-1.90,1.04,'white',.15);bottle(-3.945,-2.01,1.04,'liquid',.12)
     # cargo
     paper(4.1,-2.9,1.17,1.2,2);mug(4.05,-3.95,1.17,'orange');tablet(5.3,-4.3,1.17,.1)
     for x,z in((8.6,1.82),(8.2,1.78)):k.cyl('gun',(x,-z+.0,.30),.15,.56,'z',28,.02)
@@ -206,7 +214,27 @@ def clutter(k):
     # corridor and doors
     extinguisher(-4.02,1.05,.02,0);extinguisher(5.72,-1.02,.02,0);firstaid(2.0,1.07,1.45,0);firstaid(-7.6,-4.80,1.5,math.pi)
     cable([(6.2,.9,.035),(6.8,.72,.035),(7.2,.95,.035),(7.75,1.02,.035)],'orange',.016)
-    k.box('white',(-7.9,-4.45,.25),(.42,.36,.46),.03);k.box('orange',(-7.9,-4.262,.30),(.30,.01,.07),.002);k.rbox('orange',(-8.15,-3.4,1.25),(.10,.46,.62),.045);sphere(k,'white',(-8.15,-3.4,1.74),.155,28);k.rbox('window',(-8.06,-3.4,1.75),(.14,.22,.17),.06)
+    k.box('white',(-7.9,-4.45,.25),(.42,.36,.46),.03);k.box('orange',(-7.9,-4.262,.30),(.30,.01,.07),.002);k.rbox('orange',(-8.15,-SUIT,1.25),(.10,.46,.62),.045);sphere(k,'white',(-8.15,-SUIT,1.74),.155,28);k.rbox('window',(-8.06,-SUIT,1.75),(.14,.22,.17),.06)
+SUIT=4.28   # where the space suit hangs (plan z)
+def basin(k):   # wash basin: one piece of ceramic, bowl sunk into the cabinet
+    k.g=cname('浴室衛生設備');state=k.rng.getstate();n=10;cx,cy=-3.64,-2.27;bx=-3.605
+    def loop(x,hx,hy,r,z):return [(x+sx*(hx-r)+r*math.cos(a),cy+sy*(hy-r)+r*math.sin(a),z) for q,(sx,sy) in enumerate(((1,1),(-1,1),(-1,-1),(1,-1))) for a in [(q+i/n)*math.pi/2 for i in range(n+1)]]
+    L=[loop(cx,.38,.47,.035,.94),loop(cx,.38,.47,.035,1.028),loop(cx,.376,.466,.033,1.037),loop(cx,.368,.458,.03,1.04),loop(bx,.262,.322,.085,1.04),loop(bx,.254,.314,.083,1.036),loop(bx,.248,.308,.082,1.024),loop(bx,.232,.292,.085,.93),loop(bx,.215,.275,.09,.875),loop(bx,.185,.245,.09,.853),loop(bx,.05,.05,.049,.843)]
+    m=len(L[0]);vs=[p for l in L for p in l];fs=[(j*m+i,j*m+(i+1)%m,(j+1)*m+(i+1)%m,(j+1)*m+i) for j in range(len(L)-1) for i in range(m)]+[tuple((len(L)-1)*m+i for i in range(m))]
+    k.put('ceramic',vs,fs);k.ring('brushed',(bx,cy,.846),.040,.007);k.cyl('black',(bx,cy,.846),.034,.006,'z',24,0)
+    k.box('dark',(-3.67,cy,.565),(.65,.87,.49))
+    for s in(-1,1):k.box('dark',(-3.67,cy+s*.42,.875),(.65,.03,.14),.004);k.box('dark',(-3.67+s*.31,cy,.875),(.03,.87,.14),.004)
+    k.rng.setstate(state)
+def screenwall(k):   # six panels showing one picture, on the wall between bridge and command room
+    k.g=cname('系統螢幕牆');state=k.rng.getstate();w,h=1.52,.88;k.push(TR(-8.6,-3.02,1.33)@RZ(math.pi/2))   # looks towards the star table
+    k.box('gun',(0,-.262,0),(w+.10,.09,h+.10),.02);k.box('black',(0,-.309,0),(w+.03,.012,h+.03),.004);k.quad('scr_WALL',TR(0,-.3165,0)@Matrix.Rotation(math.pi/2,4,'X'),w,h)
+    for x in(-w/6,w/6):k.box('black',(x,-.317,0),(.010,.006,h),.001)
+    k.box('black',(0,-.317,0),(w,.006,.010),.001)
+    for s in(-1,1):k.box('gun',(s*(w/2+.035),-.315,0),(.035,.035,h+.10),.008);k.box('gun',(0,-.315,s*(h/2+.035)),(w+.10,.035,.035),.008)
+    for sx in(-1,1):
+        for z in(-1,1):k.bolt((sx*(w/2+.035),-.334,z*(h/2+.035)),.012,'-y')
+        k.tube('black',[(sx*.5,-.25,h/2+.04),(sx*.5,-.20,h/2+.32)],.016,8)
+    k.box('L_cyanSoft',(0,-.285,-h/2-.062),(w*.9,.02,.012),.002);k.box('L_green',(w/2-.05,-.335,-h/2-.035),(.03,.006,.01),.001);k.pop();k.rng.setstate(state)
 def marks(k):
     k.g='標示'
     def fl(n,x,y,w,a=0,h=None,z=.0215):

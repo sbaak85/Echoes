@@ -21,7 +21,8 @@ for i,it in enumerate(d['items']):
         k.g=names[it['side']];it['ext']=it['side']=='door' and abs(-M.translation.y-5)<.1;shell.wall(k,it,100+i)
     else:k.g='W_艙門';shell.door(k,it)
     k.pop()
-shell.decks(k);shell.hull(k);props.importdraft(k,d,None);props.holotable(k);props.reactor(k);props.softs(k);props.clutter(k);props.marks(k)
+shell.decks(k);shell.hull(k);props.importdraft(k,d,None);props.holotable(k);props.reactor(k);props.softs(k);props.clutter(k);props.marks(k);props.basin(k);props.screenwall(k)
+for q in [q for q in k.m if q[0]=='_drop']:del k.m[q]
 root=S.collection;objs=k.build(mats.get,root)
 for o in objs:
     if o.data.materials and o.data.materials[0].name.startswith(('L_holo','dec_')):o.visible_shadow=False   # a decal must not dirty the paint around its letters

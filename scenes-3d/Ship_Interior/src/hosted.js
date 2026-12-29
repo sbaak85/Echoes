@@ -71,7 +71,7 @@ if(embedded){
   touching(id){
    const d=def(id);if(!d)return false
    const f=walker.feet,[y0]=d.height();if(abs(y0-f.y)>1.2)return false
-   return away(d.polygon(),f.x,f.z)<=(d.loops===0?.85:.45)||d.loops!==0&&d.points().some(p=>Math.hypot(p.x-f.x,p.z-f.z)<=.55)
+   return away(d.polygon(),f.x,f.z)<=(d.loose?.85:.45)||!d.loose&&d.points().some(p=>Math.hypot(p.x-f.x,p.z-f.z)<=.55)
   },
   walkable:m=>!!fromMap(m),
   reachable(m){const p=fromMap(m),f=walker.feet;return !!p&&roomAt(p.x,p.z)===roomAt(f.x,f.z)},

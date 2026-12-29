@@ -1,0 +1,36 @@
+{
+ "fps": 24,
+ "who": "Rena",
+ "source": "Rena-v02-40k.blend",
+ "tris": 41987,
+ "clips": {
+  "Idle_a": {
+   "duration": 7.0,
+   "speed": 0
+  },
+  "Idle_b": {
+   "duration": 7.0,
+   "speed": 0
+  },
+  "Idle_to_Use": {
+   "duration": 0.6666666666666666,
+   "speed": 0
+  },
+  "Jog": {
+   "duration": 0.7083333333333334,
+   "speed": 2.2222
+  },
+  "Use": {
+   "duration": 6.0,
+   "speed": 0
+  },
+  "Use_to_Idle": {
+   "duration": 0.5833333333333334,
+   "speed": 0
+  },
+  "Walk": {
+   "duration": 1.0416666666666667,
+   "speed": 1.3333
+  }
+ }
+}

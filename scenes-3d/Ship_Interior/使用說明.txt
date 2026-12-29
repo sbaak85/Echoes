@@ -17,6 +17,7 @@ blender/kit.py 幾何工具；mats.py 材質與簍空；shell.py 牆、門、地
 可走動版（全部艙室）
 打開 output/ship-interior/Ship_Interior.html。點地或按住行走，WASD／方向鍵移動，Shift 跑，滾輪縮放。視角固定，不能旋轉，因為場景是預先算好的圖片。
 做法：Blender 算出「完整船艙」一張，以及每間艙室各一張「拿掉前方遮擋」的圖，都附距離圖。網頁只即時畫 Holt，依距離判斷前後；他前方有東西時，才在他身邊把該艙室的圖漸層混進來。他身上的光取自 Blender 的燈與各艙室量到的光線。
+2026-12-29 依使用者指示：4 張座椅與餐桌縮小 10%（props.py 的 CHAIR、TABLE）、戰情桌再縮 5%、洗手台改成凹下去的盆子（basin）、戰情室艙壁加上系統螢幕牆（screenwall，畫面是 make_textures.py 的 scr_WALL），太空衣掛架移到牆角（SUIT）。
 blender/rooms.py 是艙室清單：名稱、範圍、地板高度，以及要拿掉的區塊（最多四塊，x 起訖、z 起訖，單位公尺）。
 
 地圖編輯器與 3D 世界
@@ -24,10 +25,11 @@ MapEditor 的「3D 場景」選單有「伊薩卡號艦內」，與 2D 的 ship_
 編輯時滑鼠經過的艙室會透開擋在前面的牆，「掀開牆面」按鈕可以關掉；駕駛艙的地面本來就看得到，不會掀。
 設備畫在圖片裡，沒有獨立模型。src/props.json 是看不見的方塊清單（名稱、x 起訖、z 起訖、高度、地板高度），讓「互動物件」點得到；在 Blender 搬動設備後要跟著改。
 NPC 與物品會打上所在艙室的燈光，也會被牆和設備擋住。畫面最多算 8 個人的腳下陰影。
+有自己模型的船員：米拉艦長（ID 是 captain）、伊恩、歐文、蕾娜（build.cjs 的 crew 清單；模型在 scenes-3d/_shared/captain/、ian/、owen/、rena/，由 characters-3d/crew-blender/crew_game_export.py 匯出，動作在 _shared/crew-avatar.js）。沒有模型的船員會顯示灰色替身；新船員做好後放 _shared/<角色 ID>/<Id>-game.glb 與 .json，再把 ID 加進清單。
 3D 世界：scenes-3d/World/World.html?scene=ship_interior。目前沒有出入口連到其他場景。
 src/stage.js 建立畫面，必須排在共用模組前面；src/main.js 是其餘部分。
 
-改了 Blender 場景之後，依序重做（一次一個，都用同一張顯示卡，全部約 15 分鐘）：
+改了 Blender 場景之後，依序重做（一次一個，都用同一張顯示卡，全部約 50 分鐘）：
   blender -b <場景.blend> --python blender/plan.py -- <資料夾>/plan.npy
   python blender/walk.py <資料夾>/plan.npy assets
   blender -b <場景.blend> --python blender/bake.py -- <資料夾> lamps
@@ -56,7 +58,7 @@ src/stage.js 建立畫面，必須排在共用模組前面；src/main.js 是其�
 火花與爆炸的位置在 public/effects/ship_interior.effects3d.json，編號和 2D 的 ship_interior.effects.json 相同；時間、條件與 LineID 仍讀 2D 那一份。
 互動物件、NPC、傳送點、劇情區的位置在 public/maps/ship_interior.scene3d.json，可在 MapEditor 3D 調整。
 地圖編輯器、?objective= 與 3D 世界開啟時不會出現選單，維持原本一步一步測試的方式。
-船員目前沒有 3D 模型，以替代人形站位。
+米拉艦長、伊恩、歐文、蕾娜都有自己的模型。
 
 從遊戲的章節選單進入
 啟動遊戲後，章節選單的「3D 版」分頁執行的是和 2D 版同一個遊戲本體：生存計量、快捷列、小地圖、選項、背包、道具、互動提示、對話、任務、小遊戲與存檔都是同一份程式，只有地圖空間換成這個頁面的 3D 畫面（網址加 ?embed=1，藏在背景）。

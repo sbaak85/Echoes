@@ -6,15 +6,17 @@
 // so the 2D and the 3D version of a scene share one copy (rules: scene-story3d.js). See docs/scene-format.md.
 //  playerSpawn    {x,y,z,yaw}                          yaw in degrees, 0 faces +z
 //  interactables  {id,label,storyIds,objectId?,polygon,height,points,lookAt,hint,
-//                  arriveRadius,useRadius,loops}       with objectId every position is in that
+//                  arriveRadius,useRadius,useAction?,loops?}  with objectId every position is in that
 //                                                      object's own space and follows it
+//                  useAction                           true: he plays Use there, `loops` rounds (1). Absent, he only
+//                                                      turns to it; a `loops` without useAction means nothing
 //                  minimap?                            true, or {x,y,z} for a place of its own; false = not
 //                                                      marked; absent = as the linked 2D records say
 //  storyTriggers  {id,label,storyIds,polygon,height}   entered with the feet
 //  connections    {id,label,storyIds,polygon,height,points,hint}  scene exits
 //  entryPoints, teleportPoints, itemPoints {id,label,storyIds,x,y,z,yaw?}
 //  movementGuides {id,label,storyIds,objectId?,line,width}
-//  npcs {id,label,storyIds,x,y,z,yaw,scale,path?}, npcRadius   see scene-npc3d.js
+//  npcs {id,label,storyIds,x,y,z,yaw,scale,useAction?,loops?,replyAction?,replyLoops?,path?}, npcRadius   see scene-npc3d.js
 //  cameraPoints {id,label,x,y,z,zoom,seconds,hold,lines,need?}   what a cutscene or a dialogue line
 //               turns the camera to; 3D only, no 2D record. need: a quest condition as in useRequirements
 //  noWalk, walkable {id,label,objectId?,polygon,height}
@@ -71,24 +73,26 @@ function installSceneLayout(cfg){
  }
  const area=it=>({polygon:()=>it.polygon.map(p=>toWorld(it,p)),height:()=>{const [low,top]=range(it);return [low+.35,top]},
   points:()=>points(it),lookAt:()=>it.lookAt?toWorld(it,it.lookAt):null,hint:()=>it.hint?toWorld(it,it.hint):null})
+ // Rounds of Use he plays there; none unless it was ticked for this placement.
+ const useLoops=it=>it.useAction?Math.max(1,it.loops||1):0
  function register(){
   for(const def of registered.splice(0))walker.removeInteractable(def)
   const put=def=>registered.push(walker.addInteractable(def))
   for(const it of layout.interactables){
    if(it.objectId&&!objectOf(it))continue
-   put({id:it.id,label:it.label,reach:it.arriveRadius??.3,useRadius:it.useRadius??2,loops:it.loops??1,...area(it),
+   put({id:it.id,label:it.label,reach:it.arriveRadius??.3,useRadius:it.useRadius??2,loops:useLoops(it),...area(it),
     // With quest progress chosen, only what the game would offer now can be used.
     get enabled(){const c=chapter();return c?c.offer(it.storyIds,false):!story.step||!!story.interaction(it.storyIds,false)},
     onUse:(_,clicked)=>{const c=chapter();if(c)c.use(it.storyIds,clicked);else interact(it,clicked)},onDone:()=>console.info('[interaction] done',it.id)})
   }
-  for(const it of layout.connections)put({id:it.id,label:it.label,reach:.4,useRadius:2,loops:0,...area(it),
+  for(const it of layout.connections)put({id:it.id,label:it.label,reach:.4,useRadius:2,loops:0,loose:true,...area(it),
    get enabled(){const r=recordOf('connections',it);return r?.triggerMode==='manual'&&story.exitReady(r)},onUse:()=>leave(it)})
-  for(const it of layout.itemPoints)put({id:it.id,label:it.label,reach:.45,useRadius:1.6,loops:0,
+  for(const it of layout.itemPoints)put({id:it.id,label:it.label,reach:.45,useRadius:1.6,loops:0,loose:true,
    get enabled(){return itemShown(it)},polygon:()=>[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]].map(([x,z])=>({x:it.x+x,y:it.y,z:it.z+z})),
    height:()=>[it.y-.1,it.y+.6],points:()=>[{x:it.x,y:it.y,z:it.z}],lookAt:()=>({x:it.x,z:it.z}),hint:()=>({x:it.x,y:it.y+.75,z:it.z}),
    onUse:()=>{const r=recordOf('itemPoints',it);story.take(r);console.info('[item]',it.id,r.itemId,r.quantity);notice('取得 '+story.itemName(r.itemId)+' ×'+r.quantity)}})
   // Whoever has a story bound to him can be talked to where he stands.
-  for(const it of layout.npcs)put({id:it.id,label:it.label,reach:.35,useRadius:1.8,loops:0,...npcs.talkZone(it),
+  for(const it of layout.npcs)put({id:it.id,label:it.label,reach:.35,useRadius:1.8,loops:useLoops(it),loose:true,...npcs.talkZone(it),
    get enabled(){const ids=npcs.talks(it);return ids.length>0&&npcs.shown(it)&&!cutscene.active&&(chapter()?chapter().offer(ids,false):!!story.interaction(ids,false))},
    onUse:(_,clicked)=>{if(chapter()){chapter().use(npcs.talks(it),clicked);return}npcs.listen(it,true);interact({id:it.id,label:it.label,storyIds:npcs.talks(it)},clicked,()=>npcs.listen(it,false))}})
  }
@@ -182,7 +186,7 @@ function installSceneLayout(cfg){
    let d=dropped.get(it.id)
    if(!d){
     const {x,y,z}=it.at
-    d={box:crate('Item '+it.id),def:walker.addInteractable({id:it.id,label:'拾取 '+it.label,reach:.45,useRadius:1.6,loops:0,enabled:true,polygon:()=>[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]].map(([a,b])=>({x:x+a,y,z:z+b})),
+    d={box:crate('Item '+it.id),def:walker.addInteractable({id:it.id,label:'拾取 '+it.label,reach:.45,useRadius:1.6,loops:0,loose:true,enabled:true,polygon:()=>[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]].map(([a,b])=>({x:x+a,y,z:z+b})),
      height:()=>[y-.1,y+.6],points:()=>[{x,y,z}],lookAt:()=>({x,z}),hint:()=>({x,y:y+.75,z}),onUse:()=>chapter()?.pickup(it.id)})};dropped.set(it.id,d)
    }
    const k=Math.min(1,(performance.now()-it.born)/650),mix=q=>it.from[q]+(it.at[q]-it.from[q])*k
@@ -471,7 +475,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   edit(()=>{
    if(kind==='interactables'){
     const c=centreOf(ps),node=walker.nearest(c.x,c.z,c.y,3),spot=node<0?c:walker.centre(node)
-    add(kind,{storyIds:[],polygon:ps,height:2,points:[round(spot)],lookAt:round({...c,y:c.y+1}),hint:round({...c,y:c.y+1.2}),arriveRadius:.3,useRadius:2,loops:1})
+    add(kind,{storyIds:[],polygon:ps,height:2,points:[round(spot)],lookAt:round({...c,y:c.y+1}),hint:round({...c,y:c.y+1.2}),arriveRadius:.3,useRadius:2})
    }else if(kind==='connections'){
     const c=centreOf(ps),node=walker.nearest(c.x,c.z,c.y,3),spot=node<0?c:walker.centre(node)
     add(kind,{storyIds:[],polygon:ps,height:2,points:[round(spot)],hint:round({...c,y:c.y+1.2})})
@@ -546,7 +550,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   const made=objectSetup(o)
   if(!made){say('這個物件沒有可用的外形');return}
   const {reached,...data}=made
-  edit(()=>add('interactables',{label:o.userData.label,storyIds:[],...data,arriveRadius:.3,useRadius:2,loops:1}))
+  edit(()=>add('interactables',{label:o.userData.label,storyIds:[],...data,arriveRadius:.3,useRadius:2}))
   setTool('select')
   say(reached?'已將「'+o.userData.label+'」設為互動物件；可拖曳黃點調整站位':'已設為互動物件，但周圍找不到可走的位置，請拖曳黃點到可走的地面')
  }
@@ -615,6 +619,23 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  const onGround=e=>walker.surface(e.clientX,e.clientY)
  // Past a cliff edge the pointer is on something far below, or on nothing: stay level with `y`.
  const onLedge=(e,y)=>{const p=onGround(e);return y===undefined?p:p&&Math.abs(p.y-y)<1.5?p:onPlane(e,y)}
+ // NPCs and teleport points may stand off the walkable ground, with a warning; everything else may not.
+ const FREE=['npcs','teleportPoints']
+ function pickSpot(kind,e){
+  const p=walker.pick(e.clientX,e.clientY),s=FREE.includes(kind)&&onGround(e)
+  // walker.pick moves a point beside the walkable ground onto it: keep the pointer's own place.
+  if(!s||p&&Math.hypot(p.x-s.x,p.z-s.z)<=walker.grid.cell)return p
+  return cfg.floorAt?onPlane(e,cfg.floorAt(s.x,s.z)):s
+ }
+ const isOff=(kind,it)=>FREE.includes(kind)&&!!walker?.grid&&walker.nodeAt(it.x,it.z,it.y)<0
+ // What standing there means for the game; '' on walkable ground.
+ function offText(kind,it){
+  if(!isOff(kind,it))return ''
+  const r=(layout.npcRadius??NPC_RADIUS)+.45,near=Array.from({length:12},(_,i)=>i*Math.PI/6).some(a=>walker.nodeAt(it.x+r*Math.sin(a),it.z+r*Math.cos(a),it.y)>=0)
+  return '在可行走範圍外。'+(kind==='teleportPoints'?walker.nearest(it.x,it.z,it.y,4)<0?'主角無法傳送到這裡；':'主角傳送到這裡時會落在最近的可走位置；':'')
+   +(near?'NPC 會照這個位置站':'周圍也沒有可走的位置，主角無法和站在這裡的 NPC 對話')
+   +(it.path?.nodes?.length?'；出發時會直線走向第一個節點，不會繞開障礙':'')
+ }
  const inside2=(ps,x,y)=>walker.inside(ps.map(p=>({x:p.x,z:p.y})),x,y)
  const segment=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
  // Handles of the selected item first, then any item's area.
@@ -663,7 +684,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  const eat=e=>{e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()}
  function moveTo(e){
   const it=item(),t=drag.part.type
-  if(t==='spawn'){const p=walker.pick(e.clientX,e.clientY);if(p)Object.assign(it,round(p));return}
+  if(t==='spawn'){const p=pickSpot(sel.kind,e);if(p)Object.assign(it,round(p));return}
   if(t==='node'){const p=walker.pick(e.clientX,e.clientY);if(p)Object.assign(it.path.nodes[drag.part.i],round(p));return}
   if(t==='vertex'){const p=onLedge(e,toWorld(it,drag.from).y);if(p)corners(it)[drag.part.i]=toLocal(it,it.objectId?{...p,y:toWorld(it,drag.from).y}:p);return}
   if(t==='point'){
@@ -724,9 +745,9 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
     edit(()=>add('cameraPoints',{...round({...p,y:p.y+.5}),zoom:1,seconds:1,hold:'line',lines:[]}));setTool('select');return
    }
    if(SPOTS.includes(tool)){
-    const p=walker.pick(e.clientX,e.clientY),kind=tool
-    if(!p){say('要放在可走的地面上');return}
-    edit(()=>add(kind,{storyIds:[],...round(p),...(kind!=='itemPoints'&&{yaw:45}),...(kind==='npcs'&&{scale:1})}));setTool('select');return
+    const p=pickSpot(tool,e),kind=tool
+    if(!p){say(FREE.includes(kind)?'這裡沒有地面可以放':'要放在可走的地面上');return}
+    edit(()=>add(kind,{storyIds:[],...round(p),...(kind!=='itemPoints'&&{yaw:45}),...(kind==='npcs'&&{scale:1})}));setTool('select');warnOff();return
    }
    if(e.detail>1&&draft.length>=(tool==='movementGuides'?2:3)){finishDraft();return}
    const p=onLedge(e,draft[draft.length-1]?.y);if(p){draft.push(p);say('已放 '+draft.length+' 個點；雙擊、右鍵或 Enter 完成，Backspace 退回一點，Esc 取消')}
@@ -755,18 +776,21 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   if(drag&&e.pointerId===drag.id){
    eat(e)
    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return
-   drag.moved=true;moveTo(e);return
+   drag.moved=true;moveTo(e);if(drag.part.type==='spawn'&&FREE.includes(sel.kind))npcs.lineUp(item());return
   }
   if(!mine(e))return
   hoverObject=tool==='object'?cfg.pickObject(e):null
-  hoverPoint=tool==='npcPath'?walker.pick(e.clientX,e.clientY):PREFIX[tool]?tool==='cameraPoints'?onGround(e):SPOTS.includes(tool)?walker.pick(e.clientX,e.clientY):onLedge(e,draft[draft.length-1]?.y):null
+  hoverPoint=tool==='npcPath'?walker.pick(e.clientX,e.clientY):PREFIX[tool]?tool==='cameraPoints'?onGround(e):SPOTS.includes(tool)?pickSpot(tool,e):onLedge(e,draft[draft.length-1]?.y):null
  },true)
  function endDrag(cancel){
   if(!drag)return
-  const d=drag;drag=null
+  const d=drag;drag=null;npcs.lineUp(null)
   if(canvas.hasPointerCapture?.(d.id))canvas.releasePointerCapture(d.id)
-  if(cancel){layout=fill(JSON.parse(d.before));register();refresh()}else commit(d.before)
+  if(cancel){layout=fill(JSON.parse(d.before));register();refresh()}else if(commit(d.before)&&d.part.type==='spawn'&&FREE.includes(sel?.kind)&&!warnOff())say('位置在可行走範圍內')
  }
+ // The bar below keeps the warning only while it is true of what is selected (see refresh).
+ let warned=false
+ function warnOff(){const it=item(),text=it&&offText(sel.kind,it);if(text)say('⚠ '+text);return warned=!!text}
  window.addEventListener('pointerup',e=>{
   if(drag&&e.pointerId===drag.id){eat(e);endDrag(false);return}
   if(play||e.button!==2||!press)return
@@ -828,7 +852,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  go.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();if(b.dataset.page)post({type:'goPage',id:b.dataset.page})})
  new ResizeObserver(()=>document.body.style.setProperty('--bar',bar.offsetHeight+'px')).observe(bar)
  function setTool(next){
-  tool=next;draft=[];hoverPoint=hoverObject=null
+  tool=next;draft=[];hoverPoint=hoverObject=null;warned=false
   for(const b of bar.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===tool))
   say(tool==='npcPath'?NPC_PATH:TOOLS.find(t=>t[0]===tool)[2]);refresh()
  }
@@ -890,12 +914,17 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  // An NPC's route and the ring players walk round. What sets the walk off belongs to the record.
  const check=(key,name,on)=>`<label class="me-field"><span>${name}</span><input type="checkbox" data-node-check="${key}" ${on?'checked':''}></label>`
  const nodeNum=(key,name,value,unit,min,max,step,hint)=>`<label class="me-field"><span>${name}</span><input type="number" data-node="${key}" value="${value??''}" placeholder="${hint||''}" min="${min}" max="${max}" step="${step}"><em>${unit}</em></label>`
+ // The operating animation, for a thing as for someone he talks to.
+ const useRow=(key,rounds,name,it)=>`<label class="me-field"><span>${name}</span><input type="checkbox" data-use-action="${key}" ${it[key]?'checked':''}></label>`+(it[key]?num(rounds,'動作次數',it[rounds]||1,'次',1,10,1):'')
+ const useBlock=it=>useRow('useAction','loops','主角做操作動作',it)+(it.useAction?'':'<p class="me-note">未勾選：主角只轉向目標，不做動作</p>')
+ const replyBlock=it=>useRow('replyAction','replyLoops','NPC 做操作動作',it)+`<p class="me-note">${it.replyAction?npcs.recordOf(it)?.facePlayer===false?'NPC 不轉向主角，直接做動作':'NPC 轉向主角之後做動作':'未勾選：NPC 不做動作'}</p>`
  function npcBlock(it){
   const r=npcs.recordOf(it),way=r?.walkPath,nodes=it.path?.nodes||[],bound=r?npcs.talks(it).map(id=>stories.interactables.find(s=>s.id===id)?.label):[]
   let html=''
   if(r){
    html+=`<p class="me-note">角色：${esc(r.characterId)}${npcs.hasModel(r.characterId)?'':'（這個場景沒有他的 3D 模型，先用替身顯示）'}<br>出場：${r.presence?'依任務條件':'一直在場'}　對話時${r.facePlayer===false?'不轉向':'轉向主角'}<br>對話：${bound.length?esc(bound.join('、')):'還沒有（在互動的內容視窗指定「對話對象」）'}</p>`
   }
+  html+='<h3>互動時的操作動作</h3>'+useBlock(it)+replyBlock(it)
   html+=`<h3>移動路線${nodes.length?'（'+nodes.length+' 個節點）':''}</h3>`
   if(nodes.length)html+=`<p class="me-note">出發：${way?.startByCutscene?'由劇情演出出發':way?.start?'依任務條件':'出場就出發'}（在內容視窗設定）</p><label class="me-field"><span>步伐倍率</span><input type="number" data-pace value="${it.path.pace??1}" min=".25" max="4" step=".25"><em>倍</em></label>`
   html+=`<div class="me-row"><button data-act="npcPath" aria-pressed="${tool==='npcPath'}">${nodes.length?'加入節點':'鋪設節點'}</button>${nodes.length?'<button data-act="npcWatch">試播走位</button><button data-act="npcClear">清除路線</button>':''}</div>`
@@ -949,9 +978,10 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
  }
  function refresh(){
   const it=item(),rows=[]
+  if(warned&&!warnOff())say(TOOLS.find(t=>t[0]==='select')[2])
   for(const kind of ['spawn',...Object.keys(PREFIX)])for(const i of list(kind)){
    const on=sel&&sel.kind===kind&&(kind==='spawn'||sel.id===i.id)
-   const flag=(kind==='interactables'&&marked(i)?'　◉ 小地圖':'')+(i.storyIds&&!i.storyIds.length?'　⚠ 未連結':'')
+   const flag=(kind==='interactables'&&marked(i)?'　◉ 小地圖':'')+(i.useAction||i.replyAction?'　▶ 操作動作'+(kind==='npcs'?'（'+[i.useAction&&'主角',i.replyAction&&'NPC'].filter(Boolean).join('、')+'）':''):'')+(i.storyIds&&!i.storyIds.length?'　⚠ 未連結':'')+(isOff(kind,i)?'　⚠ 不可走':'')
    rows.push(`<div style="--c:${KINDS[kind].rgb}" class="${on?'on':''}" data-kind="${kind}" data-id="${esc(i.id||'')}">[${KINDS[kind].name}${i.objectId?'・物件':''}] ${esc(kind==='spawn'?'玩家出生點':i.label)}${flag}</div>`)
   }
   let html=`<h3>3D 圖層</h3><div id="meList">${rows.join('')||'<div class="none">尚未鋪設，從上方選工具開始</div>'}</div><div class="me-kinds">`
@@ -969,11 +999,12 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
     if(!['itemPoints','cameraPoints'].includes(sel.kind))html+=num('yaw','面向',it.yaw,'度',-360,360,15)
     if(sel.kind==='npcs')html+=num('scale','大小',Math.round((it.scale||1)*100),'%',10,500,5)
     html+=`<p class="me-note">X ${it.x.toFixed(2)}　Y ${it.y.toFixed(2)}　Z ${it.z.toFixed(2)}</p>`
+    if(isOff(sel.kind,it))html+=`<p class="me-note" data-off style="color:#ffd166">⚠ ${offText(sel.kind,it)}</p>`
     if(sel.kind==='npcs')html+=npcBlock(it)
     if(sel.kind==='cameraPoints')html+=cameraBlock(it)
    }else html+=it.line?num('width','寬度',it.width,'公尺',.2,8,.1):num('height','高度',it.height,'公尺',.1,20,.1)
    if(sel.kind==='interactables'){
-    html+=num('arriveRadius','抵達半徑',it.arriveRadius,'公尺',.1,2,.05)+num('useRadius','可互動半徑',it.useRadius,'公尺',.3,10,.1)+num('loops','Use 播放次數',it.loops,'次',0,10,1)+'<p class="me-note">0 次＝只轉向目標，不做操作動作</p>'
+    html+=num('arriveRadius','抵達半徑',it.arriveRadius,'公尺',.1,2,.05)+num('useRadius','可互動半徑',it.useRadius,'公尺',.3,10,.1)+useBlock(it)
     if(part?.type==='point')html+=num('pointYaw','互動點 '+(part.i+1)+' 面向',it.points[part.i].yaw,'度',-360,360,15)+'<p class="me-note">留空時面向注視點</p>'
     html+=`<div class="me-row"><button data-act="addPoint">新增互動點</button>${it.objectId?'<button data-act="reshape">依外形重算</button>':''}</div>`
     html+='<p class="me-note">黃點：站位　藍點：注視點　白點：提示點<br>注視點與提示點按住 Shift 拖曳可調高度</p>'
@@ -1039,6 +1070,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
    if(id&&!it.lines?.some(l=>sameId(l,id)))edit(()=>{(it.lines??=[]).push(id)})
    refresh();return
   }
+  if(t.dataset.useAction!==undefined){const key=t.dataset.useAction,rounds=key==='replyAction'?'replyLoops':'loops';edit(()=>{if(t.checked){it[key]=true;it[rounds]=Math.max(1,it[rounds]||1)}else{delete it[key];delete it[rounds]}});refresh();return}
   if(t.dataset.minimap!==undefined){part=null;edit(()=>mark(it,t.checked));refresh();return}
   const limit=v=>Math.max(+t.min,Math.min(+t.max,v))
   if(t.dataset.npcRadius!==undefined){edit(()=>{if(t.value==='')delete layout.npcRadius;else layout.npcRadius=limit(+t.value)});refresh();return}
@@ -1055,7 +1087,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
    const key=t.dataset.num,v=t.value===''?NaN:Math.max(+t.min,Math.min(+t.max,+t.value))
    edit(()=>{
     if(key==='pointYaw'){if(Number.isFinite(v))it.points[part.i].yaw=v;else delete it.points[part.i].yaw}
-    else if(Number.isFinite(v))it[key]=key==='loops'?Math.round(v):key==='scale'?v/100:v
+    else if(Number.isFinite(v))it[key]=key==='loops'||key==='replyLoops'?Math.round(v):key==='scale'?v/100:v
    });refresh()
   }
   if(t.dataset.storyAdd!==undefined&&t.value)edit(()=>{
@@ -1220,7 +1252,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
     tag({x:ps[i+1].x,y:ps[i+1].y+18},(i+1)+(more?'　'+more:''),'npcs',part?.type==='node'&&part.i===i)
    })
   }
-  for(const kind of SPOTS)if(!hidden.has(kind))for(const it of layout[kind]){const on=sel?.kind===kind&&sel.id===it.id;if(kind==='cameraPoints')aimMark(it,on);else heading(it,kind,on);const c=project(it);tag({x:c.x,y:c.y-20},it.label,kind)}
+  for(const kind of SPOTS)if(!hidden.has(kind))for(const it of layout[kind]){const on=sel?.kind===kind&&sel.id===it.id;if(kind==='cameraPoints')aimMark(it,on);else heading(it,kind,on);const c=project(it);tag({x:c.x,y:c.y-20},(isOff(kind,it)?'⚠ ':'')+it.label,kind)}
   const s=layout.playerSpawn
   if(s&&!hidden.has('spawn')){
    heading(s,'spawn',sel?.kind==='spawn')
@@ -1257,6 +1289,7 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   padButton=a||b
  }
 
+ let listedGrid=null
  function editorFrame(){
   const r=renderer.getPixelRatio(),w=Math.round(innerWidth*r),h=Math.round(innerHeight*r)
   if(over.width!==w||over.height!==h){over.width=w;over.height=h}
@@ -1266,6 +1299,8 @@ body[data-owner=mouse].me3 .me-ui button:enabled:hover,.me-ui button.pad{backgro
   controls.enabled=true
   controls.mouseButtons={LEFT:spaceDown?T.MOUSE.PAN:null,MIDDLE:T.MOUSE.PAN,RIGHT:T.MOUSE.ROTATE}
   canvas.style.cursor=drag?'grabbing':spaceDown?'grab':tool==='select'?'default':'crosshair'
+  // The walkable ground was worked out anew: so are the warnings.
+  if(walker.grid!==listedGrid&&!side.contains(document.activeElement)){listedGrid=walker.grid;refresh()}
   drawEditor()
  }
 

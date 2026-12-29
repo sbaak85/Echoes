@@ -116,7 +116,7 @@ def get(name,group=''):
     if k in _c:return _c[k]
     n=name+('_cut' if wall else '')
     if name.startswith('L_'):e=EMIT[name[2:]];m=emit(n,*e,wall)
-    elif name.startswith('scr_'):m=screen(n,name+'.png',{'scr_HOLO':6,'scr_CARGO':4}.get(name,3.6),wall)
+    elif name.startswith('scr_'):m=screen(n,name+'.png',{'scr_HOLO':6,'scr_CARGO':4,'scr_WALL':2.8}.get(name,3.6),wall)
     elif name.startswith('dec_'):m=decal(n,name+'.png',wall)
     elif name.startswith('photo_'):m=photo(n,name+'.png')
     elif name=='viewport':m=viewport(n,wall)

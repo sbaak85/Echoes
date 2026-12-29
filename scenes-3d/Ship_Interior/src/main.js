@@ -192,6 +192,7 @@ window.objectEditor={objects:PROPS.map(([label,x0,x1,z0,z1,h,floor=.02],i)=>{
 })}
 
 // ---- Where one can walk: floor heights measured in Blender (blender/walk.py). The camera never sees them ----
+let floorAt=null   // the floor itself, under furniture too, without the slopes below
 {
  const im=new Image();im.src=PICTURES.walk;await im.decode();const {nx,nz,cell,x:x0,z:z0}=WALK,c=document.createElement('canvas');c.width=nx;c.height=nz
  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);const px=g.getImageData(0,0,nx,nz).data,pos=new Float32Array(nx*nz*12),idx=new Uint32Array(nx*nz*6)
@@ -199,6 +200,7 @@ window.objectEditor={objects:PROPS.map(([label,x0,x1,z0,z1,h,floor=.02],i)=>{
   // furniture and walls get a slope too steep to stand on
   const y=px[k*4]/100-1,x=x0+i*cell,z=z0+j*cell,s=px[k*4+1]>127?0:.15;pos.set([x,y,z,x+cell,y+s,z,x+cell,y+s,z+cell,x,y,z+cell],k*12);idx.set([0,2,1,0,3,2].map(v=>v+k*4),k*6)
  }
+ floorAt=(x,z)=>px[(max(0,min(nz-1,Math.floor((z-z0)/cell)))*nx+max(0,min(nx-1,Math.floor((x-x0)/cell))))*4]/100-1
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setIndex(new T.BufferAttribute(idx,1))
  const m=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide}));m.name='Decks';m.layers.set(6);scene.add(m)
 }
@@ -207,7 +209,7 @@ window.objectEditor={objects:PROPS.map(([label,x0,x1,z0,z1,h,floor=.02],i)=>{
 let owner='mouse';const claim=m=>{owner=m;document.body.dataset.mode=m}
 for(const n of ['pointermove','pointerdown'])addEventListener(n,e=>{if(n==='pointerdown'||e.movementX||e.movementY)claim(e.pointerType==='touch'?'touch':'mouse')},true)
 const sun=new T.DirectionalLight()   // the shared code moves a scene's sun along with him; this one lights nothing
-walker=installSceneWalk({director:laying?null:chapter,label:'伊薩卡號艦內',spawn:[-6.2,1.9,.02,PI*.75],half:4.3,extent:20,alsoSkip:/^ship-prop/,hooks:{owner:()=>owner,claim,step(){},press(){},editing:()=>false}})
+walker=installSceneWalk({floorAt,director:laying?null:chapter,label:'伊薩卡號艦內',spawn:[-6.2,1.9,.02,PI*.75],half:4.3,extent:20,alsoSkip:/^ship-prop/,hooks:{owner:()=>owner,claim,step(){},press(){},editing:()=>false}})
 canvas.setAttribute('aria-label','伊薩卡號艦內')
 const body=scene.getObjectByName('Walking capsule')
 function meetHolt(){

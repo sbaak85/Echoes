@@ -260,8 +260,10 @@ by `storyIds`, so the 2D and 3D versions share one copy.
 
 - `playerSpawn`: `x`, `y`, `z`, `yaw` (degrees, 0 faces +z).
 - `interactables`: `id`, `label`, `storyIds`, optional `objectId`, `polygon` (`{x,y,z}` corners), `height`,
-  `points` (standing points, optional `yaw`), `lookAt`, `hint`, `arriveRadius`, `useRadius`, `loops`. With
-  `objectId`, all positions are in that object's local space. Radii are always world metres.
+  `points` (standing points, optional `yaw`), `lookAt`, `hint`, `arriveRadius`, `useRadius`, optional
+  `useAction` and `loops`. With `objectId`, all positions are in that object's local space. Radii are always world metres.
+  - `useAction: true` lets the player character play the operating animation (Use) there, `loops` rounds (default 1).
+    Without it he only turns to the target. `loops` alone has no effect: older files carry an automatic `1`.
   - `minimap` (optional): the minimap marker of this placement, 3D only. `true` marks the middle of the object or
     area, `{x,y,z}` a place of its own (areas; the editor shows it as a pin to drag), `false` no marker. Without it
     the linked records' `showOnMinimap` decides. Nothing here changes the 2D minimap.
@@ -269,7 +271,8 @@ by `storyIds`, so the 2D and 3D versions share one copy.
 - `connections`: `id`, `label`, `storyIds`, `polygon`, `height`, `points`, optional `hint`.
 - `entryPoints` / `teleportPoints` / `itemPoints`: `id`, `label`, `storyIds`, `x`, `y`, `z`, optional `yaw`.
 - `movementGuides`: `id`, `label`, `storyIds`, optional `objectId`, `line` (`{x,y,z}` points), `width` in metres.
-- `npcs`: `id`, `label`, `storyIds` (one NPC record), `x`, `y`, `z`, `yaw`, `scale` (1 = the model's own size),
+- `npcs`: `id`, `label`, `storyIds` (one NPC record), `x`, `y`, `z`, `yaw`, `scale` (1 = the model's own size), optional `useAction` and `loops` as above,
+  optional `replyAction` and `replyLoops`: spoken to, the NPC turns to the player and then plays Use himself,
   optional `path`. Character, `presence`, `appearanceAction`, `facePlayer` and what sets the walk off
   (`walkPath.start` / `startByCutscene`) come from the shared record; a record whose route exists only in 3D
   keeps those in a `walkPath` without `points`, which the 2D game ignores.

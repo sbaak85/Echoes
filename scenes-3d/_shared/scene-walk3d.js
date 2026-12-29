@@ -1,9 +1,10 @@
 // Capsule walking plus the 3D layout (scene-layout3d.js) in one call, for scenes without a camp
-// editor of their own. Takes the installCapsuleWalk settings; SCENE3D comes from the build.
+// editor of their own. Takes the installCapsuleWalk settings, and floorAt(x,z) where the baked height is not the
+// true floor beside the walkable ground; SCENE3D comes from the build.
 function installSceneWalk(cfg){
  const objects=[...window.objectEditor?.objects||[],...sceneObjects()]
  for(const o of objects){o.userData.id??=o.name;o.userData.label??=o.name}
- const layout=installSceneLayout({sceneId:SCENE3D.id,data:SCENE3D.data,spawn:cfg.spawn,objects,pickObject:e=>pickSceneObject(e,objects),characters:cfg.characters,director:cfg.director})
+ const layout=installSceneLayout({sceneId:SCENE3D.id,data:SCENE3D.data,spawn:cfg.spawn,objects,pickObject:e=>pickSceneObject(e,objects),characters:SCENE3D.crew?{...crewModels(SCENE3D.crew),...cfg.characters}:cfg.characters,director:cfg.director,floorAt:cfg.floorAt})
  const walker=installCapsuleWalk({...cfg,spawn:()=>layout.spawn(),zones:()=>layout.zones(),blockers:()=>layout.blockers(),guides:()=>layout.guides(),
   hooks:{...cfg.hooks,editing:()=>!!cfg.hooks.editing?.()||layout.editing,locked:()=>layout.locked}})
  layout.attach(walker)

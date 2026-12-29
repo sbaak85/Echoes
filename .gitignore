@@ -77,3 +77,7 @@ next-env.d.ts
 !/scenes-3d/Holt_Field/src/panel.html
 !/scenes-3d/_shared/holt/Holt-game.glb
 !/scenes-3d/_shared/echo/Echo-game.glb
+!/scenes-3d/_shared/captain/Captain-game.glb
+!/scenes-3d/_shared/ian/Ian-game.glb
+!/scenes-3d/_shared/owen/Owen-game.glb
+!/scenes-3d/_shared/rena/Rena-game.glb

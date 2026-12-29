@@ -78,6 +78,27 @@ for i in range(12):
     for k in range(4):d.rectangle((x+18,196+k*30,x+60+r.randint(20,130),208+k*30),fill=MID)
     v=r.random();d.rectangle((x,360,x+214,384),outline=DIM);d.rectangle((x,360,x+214*v,384),fill=AM if v>.8 else CY)
 wave(d,44,410,2960,80,r);glow(im,'scr_CARGO')
+# System wall of the command room: one picture over six panels, few and large shapes so it reads from the game camera.
+def wallscreen():
+    r=random.Random(31);w,h=2400,1392;im,d=base(w,h,80);stars(d,r,20,110,1590,1370,300);cx,cy,R=560,1120,560
+    pl=Image.new('RGB',(w,h),(0,0,0));e=ImageDraw.Draw(pl)
+    for i in range(60):t=i/59;q=R*(1-t*.55);e.ellipse((cx-q+t*150,cy-q-t*130,cx+q+t*150,cy+q-t*130),fill=(int(4+20*t),int(30+96*t),int(52+120*t)))
+    for i in range(16):y=cy-R+60+i*70;e.arc((cx-R*1.5,y-150,cx+R*1.5,y+150),20,160,fill=(16,84,116),width=r.choice([6,12,20]))
+    pl=pl.filter(ImageFilter.GaussianBlur(5));m=Image.new('L',(w,h),0);ImageDraw.Draw(m).ellipse((cx-R,cy-R,cx+R,cy+R),fill=255);im.paste(pl,(0,0),m);d=ImageDraw.Draw(im)
+    d.ellipse((cx-R,cy-R,cx+R,cy+R),outline=CY,width=9)
+    for k,q in enumerate((1.22,1.46,1.75)):d.ellipse((cx-R*q,cy-R*q,cx+R*q,cy+R*q),outline=MID if k!=1 else CY,width=5 if k!=1 else 7)
+    p=[(1560-1330*(i/100)**1.05,190+330*(i/100)**2.1+60*math.sin(i/100*5)) for i in range(101)];d.line(p,fill=AM,width=16,joint='curve')
+    for i in(0,38,72,100):x,y=p[i];d.ellipse((x-24,y-24,x+24,y+24),fill=BG,outline=WH,width=8)
+    x,y=p[55];d.polygon([(x-48,y+6),(x+34,y-34),(x+16,y+6),(x+34,y+40)],fill=WH);d.text((x-60,y-120),'ITHACA',font=F(64),fill=WH)
+    d.rectangle((1604,96,w-1,h-1),fill=(3,16,25));d.line((1602,96,1602,h),fill=MID,width=6)
+    for k,(cy2,v,t) in enumerate(((310,.92,'O2'),(310,.64,'PWR'))):
+        cx2=1810+k*390;d.arc((cx2-160,cy2-160,cx2+160,cy2+160),140,400,fill=DIM,width=34);d.arc((cx2-160,cy2-160,cx2+160,cy2+160),140,140+260*v,fill=AM if k else CY,width=34);s=f'{v*100:.0f}';d.text((cx2-d.textlength(s,font=F(120))/2,cy2-76),s,font=F(120),fill=WH);d.text((cx2-d.textlength(t,font=F(60))/2,cy2+92),t,font=F(60),fill=MID)
+    wave(d,1650,540,700,120,r)
+    for i in range(9):
+        v=r.uniform(.35,.98);x=1650+i*79
+        for k in range(13):d.rectangle((x,1270-k*42,x+58,1270-k*42+30),fill=(AM if k>10 else CY) if k/13<v else (8,38,52))
+    d.text((1650,1312),'COMMS  /  LIFE SUPPORT',font=F(52),fill=MID);d.rectangle((0,0,w,94),fill=(6,40,56));d.text((36,16),'SYSTEMS OVERVIEW',font=F(64),fill=WH);d.text((w-330,20),'ONLINE',font=F(60),fill=(110,255,170));glow(im,'scr_WALL')
+wallscreen()
 # Star table: concentric route chart, drawn round.
 im=Image.new('RGB',(1600,1600),(1,6,11));d=ImageDraw.Draw(im);r=random.Random(20);c=800
 for k,R in enumerate((130,250,372,500,610,722)):

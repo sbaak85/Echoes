@@ -11,7 +11,7 @@ const code=['const PICTURES='+JSON.stringify({ship:webp('ship'),shipDepth:webp('
  'const VIEW='+JSON.stringify(VIEW),'const WALK='+read('assets/walk.json'),
  'const PROPS='+read('src/props.json'),
  read('src/stage.js'),   // the shared modules expect the renderer to be there already
- require('../_shared/scene-data.cjs').walkModules('ship_interior',imports,{holt:true}),read('src/light.js'),read('src/main.js'),read('src/hosted.js')].join('\n;\n')
+ require('../_shared/scene-data.cjs').walkModules('ship_interior',imports,{holt:true,crew:['captain','ian','owen','rena']}),read('src/light.js'),read('src/main.js'),read('src/hosted.js')].join('\n;\n')
 const html=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>遠星迴聲 · 伊薩卡號艦內</title>
 <style>${chapter.css}</style>

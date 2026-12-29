@@ -79,7 +79,7 @@ function shipLight(scene,VIEW){
  // Buckles and zips one pixel wide would flicker as white dots: limit how bright a highlight can get.
  function calm(o){
   for(const m of o.isMesh?[o.material].flat():[]){
-   if(m.userData.calm)continue
+   if(m.userData.calm||m.isMeshBasicMaterial)continue   // unlit: the depth pass of a figure that fades (scene-npc3d.js)
    m.userData.calm=true;m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=min(outgoingLight,reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+totalEmissiveRadiance+vec3(.16));\n#include <opaque_fragment>')};m.needsUpdate=true
   }
  }
