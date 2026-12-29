@@ -5,11 +5,15 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
 // 章節選單「3D 版」用的場景頁面（只在開發伺服器提供）。
-// 頁面由各場景的 build.cjs 產生在 output/，不進版本庫；還沒產生時回 404，選單會顯示原因。
+// 頁面由各場景的 build.cjs 產生，不進版本庫；還沒產生時回 404，選單會顯示原因。
 //   /3d/ship_interior/index.html   → output/ship-interior/Ship_Interior.html
 //   /3d/ship_interior/public/...   → output/ship-interior/public/...
+//   /3d/scene_3/index.html         → scenes-3d/Scene_3/Scene_3.html
 const PAGES: Record<string, { folder: string; page: string; build: string }> = {
   ship_interior: { folder: "../output/ship-interior/", page: "Ship_Interior.html", build: "scenes-3d/Ship_Interior" },
+  scene_2: { folder: "../scenes-3d/Scene_2/", page: "Scene_2.html", build: "scenes-3d/Scene_2" },
+  scene_3: { folder: "../scenes-3d/Scene_3/", page: "Scene_3.html", build: "scenes-3d/Scene_3" },
+  scene_6: { folder: "../scenes-3d/Scene_6/", page: "Scene_6.html", build: "scenes-3d/Scene_6" },
 };
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",

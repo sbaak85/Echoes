@@ -2,7 +2,9 @@ const surfaces=stoneMaps.map((map,i)=>new Batch(commonShader(std(0xffffff,{map,v
 
 // Irregular chamfered prismatic bedrock. All y coordinates are the top elevation.
 let renewing=false
-const changed=[...layout.renewed.east,...layout.renewed.west]
+// Other scenes borrow this file; only Scene_6's own layout has renewed ends.
+const ends=typeof layout==='undefined'?null:layout.renewed
+const changed=ends?[...ends.east,...ends.west]:[]
 const dropped=(x,z)=>!renewing&&changed.some(([a,b,c,d])=>x>a&&x<c&&z>b&&z<d)
 function slab(x,z,...rest){muted=dropped(x,z);cutSlab(x,z,...rest);muted=false}
 function cutSlab(x,z,w,d,y,h,kind=0,rough=.09,tint=1,wall=1){

@@ -8,7 +8,8 @@
 // Node settings mean the same as in the 2D game (docs/scene-format.md, walkPath).
 //
 // direct (optional): the chapter being played in this scene. present(npcId) false: gone; spot(npcId): the
-//  teleport point he has been moved to, {x,y,z,yaw}, or null for his own place.
+//  teleport point he has been moved to, {x,y,z,yaw}, or null for his own place. Who is there and when he sets
+//  off on his route is then the chapter's decision alone; opacity(npcId)? 0..1, on top of the route's own fading.
 // models: {characterId:{load:()=>Promise<{root,locomotion}>}} with createEchoLocomotion's interface.
 // A character without a 3D model is shown as a plain figure.
 const NPC_RADIUS=.55,NPC_WALK=.42,NPC_RUN=1.15
@@ -86,7 +87,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
  function onStage(it){
   const a=actors.get(it.id),r=recordOf(it)
   if(!a||!r||a.stage==='gone'||a.removed||directed()&&!direct.present(r.id))return false
-  return a.forced||story.holds(r.presence,!isPlaying()||!strict)
+  return a.forced||directed()||story.holds(r.presence,!isPlaying()||!strict)
  }
  const seen=a=>a.holder.visible&&a.opacity>.5
  // For the story rules: an NPC that is not placed in 3D does not hold its stories back.
@@ -226,7 +227,7 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
   const r=recordOf(it),L=a.body.locomotion,frozen=isFrozen()
   if(!a.greeted){a.greeted=true;if(r.appearanceAction)a.queue.push({id:r.appearanceAction,loop:!!r.appearanceActionLoop})}
   const way=r.walkPath
-  if(!a.started&&nodesOf(it).length&&!frozen&&(a.forced||!way?.startByCutscene&&story.holds(way?.start)))depart(a)
+  if(!a.started&&nodesOf(it).length&&!frozen&&(a.forced||!directed()&&!way?.startByCutscene&&story.holds(way?.start)))depart(a)
   // Spoken to: once he is done with what he was doing he turns to the player and operates.
   if(a.reply&&!L.busy){
    const f=getWalker().feet;a.reply=false
@@ -298,7 +299,8 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
     if(a.post!==post)rest(a,it)
     a.holder.visible=onStage(it)&&!(without&&without===a.key)
     if(!a.holder.visible){if(a.stage==='idle'&&a.greeted&&!a.removed)rest(a,it);continue}
-    o=step(a,it,dt)
+    o=a.own=step(a,it,dt)
+    if(directed()&&direct.opacity)o*=direct.opacity(it.storyIds?.[0])
     if(o<=0)a.holder.visible=false
    }
    setOpacity(a,o)
@@ -336,5 +338,10 @@ function createSceneNpcs({story,getLayout,getWalker,models={},isPlaying,isFrozen
   reset(){for(const it of getLayout().npcs){const a=actors.get(it.id);if(a)rest(a,it)}},
   // Watch one route on its own, whatever the quests say.
   preview(it){const a=actorFor(it);rest(a,it);a.forced=true;return a},
-  at:it=>actors.get(it.id),hasModel:key=>!!models[key]}
+  at:it=>actors.get(it.id),
+  // Everybody's body has been loaded.
+  ready:()=>getLayout().npcs.every(it=>!!actors.get(it.id)?.body),
+  // Back to his place, with his route still before him.
+  restart(id){const it=placed(id),a=it&&actors.get(it.id);if(a)rest(a,it)},
+  hasModel:key=>!!models[key]}
 }

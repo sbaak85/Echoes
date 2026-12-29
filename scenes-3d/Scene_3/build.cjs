@@ -19,8 +19,8 @@ const echo=holt&&fs.existsSync(echoGLB)&&fs.existsSync(echoMeta)
 if(!echo)console.log('Echo game GLB not found in scenes-3d/_shared/echo; Holt walks alone')
 const shared3d=require('../_shared/scene-data.cjs')
 shared3d.gameModules(imports)
-const files=['base','batch','basalt','ground','canopy','library','ithaca','equipment','grove','starfruit','embers','distant','audio','preset-view','editor','capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-world3d','scene-layout3d','holt-avatar','echo-avatar','duo','capsule','main']
-const shared=new Set(['capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-world3d','scene-layout3d','holt-avatar','echo-avatar'])
+const files=['base','batch','basalt','ground','canopy','library','ithaca','equipment','grove','starfruit','embers','distant','audio','preset-view','editor','capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-world3d','scene-layout3d','scene-hosted3d','holt-avatar','echo-avatar','duo','capsule','main']
+const shared=new Set(['capsule-walk','scene-story3d','scene-npc3d','scene-cutscene3d','scene-world3d','scene-layout3d','scene-hosted3d','holt-avatar','echo-avatar'])
 const treeBake=require('./src/heartwood.cjs')()
 const src=files.map(n=>(shared.has(n)?read('../_shared/'+n+'.js'):read('src/'+n+'.js')).replace('/*HEARTWOOD_DATA*/',()=>JSON.stringify(treeBake))).join('\n')
 const images=['materials.png','leaves.png','meadow.jpg','ground-relief.jpg','ceramic.jpg','stratus.jpg'].map(f=>uri('assets/'+f,f.endsWith('.png')?'image/png':'image/jpeg'))
@@ -29,6 +29,7 @@ const defaults=require('./src/default-objects.json')
 let camp=page.replace('/*CAMP_DEFAULTS*/[]',()=>JSON.stringify(defaults))
 // 3D placement (MapEditor's 3D mode) and the story data it shares with the 2D game.
 camp=camp.replace('/*SCENE3D_DATA*/null',()=>JSON.stringify(shared3d.sceneData('map_test01')).replace(/</g,'\\u003c'))
+camp=camp.replace('/*WORLD3D_FRAME*/null',()=>JSON.stringify(shared3d.worldFrame('Scene_3')))
 if(holt)camp=camp.replace('/*HOLT_GLB*/null',()=>JSON.stringify(uri(holtGLB,'model/gltf-binary'))).replace('/*HOLT_META*/null',()=>JSON.stringify(shared3d.holtMeta()))
 if(echo)camp=camp.replace('/*ECHO_GLB*/null',()=>JSON.stringify(uri(echoGLB,'model/gltf-binary'))).replace('/*ECHO_META*/null',()=>read(echoMeta))
 fs.writeFileSync('Scene_3.html',camp);console.log('saved '+(camp.length/1e6).toFixed(1)+' MB')

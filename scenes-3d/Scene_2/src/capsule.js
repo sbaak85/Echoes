@@ -3,6 +3,7 @@
 // Add #free to the address for the original free-orbit preview.
 const capsuleWalker=installSceneWalk({
  label:'月露原野',spawn:[-11.2,2.85],
- hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>stepTool('pad',d),press:()=>navButton.click(),editing:()=>window.objectEditor?.editing}
+ hooks:{owner:()=>owner,claim:m=>claim(m),step:d=>stepTool('pad',d),press:()=>navButton.click(),editing:()=>window.objectEditor?.editing},
+ game:{run:dt=>runFrames(dt),rest(){framesPaused=true}}
 })
-onFrame.push((t,dt)=>capsuleWalker.update(dt))
+onFrame.push((t,dt)=>{if(!framesPaused)capsuleWalker.update(dt)})

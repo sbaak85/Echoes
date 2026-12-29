@@ -168,7 +168,7 @@ import {
   loadCollectedWorldItemIds,
   loadDroppedWorldItems,
   saveCollectedWorldItemIds,
-  saveDroppedWorldItems,
+  saveDroppedWorldItems as storeDroppedWorldItems,
   type DroppedWorldItem,
 } from "./world-item-placements";
 import {
@@ -446,8 +446,10 @@ import {
   validateQuestDebugConfiguration,
 } from "./quest-debug-scenario";
 import { createQuestSkipKeyController } from "./quest-debug-hotkey";
-import { createWorld3dFire, followNpcsIn3d, getWorld3d, isWorld3dEdition, placeSceneIn3d, requestEntryNotice, requestResumeIn3d, setActiveWorld3d, WORLD3D_CHARACTER_HEIGHT, WORLD3D_STRIDE_SCALE, type World3d, type World3dInput } from "./world3d";
-import { CHAPTER02_END_SUBTITLE_EVENT_ID, CHAPTER02_ENDING_BLACKOUT, CHAPTER02_ENDING_DIALOGUE_ID, requestChapterAutoStart } from "./chapter02-ending";
+import { convertPlacedItems, createWorld3dFire, followNpcsIn3d, getWorld3d, loadWorld3d, placeSceneIn3d, registerWorld3d, requestStartIn3d, WORLD3D_CHARACTER_HEIGHT, WORLD3D_STRIDE_SCALE, type World3d, type World3dFrame, type World3dInput, type World3dStory } from "./world3d";
+import { LoadingHint } from "./loading-hint";
+import WORLD3D_FRAMES from "./world3d-frames.json";
+import { CHAPTER02_END_SUBTITLE_EVENT_ID, CHAPTER02_ENDING_BLACKOUT, CHAPTER02_ENDING_DIALOGUE_ID, requestChapterAutoStart, requestSavedGameResume } from "./chapter02-ending";
 import {
   SAVE_DATA_FORMAT,
   SAVE_DATA_MANUAL_SLOT_COUNT,
@@ -924,6 +926,8 @@ type SceneFile = {
     area: Point[];
     targetSceneId: string;
     targetEntryPointId: string;
+    /** 3D 版：手動出口在畫面上的外框 */
+    body3d?: Point[];
     triggerMode?: "auto" | "manual" | "choice";
     transitionMode?: "seamless" | "blackout";
     transferMode?: "teleport" | "pathfind";
@@ -1559,7 +1563,7 @@ function activateSceneRuntime(scene: SceneFile) {
   const cachedMiniMapGeometry = MINI_MAP_GEOMETRY_CACHE.get(scene.sceneId);
   MINI_MAP_GEOMETRY =
     cachedMiniMapGeometry ??
-    buildMiniMapGeometry(WORLD, NAV_REGIONS, SCENE_COLLIDERS, 192);
+    buildMiniMapGeometry(WORLD, NAV_REGIONS, SCENE_COLLIDERS, 192, getWorld3d(scene.sceneId)?.groundMask);
   if (!cachedMiniMapGeometry) {
     MINI_MAP_GEOMETRY_CACHE.set(scene.sceneId, MINI_MAP_GEOMETRY);
   }
@@ -3237,7 +3241,7 @@ function canPlaceWorldItemAt(point: Point, visibleOnly: boolean) {
     : isWalkable(point, 8);
 }
 
-function findNearestSafeItemPointPosition(itemPoint: SceneItemPoint): Point {
+function findNearestSafeItemPointPosition(itemPoint: Point): Point {
   const origin = { x: itemPoint.x, y: itemPoint.y };
   if (isWalkable(origin, 8)) return origin;
   for (const distance of [10, 18, 28, 40, 56, 76, 100]) {
@@ -3913,15 +3917,44 @@ if (PREVIEW_SCENE_ID) activateSceneRuntime(SCENE_REGISTRY.get(PREVIEW_SCENE_ID)!
 export function installWorld3d(world: World3d) {
   const scene = SCENE_REGISTRY.get(world.sceneId);
   if (!scene) throw new Error("找不到 3D 場景對應的地圖資料");
-  setActiveWorld3d(world);
-  SCENE_REGISTRY.set(world.sceneId, placeSceneIn3d(scene, world));
+  registerWorld3d(world);
+  const placed = placeSceneIn3d(scene, world, (WORLD3D_FRAMES as Record<string, World3dFrame>)[world.sceneId]);
+  SCENE_REGISTRY.set(world.sceneId, placed);
   SCENE_NPC_CACHE.delete(world.sceneId);
+  if (world.groundMask) MINI_MAP_GEOMETRY_CACHE.delete(world.sceneId);
+  // 遊戲模組載入時已經先用 2D 地圖準備好預設場景
+  if (SCENE_DATA.sceneId === world.sceneId) activateSceneRuntime(placed);
 }
+
+/** 地上的道具在存檔裡一律是 2D 地圖的位置（3D 版的地圖座標不同） */
+const saveDroppedWorldItems = (items: readonly DroppedWorldItem[]) =>
+  storeDroppedWorldItems(convertPlacedItems(items, WORLD3D_FRAMES, "2d"));
+/** 讀回道具；2D 版丟的道具在 3D 場景可能落在石頭或水裡，移到旁邊走得到的地方 */
+const restoreDroppedWorldItems = () =>
+  convertPlacedItems(loadDroppedWorldItems(), WORLD3D_FRAMES, "3d").map((item) => {
+    if (item.sceneId !== SCENE_DATA.sceneId || !getWorld3d(item.sceneId) || isWalkable(item.position, 8)) return item;
+    const position = findNearestSafeItemPointPosition(item.position);
+    return { ...item, position, interactionPoint: { ...item.interactionPoint, ...position } };
+  });
 
 /** Called by the lazy chapter selector before mounting any runtime or loading saved progress. */
 export async function prepareChapterStart(chapter: 2 | 3) {
   const scene = SCENE_REGISTRY.get(chapter === 2 ? "ship_interior" : DEFAULT_SCENE_ID);
   if (!scene) throw new Error("找不到起始場景");
+  await loadStartSceneImages(scene);
+  resetStoredNewGameProgress(chapter);
+  activateSceneRuntime(scene);
+}
+
+/** 讀檔後接續：畫面建立前先切到存檔的場景，角色才會站在那個場景的起點；進度由自動存檔讀回 */
+export async function prepareSavedScene(sceneId: string) {
+  const scene = SCENE_REGISTRY.get(sceneId);
+  if (!scene) return;
+  await loadStartSceneImages(scene);
+  activateSceneRuntime(scene);
+}
+
+async function loadStartSceneImages(scene: SceneFile) {
   const loadImage = async (file: string) => {
     const image = new Image();
     image.src = `./maps/${file}`;
@@ -3940,8 +3973,6 @@ export async function prepareChapterStart(chapter: 2 | 3) {
   for (const layer of foregrounds as { file: string; image: HTMLImageElement }[]) {
     SCENE_FOREGROUND_IMAGE_CACHE.set(layer.file, layer.image);
   }
-  resetStoredNewGameProgress(chapter);
-  activateSceneRuntime(scene);
 }
 
 export function MovementLab() {
@@ -4035,6 +4066,8 @@ export function MovementLab() {
   // 場景點亮後左下角的全螢幕鈕會出現，提示就不再顯示
   const [openingFullscreenPromptDismissed, setOpeningFullscreenPromptDismissed] = useState(false);
   const [blackScreenVisible, setBlackScreenVisible] = useState(true);
+  /** 全黑中等待下一個 3D 場景載入 */
+  const [sceneLoading, setSceneLoading] = useState(false);
   const deathWarningAudioReasonRef = useRef<string | null>(null);
   const gameOverAudioReasonRef = useRef<string | null>(null);
   const bgmDirectorRef = useRef<BgmDirector | null>(null);
@@ -6246,7 +6279,7 @@ export function MovementLab() {
       setEquippedBackpack(loadedBackpack);
       observedBackpackInventoryRef.current = loadedInventory;
       const loadedCollectedWorldItemIds = loadCollectedWorldItemIds();
-      const loadedDroppedWorldItems = loadDroppedWorldItems();
+      const loadedDroppedWorldItems = restoreDroppedWorldItems();
       const loadedItemPointProgress = loadItemPointProgress();
       const loadedHotbarAssignments = loadHotbarAssignments();
       const loadedSurvivalState = loadSurvivalState();
@@ -8326,7 +8359,8 @@ export function MovementLab() {
     } catch (error) {
       console.error("[Chapter02 countdown] 重試檢查點讀回失敗：", error);
     } finally {
-      requestResumeIn3d();
+      requestStartIn3d();
+      requestSavedGameResume(SCENE_DATA.sceneId);
       window.location.reload();
     }
   };
@@ -8348,9 +8382,9 @@ export function MovementLab() {
       } catch (error) {
         console.error("[Chapter02 ending] 等待自動存檔完成時失敗：", error);
       } finally {
-        // 3D 版還沒有第三章：回到章節選單並說明；2D 版直接接第三章
-        if (isWorld3dEdition()) requestEntryNotice("chapter02-ended");
-        else requestChapterAutoStart(3);
+        // 3D 版的第三章也用 3D 場景
+        requestStartIn3d();
+        requestChapterAutoStart(3);
         holdPointerCursorForHandoffRef.current?.();
         window.location.reload();
       }
@@ -9203,7 +9237,7 @@ export function MovementLab() {
           runtimeSnapshot?.interactionUsage ?? interactionUsageRef.current,
         itemPointProgress: itemPointProgressRef.current,
         collectedWorldItemIds: Array.from(collectedWorldItemIdsRef.current),
-        droppedWorldItems: droppedWorldItemsRef.current,
+        droppedWorldItems: convertPlacedItems(droppedWorldItemsRef.current, WORLD3D_FRAMES, "2d"),
         phototropic: plantController.state,
       },
     };
@@ -9537,7 +9571,8 @@ export function MovementLab() {
         await writeSaveDataSlot("autosave", autosaveCopy);
         applySaveDataToRuntimeStorage(loaded.save);
         setSaveDataStatus("讀檔完成，正在重新載入遊戲…");
-        requestResumeIn3d();
+        requestStartIn3d();
+        requestSavedGameResume(loaded.save.progress.sceneId);
         window.location.reload();
       }
     } catch (error) {
@@ -10432,6 +10467,8 @@ export function MovementLab() {
     let sceneArrivalLockOrigin: Point | null = null;
 
     const refreshActiveSceneRuntime = () => {
+      world3dPlayer = null;
+      getWorld3d(SCENE_DATA.sceneId)?.resize(viewportWidth, viewportHeight);
       bgmDirector.setScene(SCENE_DATA.sceneId);
       activeSceneImage =
         SCENE_IMAGE_CACHE.get(SCENE_DATA.sceneId) ?? new Image();
@@ -10470,8 +10507,21 @@ export function MovementLab() {
 
     const transferToConnectedScene = (
       connection: NonNullable<SceneFile["connections"]>[number],
-    ) => {
+    ): boolean => {
       if (sceneTransitioningRef.current) return false;
+      const loading3d = SCENE_REGISTRY.has(connection.targetSceneId) ? loadWorld3d(connection.targetSceneId) : null;
+      if (loading3d) {
+        // 第一次走進這個 3D 場景：黑畫面中載入，好了再走原本的轉場；載入失敗時那個場景照舊用 2D 地圖
+        settleNaturalSurvivalRef.current();
+        sceneTransitioningRef.current = true;
+        pressedKeys.clear();
+        heldPointerScreen = null;
+        footstepShouldPlay = false;
+        footstepAudio.pause();
+        const go = () => { setSceneLoading(false); sceneTransitioningRef.current = false; if (!transferToConnectedScene(connection)) fadeBlackScreen(0, 300); };
+        fadeBlackScreen(255, 300, () => { setSceneLoading(true); void loading3d.then(go, go); });
+        return true;
+      }
       const targetScene = SCENE_REGISTRY.get(connection.targetSceneId);
       if (!targetScene) {
         console.warn(
@@ -10523,6 +10573,9 @@ export function MovementLab() {
       );
       settleNaturalSurvivalRef.current();
       sceneTransitioningRef.current = true;
+      // 3D 場景的畫面無法接在 2D 地圖旁邊滑過去：進出 3D 場景一律用黑畫面
+      const blackout = connection.transitionMode === "blackout" ||
+        Boolean(getWorld3d(sourceScene.sceneId) || getWorld3d(targetScene.sceneId));
       const transition = {
         sourceScene,
         sourceConnectionId: connection.id,
@@ -10540,13 +10593,13 @@ export function MovementLab() {
           y: targetLayout.y + targetCameraLocal.y,
         },
         elapsedSeconds: 0,
-        durationSeconds: connection.transitionMode === "blackout" ? 0.001 : clamp(travelDistance / 360, 0.42, 0.72),
-        blackout: connection.transitionMode === "blackout",
+        durationSeconds: blackout ? 0.001 : clamp(travelDistance / 360, 0.42, 0.72),
+        blackout,
       };
       if (transition.blackout) {
         fadeBlackScreen(255, 300, () => {
           const image = SCENE_IMAGE_CACHE.get(targetScene.sceneId);
-          void (image ? image.decode() : Promise.reject(new Error("Missing scene image")))
+          void (getWorld3d(targetScene.sceneId) ? Promise.resolve() : image ? image.decode() : Promise.reject(new Error("Missing scene image")))
             .then(() => { sceneStreamTransition = transition; })
             .catch(() => fadeBlackScreen(0, 300, () => { sceneTransitioningRef.current = false; }));
         });
@@ -10865,6 +10918,9 @@ export function MovementLab() {
       hasObjectiveFailed: (questId: string, objectiveId: string) =>
         questRuntimeManagerRef.current?.hasObjectiveFailed(questId, objectiveId) ?? false,
     };
+    // 3D 版：NPC 走路與動作由 3D 場景演出，這裡只問他在哪裡、走到哪了
+    const getNpcIn3d = (npcId: string, sceneId = SCENE_DATA.sceneId) =>
+      sceneId === SCENE_DATA.sceneId ? getWorld3d(sceneId)?.npcAt(npcId) ?? null : null;
     // NPC 自己的出場條件（與對話條件無關）；舊格式沿用原本所屬互動區的條件
     const isSceneNpcOnStage = (npc: SceneNpcDefinition, sceneId = SCENE_DATA.sceneId) => {
       // 第二章任務 6 OBJ_02 完成當下，船艙的 4 名 NPC 完全離場
@@ -10874,6 +10930,7 @@ export function MovementLab() {
           !(sceneId === SCENE_DATA.sceneId && npcVisibilityFades.has(npc.id))) return false;
       // 移動路線以淡出退場結束：已出發且（不在走或已走完）＝已退場；讀檔或回到場景也不再出現（重播走位會清掉旗標）
       if (hasSceneNpcWalkFadeExit(npc.walkPath) && storyProgressRef.current.storyFlags[`npc-walk:${sceneId}:${npc.id}`] === true) {
+        if (getWorld3d(sceneId)) return getNpcIn3d(npc.id, sceneId)?.walking === true;
         const walking = sceneId === SCENE_DATA.sceneId ? npcWalkStates.get(npc) : undefined;
         if (!walking || walking.elapsed >= (walking.segments[0]?.fade?.end ?? 0)) return false;
       }
@@ -10919,9 +10976,13 @@ export function MovementLab() {
      * 路線淡入／淡出的不透明度：走位中照時間軸；淡入路線還沒出發時看不到（0）。
      * 0 的 NPC 不畫、不能對話、不擋路（仍算在場，出發條件照常判斷）。
      */
+    const getNpcCutsceneOpacity = (npcId: string) => {
+      const fade = npcVisibilityFades.get(npcId);
+      return fade ? fade.from + (fade.to - fade.from) * Math.min(1, fade.duration > 0 ? fade.elapsed / fade.duration : 1) : 1;
+    };
     const getSceneNpcFadeOpacity = (npc: SceneNpcDefinition, sceneId = SCENE_DATA.sceneId) => {
-      const fade = sceneId === SCENE_DATA.sceneId ? npcVisibilityFades.get(npc.id) : undefined;
-      const cutsceneOpacity = fade ? fade.from + (fade.to - fade.from) * Math.min(1, fade.duration > 0 ? fade.elapsed / fade.duration : 1) : 1;
+      const cutsceneOpacity = sceneId === SCENE_DATA.sceneId ? getNpcCutsceneOpacity(npc.id) : 1;
+      if (getWorld3d(sceneId)) return (getNpcIn3d(npc.id, sceneId)?.opacity ?? 1) * cutsceneOpacity;
       const state = sceneId === SCENE_DATA.sceneId ? npcWalkStates.get(npc) : undefined;
       if (state) return getSceneNpcWalkOpacity(state.segments, state.elapsed) * cutsceneOpacity;
       return hasSceneNpcWalkFadeIn(npc.walkPath) && storyProgressRef.current.storyFlags[`npc-walk:${sceneId}:${npc.id}`] !== true ? 0 : cutsceneOpacity;
@@ -10929,6 +10990,10 @@ export function MovementLab() {
     const getSceneNpcPlacement = (scene: SceneFile, npc: SceneNpcDefinition): SceneNpcDefinition => {
       const placed = placeSceneNpc(scene, npc);
       if (placed !== npc) return placed;
+      if (getWorld3d(scene.sceneId)) {
+        const in3d = getNpcIn3d(npc.id, scene.sceneId);
+        return in3d ? { ...npc, x: in3d.x, y: in3d.y, facing: in3d.facing as NpcDirection } : npc;
+      }
       const pose = npcWalkStates.get(npc)?.pose;
       if (pose) return { ...npc, x: pose.x, y: pose.y, facing: pose.facing };
       const action = npcActionStates.get(npc);
@@ -10970,7 +11035,39 @@ export function MovementLab() {
     };
     let npcWalkTuningRevision = npcWalkTuningRevisionRef.current;
     let npcWalkReplayRequest = npcWalkReplayRequestRef.current;
+    /** 選單、對話、黑畫面時 NPC 停在路上 */
+    const isNpcMotionPaused = () => {
+      // 只開著選項（調整走路動態時）路線照走，邊調邊看；對話、劇情鎖定或其他介面仍會暫停
+      const tuningInOptions = optionsOpenRef.current && !dialoguePlaybackRef.current && !storyInputLockedRef.current &&
+        !restartConfirmationOpenRef.current && !saveDataDialogRef.current;
+      // 劇情演出進行中：鎖操作、對話、黑畫面都不暫停 NPC（演出本來就要 NPC 在這些時候動），只有選單會暫停
+      const cutsceneDriving = cutsceneActiveRef.current && !optionsOpenRef.current;
+      return document.hidden || !portableSaveHydratedRef.current || sceneTransitioningRef.current ||
+        (!cutsceneDriving && (blackScreenOpacityRef.current > 0 || (isWorldInteractionBlockedByUi() && !tuningInOptions)));
+    };
+    /** 3D 版：什麼時候出發、出發過沒有由遊戲記著（存檔旗標與 2D 版相同），走路本身由 3D 場景演出 */
+    const updateSceneNpcWalksIn3d = (world: World3d) => {
+      npcWalkTuningRevision = npcWalkTuningRevisionRef.current;
+      const replay = npcWalkReplayRequest !== npcWalkReplayRequestRef.current;
+      npcWalkReplayRequest = npcWalkReplayRequestRef.current;
+      for (const npc of getSceneNpcs(SCENE_DATA).npcs.values()) {
+        const in3d = npc.walkPath ? world.npcAt(npc.id) : null;
+        if (!in3d?.route) continue;
+        const flag = getNpcWalkFlag(npc);
+        if (replay && storyProgressRef.current.storyFlags[flag] === true) setStoryFlag(flag, false);
+        const departed = storyProgressRef.current.storyFlags[flag] === true;
+        if (departed && !in3d.started) world.settle("npcWalk", { npcId: npc.id });
+        else if (!departed && in3d.started) world.resetNpc(npc.id);
+        else if (!departed && !isNpcMotionPaused() && isSceneNpcOnStage(npc) && isNpcWalkStartReady(npc) &&
+            world.command("npcWalk", { npcId: npc.id }, () => resolveWaiters(npcWalkWaiters, npc.id))) {
+          setStoryFlag(flag, true);
+          npcWalkCutsceneRequests.delete(npc.id);
+        }
+      }
+    };
     const updateSceneNpcWalks = (deltaTime: number) => {
+      const world3d = getWorld3d(SCENE_DATA.sceneId);
+      if (world3d) { updateSceneNpcWalksIn3d(world3d); return; }
       if (npcWalkSceneId !== SCENE_DATA.sceneId) {
         npcWalkStates.clear();
         npcActionStates.clear();
@@ -10998,13 +11095,7 @@ export function MovementLab() {
           state.elapsed = elapsed ?? 0;
         }
       }
-      // 只開著選項（調整走路動態時）路線照走，邊調邊看；對話、劇情鎖定或其他介面仍會暫停
-      const tuningInOptions = optionsOpenRef.current && !dialoguePlaybackRef.current && !storyInputLockedRef.current &&
-        !restartConfirmationOpenRef.current && !saveDataDialogRef.current;
-      // 劇情演出進行中：鎖操作、對話、黑畫面都不暫停 NPC（演出本來就要 NPC 在這些時候動），只有選單會暫停
-      const cutsceneDriving = cutsceneActiveRef.current && !optionsOpenRef.current;
-      const paused = document.hidden || !portableSaveHydratedRef.current || sceneTransitioningRef.current ||
-        (!cutsceneDriving && (blackScreenOpacityRef.current > 0 || (isWorldInteractionBlockedByUi() && !tuningInOptions)));
+      const paused = isNpcMotionPaused();
       for (const npc of getSceneNpcs(SCENE_DATA).npcs.values()) {
         if (!npc.walkPath && !npc.appearanceAction && !npcActionStates.has(npc)) continue;
         if (!isSceneNpcOnStage(npc) || placeSceneNpc(SCENE_DATA, npc) !== npc) {
@@ -11186,6 +11277,10 @@ export function MovementLab() {
         const npc = findCutsceneNpc(npcId);
         if (!npc) { resolveWaiters(npcWalkWaiters, npcId); continue; }
         if (npcWalkCutsceneRequests.has(npcId) && isSceneNpcOnStage(npc)) continue;
+        if (getWorld3d(SCENE_DATA.sceneId)) {
+          if (!getNpcIn3d(npcId)?.walking) resolveWaiters(npcWalkWaiters, npcId);
+          continue;
+        }
         const state = npcWalkStates.get(npc);
         const total = state?.segments.at(-1)?.dwellEnd ?? 0;
         if (!state || state.elapsed >= total || !isSceneNpcOnStage(npc)) resolveWaiters(npcWalkWaiters, npcId);
@@ -11196,8 +11291,11 @@ export function MovementLab() {
       npcRuntimeFacing.set(`${SCENE_DATA.sceneId}:${npc.id}`, { facing: action.endFacing, lastStepAt: 0 });
       resolveWaiters(npcActionWaiters, npc.id);
     };
+    // 3D 版：每個 NPC 最近一次被要求的演出動作，跳過演出時直接到做完的樣子
+    const npcActionSteps3d = new Map<string, { npcId: string; actionId: string; loop: boolean }>();
     cutsceneWorldRef.current = {
       prepare: (cutscene) => {
+        if (getWorld3d(SCENE_DATA.sceneId)) return;
         // 演出會用到的動作圖先預載，播的時候不會停下來等圖
         for (const step of cutscene.steps) {
           if (step.type !== "npcAction") continue;
@@ -11251,6 +11349,17 @@ export function MovementLab() {
           console.warn(`[Cutscene] NPC ${step.npcId} 沒有動作 ${step.actionId}`);
           return Promise.resolve();
         }
+        const world3d = getWorld3d(SCENE_DATA.sceneId);
+        if (world3d) {
+          const step3d = { npcId: npc.id, actionId: action.id, loop: step.loop === true, interrupt: step.interrupt === true };
+          npcActionSteps3d.set(npc.id, step3d);
+          if (instant) { world3d.settle("npcAction", step3d); return Promise.resolve(); }
+          const accepted = world3d.command("npcAction", step3d, () => resolveWaiters(npcActionWaiters, npc.id));
+          if (!accepted || step.loop) return Promise.resolve();
+          return new Promise<void>((resolve) => {
+            npcActionWaiters.set(npc.id, [...npcActionWaiters.get(npc.id) ?? [], resolve]);
+          });
+        }
         if (instant) {
           if (step.loop) npcActionStates.set(npc, { action, elapsed: 0, pose: sampleNpcAction(action, 0), loop: true });
           else finishNpcActionInstantly(npc, action);
@@ -11272,6 +11381,8 @@ export function MovementLab() {
         });
       },
       settleNpcAction: (npcId) => {
+        const step3d = npcActionSteps3d.get(npcId);
+        if (step3d) getWorld3d(SCENE_DATA.sceneId)?.settle("npcAction", step3d);
         const npc = findCutsceneNpc(npcId);
         const state = npc ? npcActionStates.get(npc) : undefined;
         if (!npc || !state) { resolveWaiters(npcActionWaiters, npcId); return; }
@@ -11283,12 +11394,14 @@ export function MovementLab() {
           console.warn(`[Cutscene] NPC ${npcId} 沒有移動路線或走路動畫`);
           return Promise.resolve();
         }
-        if (storyProgressRef.current.storyFlags[getNpcWalkFlag(npc)] === true && !npcWalkStates.has(npc)) return Promise.resolve();
-        if (instant) {
+        const in3d = getNpcIn3d(npcId);
+        if (storyProgressRef.current.storyFlags[getNpcWalkFlag(npc)] === true && !npcWalkStates.has(npc) && !in3d?.walking) return Promise.resolve();
+        // 3D 場景沒有這條路線：視為已經走完，劇情照樣往下
+        if (instant || (getWorld3d(SCENE_DATA.sceneId) && !in3d?.route)) {
           cutsceneWorldRef.current?.settleNpcWalk(npcId);
           return Promise.resolve();
         }
-        if (!npcWalkStates.has(npc)) npcWalkCutsceneRequests.add(npc.id);
+        if (!npcWalkStates.has(npc) && !in3d?.walking) npcWalkCutsceneRequests.add(npc.id);
         return new Promise<void>((resolve) => {
           const list = npcWalkWaiters.get(npc.id) ?? [];
           list.push(resolve);
@@ -11303,12 +11416,14 @@ export function MovementLab() {
           setStoryFlag(getNpcWalkFlag(npc), true);
           npcWalkStates.delete(npc);
           npcActionStates.delete(npc);
+          getWorld3d(SCENE_DATA.sceneId)?.settle("npcWalk", { npcId });
         }
         resolveWaiters(npcWalkWaiters, npcId);
       },
       npcFace: (npcId, facing) => {
         const npc = findCutsceneNpc(npcId);
         if (!npc) return;
+        getWorld3d(SCENE_DATA.sceneId)?.command("npcFace", { npcId, facing });
         const action = npcActionStates.get(npc);
         if (action && !action.pose) npcActionStates.delete(npc);
         npcRuntimeFacing.set(`${SCENE_DATA.sceneId}:${npc.id}`, { facing, lastStepAt: 0 });
@@ -14269,6 +14384,11 @@ export function MovementLab() {
     let world3dStepped = false;
     let world3dReachable = false;
     let pendingWorld3dAction: { interactable: SceneInteractable; source: PendingInteraction["source"] } | null = null;
+    /** 角色站在劇情觸發區或出口裡；3D 版由場景判斷，上下層才不會混在一起 */
+    const isPlayerStandingIn = (recordId: string, polygon: Point[]) => {
+      const world = getWorld3d(SCENE_DATA.sceneId);
+      return world ? world.standingIn(recordId) : pointInPolygon(player, polygon);
+    };
     const moveInWorld3d = (world: World3d, deltaTime: number, input: World3dInput) => {
       // 傳送、讀檔、換場景由遊戲決定位置：3D 角色跟著換過去
       if (!world3dPlayer || Math.hypot(player.x - world3dPlayer.x, player.y - world3dPlayer.y) > 0.5) {
@@ -14650,7 +14770,7 @@ export function MovementLab() {
               (connection) =>
                 (connection.triggerMode ?? "auto") === "manual" &&
                 connection.area.length >= 3 &&
-                pointInPolygon(player, connection.area) &&
+                isPlayerStandingIn(connection.id, connection.area) &&
                 canActivateSceneConnection(connection),
             )
           : null;
@@ -14715,7 +14835,7 @@ export function MovementLab() {
               (connection) =>
                 (connection.triggerMode ?? "auto") === "manual" &&
                 connection.area.length >= 3 &&
-                pointInPolygon(player, connection.area) &&
+                isPlayerStandingIn(connection.id, connection.area) &&
                 canActivateSceneConnection(connection),
             )
           : null;
@@ -15948,7 +16068,7 @@ export function MovementLab() {
             (connection) =>
               (connection.triggerMode ?? "auto") === "manual" &&
               connection.area.length >= 3 &&
-              pointInPolygon(player, connection.area) &&
+              isPlayerStandingIn(connection.id, connection.area) &&
               canActivateSceneConnection(connection),
           )
         : null;
@@ -18865,7 +18985,7 @@ export function MovementLab() {
       playerFacingRef.current = currentFacing;
       const touchingSceneConnections = (SCENE_DATA.connections ?? []).filter(
         (connection) =>
-          connection.area.length >= 3 && pointInPolygon(player, connection.area),
+          connection.area.length >= 3 && isPlayerStandingIn(connection.id, connection.area),
       );
       const touchingSceneConnectionIds = new Set(
         touchingSceneConnections.map((connection) => connection.id),
@@ -18931,7 +19051,7 @@ export function MovementLab() {
         storyTriggerContactCheckRequested = false;
         const enteredNow = new Set<string>();
         for (const zone of SCENE_STORY_TRIGGERS) {
-          if (!pointInPolygon(player, zone.points)) continue;
+          if (!isPlayerStandingIn(zone.id, zone.points)) continue;
           enteredNow.add(zone.id);
           const wasTouching = activeStoryTriggerZoneIds.has(zone.id);
           if (!wasTouching || shouldRecheckTouchingStoryTriggers) {
@@ -19022,11 +19142,12 @@ export function MovementLab() {
       drawShipFire(time);
       const flags = storyProgressRef.current.storyFlags;
       const { npcs, bindings } = getSceneNpcs(SCENE_DATA);
-      const crew: Record<string, { present: boolean; spot: string | null }> = {};
+      const crew: World3dStory["npcs"] = {};
       for (const npc of npcs.values()) {
         const placed = placeSceneNpc(SCENE_DATA, npc);
         crew[npc.id] = {
-          present: isSceneNpcOnStage(npc) && getSceneNpcFadeOpacity(npc) > 0,
+          present: isSceneNpcOnStage(npc),
+          opacity: getNpcCutsceneOpacity(npc.id),
           spot: placed === npc ? null
             : SCENE_TELEPORT_POINTS.find((point) => point.x === placed.x && point.y === placed.y)?.id ?? null,
         };
@@ -19044,6 +19165,7 @@ export function MovementLab() {
           : null,
         shake,
         npcs: crew,
+        paused: isNpcMotionPaused(),
       });
       context.save();
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -19998,6 +20120,7 @@ export function MovementLab() {
         ref={blackScreenOverlayRef}
         virtualCursorControlsEnabled={virtualCursorControlsEnabled}
       />
+      {sceneLoading ? <LoadingHint /> : null}
       <WhiteRiftOverlay ref={whiteRiftOverlayRef} paused={storyFlowPaused} />
       <Chapter02CountdownOverlay
         view={chapter02CountdownView}

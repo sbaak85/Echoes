@@ -1,0 +1,11 @@
+/* 黑畫面（z-index 90）之上、遊戲游標（97）之下。只改變透明度，不移動位置 */
+.loading-hint { position:fixed; z-index:95; inset:0; display:flex; align-items:center; justify-content:center; gap:.7em; margin:0; color:#d4ba84; font:400 18px/1 system-ui,sans-serif; letter-spacing:.35em; pointer-events:none; user-select:none; animation:loading-hint-in .5s .4s both; }
+.loading-hint span { display:flex; gap:7px; }
+.loading-hint i { width:5px; height:5px; border-radius:50%; background:currentColor; animation:loading-hint-dot 1.5s ease-in-out infinite; will-change:opacity; }
+.loading-hint i:nth-child(2) { animation-delay:.25s; }
+.loading-hint i:nth-child(3) { animation-delay:.5s; }
+@keyframes loading-hint-in { from { opacity:0; } to { opacity:1; } }
+@keyframes loading-hint-dot { 0%,70%,100% { opacity:.2; } 35% { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .loading-hint i { animation:none; opacity:.7; } }
+/* 章節選單：平常不顯示，章節交接或讀檔的全黑畫面才出現（CHAPTER_AUTO_START_CSS） */
+.chapter-entry > .loading-hint { display:none; }

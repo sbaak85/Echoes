@@ -1,9 +1,8 @@
 const clock=new T.Clock()
+function runFrames(dt){time.value+=dt;for(const f of onFrame)f(time.value,dt)}
 function render(){
- const dt=min(.12,clock.getDelta());time.value+=dt
- pollPad();controls.update()
- for(const f of onFrame)f(time.value,dt)
- renderer.render(scene,camera)
+ const dt=min(.12,clock.getDelta())
+ if(!framesPaused){pollPad();controls.update();runFrames(dt);renderer.render(scene,camera)}
  requestAnimationFrame(render)
 }
 // Direct links for reviewing the spillway and the worn cliff. Home and angle presets still use
@@ -26,5 +25,8 @@ function openBank(){
 }
 window.addEventListener('hashchange',()=>['#pool','#cliff'].includes(location.hash)?openBank():home())
 openBank()
+// All shaders at once: one after the other they take the browser half a minute the first time.
+renderer.debug.checkShaderErrors=false
+await renderer.compileAsync(scene,camera)
 render()
 window.terrain={camera,controls,renderer,scene,time,home,capsules}

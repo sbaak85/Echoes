@@ -14,14 +14,14 @@ export type HostStory = {
   /** In map pixels, moving the picture right and down. */
   shake: { x: number; y: number };
   /** By npc id: on stage, and the teleport point he has been moved to. */
-  npcs: Record<string, { present: boolean; spot: string | null }>;
+  npcs: Record<string, { present: boolean; spot: string | null; opacity?: number }>;
 };
 
 export function hosted(page: { feet: () => { x: number; y: number; z: number }; arrived: (ids: string[]) => void }) {
   const effects = createShipEffects();
   let story: HostStory = { flags: {}, alert: false, entryTime: null, fire: null, shake: { x: 0, y: 0 }, npcs: {} };
   return {
-    effects, active: true, quiet: false, drops: [] as never[],
+    effects, active: true, hosted: true, quiet: false, drops: [] as never[],
     /** The game holds the player still: a screen is open or someone speaks. */
     busy: false,
     get story() { return story; }, set story(next: HostStory) { story = next; },
@@ -31,6 +31,7 @@ export function hosted(page: { feet: () => { x: number; y: number; z: number }; 
     blockers: () => effects.blockers(),
     present: (id: string) => story.npcs[id]?.present ?? false,
     spot: (id: string) => story.npcs[id]?.spot ?? null,
+    opacity: (id: string) => story.npcs[id]?.opacity ?? 1,
     get alert() { return story.alert; },
     frame(time: number, dt: number, view: View) {
       effects.frame(time, dt, view, { flags: story.flags, entryTime: story.entryTime, fire: story.fire, player: story.fire?.player ? page.feet() : null });

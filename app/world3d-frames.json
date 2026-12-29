@@ -1,0 +1,5 @@
+{
+  "Scene_2": { "metre": 76.319, "origin": [1181, 671], "width": 2740, "height": 1600, "map2d": { "metre": 52.86, "origin": [610.6, 772.6] } },
+  "Scene_3": { "metre": 76.319, "origin": [1180, 830], "width": 2330, "height": 2000, "map2d": { "metre": 58.11, "origin": [692.5, 617.8] } },
+  "Scene_6": { "metre": 76.319, "origin": [1572, 1262], "width": 2720, "height": 2220, "map2d": { "metre": 60.43, "origin": [667.5, 651.8] } }
+}

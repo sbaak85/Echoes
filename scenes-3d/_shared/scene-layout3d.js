@@ -26,7 +26,9 @@
 
 // cfg.director (optional): a page that plays its chapter for real, instead of one step at a time. While
 // director.active: offer/use(storyIds,clicked), touch(storyIds) for the zones he stands in, drops
-// [{id,label,from,at,born}] and pickup(id), blockers(), busy, quiet (true: zones do nothing), and present/spot for the NPCs (scene-npc3d.js).
+// [{id,label,from,at,born}] and pickup(id), blockers(), busy, quiet (true: zones do nothing), and present/spot/opacity for the
+// NPCs (scene-npc3d.js), frozen (they stop on their way). hosted: the 2D game runs the page (scene-hosted3d.js);
+// it lays out the items and leads through the exits itself.
 function installSceneLayout(cfg){
  const chapter=()=>cfg.director?.active?cfg.director:null
  const canvas=renderer.domElement,host=window.chrome?.webview
@@ -39,8 +41,8 @@ function installSceneLayout(cfg){
  let play=!active
  const V=(x,y,z)=>new T.Vector3(x,y,z)
  const npcs=createSceneNpcs({story,getLayout:()=>layout,getWalker:()=>walker,models:cfg.characters,skip:cfg.withoutNpc,
-  isPlaying:()=>play,strict:!active,isFrozen:()=>(!!open||moving)&&!cutscene.active,isHidden:()=>active&&hidden.has('npcs'),
-  direct:cfg.director&&{get active(){return cfg.director.active},present:id=>cfg.director.present(id),spot:id=>{const p=cfg.director.spot(id);return p&&pointFor('teleportPoints',p)||null}}})
+  isPlaying:()=>play,strict:!active,isFrozen:()=>(!!open||moving||!!chapter()?.frozen)&&!cutscene.active,isHidden:()=>active&&hidden.has('npcs'),
+  direct:cfg.director&&{get active(){return cfg.director.active},present:id=>cfg.director.present(id),opacity:id=>cfg.director.opacity?.(id)??1,spot:id=>{const p=cfg.director.spot(id);return p&&pointFor('teleportPoints',p)||null}}})
  story.setOnStage(npcs.here)
  const objectOf=it=>it.objectId?cfg.objects.find(o=>o.userData.id===it.objectId):null
  const toWorld=(it,p)=>{const o=objectOf(it);if(!o)return {x:p.x,y:p.y,z:p.z};o.updateWorldMatrix(true,false);const v=o.localToWorld(V(p.x,p.y,p.z));return {x:v.x,y:v.y,z:v.z}}
@@ -86,7 +88,7 @@ function installSceneLayout(cfg){
     onUse:(_,clicked)=>{const c=chapter();if(c)c.use(it.storyIds,clicked);else interact(it,clicked)},onDone:()=>console.info('[interaction] done',it.id)})
   }
   for(const it of layout.connections)put({id:it.id,label:it.label,reach:.4,useRadius:2,loops:0,loose:true,...area(it),
-   get enabled(){const r=recordOf('connections',it);return r?.triggerMode==='manual'&&story.exitReady(r)},onUse:()=>leave(it)})
+   get enabled(){const r=recordOf('connections',it);return r?.triggerMode==='manual'&&story.exitReady(r)},onUse:()=>{const c=chapter();if(c?.hosted)c.use(it.storyIds.map(id=>'exit:'+id));else leave(it)}})
   for(const it of layout.itemPoints)put({id:it.id,label:it.label,reach:.45,useRadius:1.6,loops:0,loose:true,
    get enabled(){return itemShown(it)},polygon:()=>[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]].map(([x,z])=>({x:it.x+x,y:it.y,z:it.z+z})),
    height:()=>[it.y-.1,it.y+.6],points:()=>[{x:it.x,y:it.y,z:it.z}],lookAt:()=>({x:it.x,z:it.z}),hint:()=>({x:it.x,y:it.y+.75,z:it.z}),
@@ -171,7 +173,7 @@ function installSceneLayout(cfg){
 
  // ---- Item points: a small supply box stands in for every item
  const boxes=new Map(),dropped=new Map()
- const itemShown=it=>{const r=recordOf('itemPoints',it);return play&&!!r&&story.itemReady(r)}
+ const itemShown=it=>{const r=recordOf('itemPoints',it);return play&&!chapter()?.hosted&&!!r&&story.itemReady(r)}
  function crate(name){
   const b=new T.Group();b.name=name
   const mesh=(g,c,y,glow=0)=>{const m=new T.Mesh(g,new T.MeshStandardMaterial({color:c,roughness:.5,metalness:.35,emissive:glow,emissiveIntensity:1.4}));m.position.y=y;m.castShadow=true;b.add(m)}
@@ -329,7 +331,7 @@ function installSceneLayout(cfg){
   }
   toast.textContent=text;toast.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.style.opacity=0},4200)
  }
- const api={active,attach,zones,guides,markers:()=>layout.interactables.flatMap(it=>{const p=markerOf(it);return p?[{id:it.id,storyIds:it.storyIds,...p}]:[]}),spawn,update,notice,teleport,story,npcs,blockers:()=>[...npcs.blockers(),...chapter()?.blockers()||[]],cutscene,get locked(){return !!open||moving||!!world?.busy||cutscene.locked||!!cfg.director?.busy},get talking(){return open&&{title:open.title,line:open.lines[open.at]?.text}},get editing(){return active&&!play},objectCount:cfg.objects.length,get layout(){return layout}}
+ const api={active,attach,zones,guides,standingIn:id=>[...layout.storyTriggers,...layout.connections].some(it=>it.storyIds.includes(id)&&within(it)),markers:()=>layout.interactables.flatMap(it=>{const p=markerOf(it);return p?[{id:it.id,storyIds:it.storyIds,...p}]:[]}),spawn,update,notice,teleport,story,npcs,blockers:()=>[...npcs.blockers(),...chapter()?.blockers()||[]],cutscene,get locked(){return !!open||moving||!!world?.busy||cutscene.locked||!!cfg.director?.busy},get talking(){return open&&{title:open.title,line:open.lines[open.at]?.text}},get editing(){return active&&!play},objectCount:cfg.objects.length,get layout(){return layout}}
  window.layout3d=api
  // A page of its own judges no conditions, but an NPC that has one stays away, and so does the
  // cutscene he plays in. ?objective=<id> shows the scene as it is once that objective is available.

@@ -118,6 +118,8 @@ export function buildMiniMapGeometry(
   navRegions: readonly (readonly MiniMapPoint[])[],
   colliders: readonly MiniMapCollider[],
   maximumResolution = 192,
+  /** 走得到的地面由別處提供時（3D 場景），不看多邊形 */
+  groundMask: ((columns: number, rows: number) => Uint8Array) | null = null,
 ): MiniMapGeometry {
   const longestSide = Math.max(1, world.width, world.height);
   const resolution = Math.max(32, Math.floor(maximumResolution));
@@ -125,9 +127,9 @@ export function buildMiniMapGeometry(
   const rows = Math.max(1, Math.round((world.height / longestSide) * resolution));
   const cellWidth = world.width / columns;
   const cellHeight = world.height / rows;
-  const mask = new Uint8Array(columns * rows);
+  const mask = groundMask?.(columns, rows) ?? new Uint8Array(columns * rows);
 
-  for (let row = 0; row < rows; row += 1) {
+  for (let row = 0; row < rows && !groundMask; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       mask[row * columns + column] = isWalkableSample(
         {
@@ -141,16 +143,24 @@ export function buildMiniMapGeometry(
   }
 
   const cornerSamples = new Uint8Array((columns + 1) * (rows + 1));
+  // 格子角落：四周的格子有一半以上是地面
+  const isGroundCorner = (column: number, row: number) => {
+    let ground = 0;
+    for (const [x, y] of [[column - 1, row - 1], [column, row - 1], [column - 1, row], [column, row]]) {
+      if (x >= 0 && y >= 0 && x < columns && y < rows) ground += mask[y * columns + x];
+    }
+    return ground >= 2;
+  };
   for (let row = 0; row <= rows; row += 1) {
     for (let column = 0; column <= columns; column += 1) {
-      cornerSamples[row * (columns + 1) + column] = isWalkableSample(
+      cornerSamples[row * (columns + 1) + column] = (groundMask ? isGroundCorner(column, row) : isWalkableSample(
         {
           x: column * cellWidth,
           y: row * cellHeight,
         },
         navRegions,
         colliders,
-      ) ? 1 : 0;
+      )) ? 1 : 0;
     }
   }
 

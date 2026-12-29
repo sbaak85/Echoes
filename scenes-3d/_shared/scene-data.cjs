@@ -6,6 +6,9 @@ const root=path.join(__dirname,'..','..'),app=path.join(root,'app')
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8').replace(/^\uFEFF/,''))
 const KINDS=['interactables','storyTriggers','connections','entryPoints','teleportPoints','itemPoints','movementGuides','npcs']
 
+// How the pixels of the game's map lie over a scene that the game uses as its map (scene-hosted3d.js).
+const worldFrame=id=>json(path.join(app,'world3d-frames.json'))[id]||null
+
 const loaded=new Map()
 function load(name){
  const file=path.join(app,name.replace(/^\.\//,'').replace(/\.ts$/,'')+'.ts')
@@ -52,8 +55,8 @@ function walkModules(id,imports,{ownPointerImport=false,holt=false,crew=[]}={}){
  // A scene that already imports the pointer renderer cannot import the same names twice.
  if(ownPointerImport)walk=walk.replace(/^import \{[^}]*\} from 'game-pointer'\r?\n/m,'')
  const player=holt?holtPlayer(imports,shared):{},cast=player.code?crewCast(crew,shared):{}
- return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-world3d.js'),shared('scene-layout3d.js'),
-  'const SCENE3D={id:'+JSON.stringify(id)+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+(cast.data||'')+'}',...player.code||[],...cast.code||[],shared('scene-walk3d.js')].join('\n;\n')
+ return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-world3d.js'),shared('scene-layout3d.js'),shared('scene-hosted3d.js'),
+  'const SCENE3D={id:'+JSON.stringify(id)+',frame:'+JSON.stringify(worldFrame(id))+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+(cast.data||'')+'}',...player.code||[],...cast.code||[],shared('scene-walk3d.js')].join('\n;\n')
 }
 // Holt's model and the loader it needs; a missing GLB leaves the capsule.
 // Holt's clip data, with the movement tuned in Holt_Field; without that file he moves by the defaults in holt-avatar.js.
@@ -77,4 +80,4 @@ function crewCast(ids,shared){
  const data=Object.fromEntries(found.map(([id,f])=>[id,{glb:'data:model/gltf-binary;base64,'+fs.readFileSync(f+'.glb').toString('base64'),meta:json(f+'.json')}]))
  return {code:[shared('crew-avatar.js')],data:',crew:'+JSON.stringify(data)}
 }
-module.exports={sceneData,gameModules,walkModules,holtMeta,load,KINDS}
+module.exports={sceneData,gameModules,walkModules,holtMeta,load,worldFrame,KINDS}

@@ -65,7 +65,11 @@ export default defineConfig(async () => {
           "**/.runtime/**",
           // output/ 是暫存產物（不被遊戲 import）；其他工具正在寫入的 PNG 被鎖住時 watch 會 EBUSY 讓伺服器掛掉
           "**/output/**",
+          // Blender 角色原始檔：存檔中被鎖住時同樣會讓伺服器掛掉；遊戲不直接讀取
+          "**/characters-3d/**",
           "**/SaveData/**",
+          // 開著 MapEditor 時，它的瀏覽器暫存檔會被鎖住，同樣會讓伺服器掛掉
+          "**/MapEditor/**",
           "**/dist/**",
           "**/pages-dist/**",
         ],

@@ -104,6 +104,8 @@ controls.enableDamping=true;controls.dampingFactor=.135;controls.minZoom=.56;con
 controls.minPolarAngle=.185;controls.maxPolarAngle=1.415;controls.zoomToCursor=true;controls.maxTargetRadius=19
 controls.update();controls.saveState()
 const onFrame=[]
+// The 2D game draws the scene itself when it has it as its map; then the page's own loop rests.
+let framesPaused=false
 function home(){controls.enableDamping=false;controls.update();controls.reset();controls.enableDamping=true}
 function fit(){
  let w=innerWidth,h=innerHeight,aspect=w/h,f=max(10.45,14.85/aspect)

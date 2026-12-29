@@ -1,7 +1,11 @@
 // Capsule walking plus the 3D layout (scene-layout3d.js) in one call, for scenes without a camp
 // editor of their own. Takes the installCapsuleWalk settings, and floorAt(x,z) where the baked height is not the
 // true floor beside the walkable ground; SCENE3D comes from the build.
+// game: {run(dt),rest()} lets the 2D game have the scene as its map (scene-hosted3d.js): run is one frame of
+// everything that moves in it, rest stops the page's own drawing. It needs SCENE3D.frame (app/world3d-frames.json).
 function installSceneWalk(cfg){
+ const hosted=!!cfg.game&&!!SCENE3D.frame&&embeddedInGame()
+ if(hosted)cfg={...cfg,director:sceneDirector()}
  const objects=[...window.objectEditor?.objects||[],...sceneObjects()]
  for(const o of objects){o.userData.id??=o.name;o.userData.label??=o.name}
  const layout=installSceneLayout({sceneId:SCENE3D.id,data:SCENE3D.data,spawn:cfg.spawn,objects,pickObject:e=>pickSceneObject(e,objects),characters:SCENE3D.crew?{...crewModels(SCENE3D.crew),...cfg.characters}:cfg.characters,director:cfg.director,floorAt:cfg.floorAt})
@@ -12,8 +16,13 @@ function installSceneWalk(cfg){
  let follow=null
  walker.update=dt=>{step(dt);follow?.();layout.update(performance.now()/1000)}
  // Holt replaces the capsule when the build includes him (walkModules, holt:true). Add #capsule to keep the capsule.
- if(SCENE3D.holt&&location.hash!=='#capsule')loadHolt(SCENE3D.holt.glb,SCENE3D.holt.meta).then(holt=>{
+ if(SCENE3D.holt&&location.hash!=='#capsule')loadHolt(SCENE3D.holt.glb,SCENE3D.holt.meta).then(async holt=>{
+  await renderer.compileAsync(holt.root,camera,scene)
   walker.setAvatar(holt);follow=sunFollower(walker);window.holt=holt
+  if(!hosted)return
+  let frames=0;onFrame.push(()=>{frames++})
+  hostLiveScene({sceneId:SCENE3D.id,frame:SCENE3D.frame,walker,layout3d:layout,director:cfg.director,characters:()=>holt.root.parent,fit,
+   tick:walker.update,frames:cfg.game.run,ready:()=>frames>3&&layout.npcs.ready(),pause:cfg.game.rest})
  }).catch(e=>console.error('Holt',e))
  return walker
 }

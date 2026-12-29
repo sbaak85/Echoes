@@ -30,12 +30,13 @@ if(location.hash)inspectCamp()
 window.addEventListener('hashchange',inspectCamp)
 const clock=new T.Clock()
 function render(){
- const dt=min(.1,clock.getDelta());time.value+=dt
- controls.update()
- for(const fn of onFrame)fn(time.value,dt)
- renderer.render(scene,camera)
+ const dt=min(.1,clock.getDelta())
+ if(!framesPaused){controls.update();runFrames(dt);renderer.render(scene,camera)}
  requestAnimationFrame(render)
 }
+// All shaders at once: one after the other they take the browser half a minute the first time.
+renderer.debug.checkShaderErrors=false
+await renderer.compileAsync(scene,camera)
 render()
 window.terrain={camera,controls,renderer,scene,time,home,objects,fruits,ship,iso}
 

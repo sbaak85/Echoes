@@ -361,7 +361,7 @@ test("runtime snapshot source never reads player coordinates or facing", async (
   const snapshotBuilder = source.slice(start, end);
   assert.doesNotMatch(snapshotBuilder, /playerPositionRef|playerFacingRef|position:/);
   assert.match(snapshotBuilder, /sceneId: SCENE_DATA\.sceneId/);
-  assert.match(snapshotBuilder, /droppedWorldItems: droppedWorldItemsRef\.current/);
+  assert.match(snapshotBuilder, /droppedWorldItems: convertPlacedItems\(droppedWorldItemsRef\.current, WORLD3D_FRAMES, "2d"\)/);
 });
 
 test("沒有任務的存檔標題統一顯示 Camping", async () => {
