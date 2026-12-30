@@ -1478,3 +1478,52 @@ test("第二章 section-17 播完後 BGM 換成 Cosmic Trajectory2 循環、音�
   assert.match(source, /hasDialogueCompleted\(CHAPTER02_FOLLOW_UP_BGM_DIALOGUE\)/);
   assert.match(source, /director\.triggerEvent\(CHAPTER02_FOLLOW_UP_BGM_EVENT_ID\)/);
 });
+
+test("3D 版單一腳步聲：四支音檔都存在、隨機抽選不連續重複、暫停與停止都有效", async (t) => {
+  const event = AUDIO_EVENT_CONFIG.footstepSingle;
+  assert.equal(event.sources.length, 4);
+  assert.equal(event.loop, undefined);
+  for (const source of event.sources) {
+    const file = await stat(new URL(`../public/${source.replace("./", "")}`, import.meta.url));
+    assert.ok(file.size > 1000);
+  }
+  assert.deepEqual([...AUDIO_EVENT_CONFIG.footsteps.sources], ["./audio/grass-footsteps.mp3"], "2D 版循環音檔不變");
+
+  const made = [];
+  class FakeAudio extends EventTarget {
+    currentTime = 0; duration = .34; volume = 1; paused = true; error = null; loads = 0; plays = 0;
+    constructor(src) { super(); this.src = src; made.push(this); }
+    load() { this.loads += 1; this.error = null; }
+    play() { this.paused = false; this.plays += 1; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  const original = Object.getOwnPropertyDescriptor(globalThis, "Audio");
+  t.after(() => { if (original) Object.defineProperty(globalThis, "Audio", original); else delete globalThis.Audio; });
+  globalThis.Audio = FakeAudio;
+  const manager = new AudioEventManager({ eventNames: ["footstepSingle"] });
+  const voices = manager.warmRandomSources("footstepSingle").map(voice => voice.audio);
+  assert.equal(manager.warmRandomSources("footstepSingle").length, 4);
+  assert.equal(made.length, 5, "重複呼叫不重新載入");
+
+  const played = [];
+  for (let i = 0; i < 200; i += 1) {
+    const before = voices.map(voice => voice.plays);
+    await manager.playRandomSource("footstepSingle");
+    played.push(voices.findIndex((voice, index) => voice.plays > before[index]));
+  }
+  assert.equal(new Set(played).size, 4);
+  assert.ok(played.every((index, i) => i === 0 || index !== played[i - 1]));
+  assert.ok(voices.every(voice => voice.volume === event.volume));
+
+  manager.setSuspended(true);
+  assert.ok(voices.every(voice => voice.paused));
+  manager.setSuspended(false);
+  assert.equal(voices.some(voice => !voice.paused), true);
+  manager.stop("footstepSingle");
+  assert.ok(voices.every(voice => voice.paused));
+  voices.forEach(voice => { voice.error = { code: 4 }; });
+  await manager.playRandomSource("footstepSingle");
+  assert.equal(voices.filter(voice => voice.loads === 1).length, 1, "載入失敗的音檔輪到時重新載入");
+  manager.dispose();
+  assert.ok(voices.every(voice => voice.paused));
+});

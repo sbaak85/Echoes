@@ -88,7 +88,8 @@ export type World3dPage = {
   /** 回到原位，路線重新等出發 */
   resetNpc: (npcId: string) => void;
   onArrive: ((recordIds: string[]) => void) | null;
-  step: (deltaSeconds: number, input: World3dInput) => World3dSpot & { metres: number };
+  /** steps：這一格裡主角的腳落地幾次（0 或 1），由走路／奔跑動畫的落腳幀決定 */
+  step: (deltaSeconds: number, input: World3dInput) => World3dSpot & { metres: number; steps: number };
   draw: (deltaSeconds: number, camera: Point, width: number, height: number, story: World3dStory) => void;
   fit: () => void;
   fire: FireMethods;

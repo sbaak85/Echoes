@@ -130,8 +130,8 @@ function hostScene(o){
   resetNpc:id=>npcs.restart(id),
   onArrive:null,
   step(dt,input){
-   director.busy=input.blocked;walker.host=input;const before=walker.walked;o.tick(dt)
-   return {...toMap(walker.feet),facing:facingOf(walker.avatar?.locomotion.yaw??0),metres:walker.walked-before}
+   director.busy=input.blocked;walker.host=input;const before=walker.walked,steps=walker.avatar?.locomotion.steps??0;o.tick(dt)
+   return {...toMap(walker.feet),facing:facingOf(walker.avatar?.locomotion.yaw??0),metres:walker.walked-before,steps:(walker.avatar?.locomotion.steps??0)-steps}
   },
   /** cam: the map point in the middle of the picture; w, h: how much of the map it shows. */
   draw(dt,cam,w,h,story){

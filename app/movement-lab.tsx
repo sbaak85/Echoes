@@ -14403,7 +14403,9 @@ export function MovementLab() {
         pendingWorld3dAction = null;
         triggerInteraction(pending.interactable, pending.source);
       };
+      audioEvents.warmRandomSources("footstepSingle");
       const moved = world.step(deltaTime, input);
+      if (moved.steps > 0) void audioEvents.playRandomSource("footstepSingle").catch(() => {});
       world3dStepped = true;
       player.x = moved.x;
       player.y = moved.y;
@@ -18934,7 +18936,8 @@ export function MovementLab() {
       } else {
         wWalkElapsedSeconds = 0;
       }
-      updateFootstepAudio(actualMovementSpeed, deltaTime);
+      // 3D 版的腳步聲由動畫落腳點逐步播放（moveInWorld3d），不用這條循環音檔
+      updateFootstepAudio(world3d ? 0 : actualMovementSpeed, deltaTime);
 
       const survivalPaused =
         document.hidden ||

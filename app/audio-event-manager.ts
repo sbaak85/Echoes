@@ -218,6 +218,23 @@ export const AUDIO_EVENT_CONFIG = (
       "fadeInPercent": 1,
       "fadeOutPercent": 0
     },
+    "footstepSingle": {
+      "label": "3D 版：單一腳步聲（隨機音效池）",
+      "trigger": "3D 版主角走路、快走、慢跑時，動畫中左腳或右腳踏到地面的那一幀播放一次；停步時懸空的腳放下來也算一步。每一步從遊戲 MP3 清單隨機抽一支，不會連續抽到同一支。2D 版仍使用「草地腳步」循環音檔。",
+      "sourceAssetPaths": [
+        "Assets/Audio/芝生の上を歩く.mp3"
+      ],
+      "sources": [
+        "./audio/footstep-grass-1.mp3",
+        "./audio/footstep-grass-2.mp3",
+        "./audio/footstep-grass-3.mp3",
+        "./audio/footstep-grass-4.mp3"
+      ],
+      "volume": 0.5,
+      "delaySeconds": 0,
+      "fadeInPercent": 0,
+      "fadeOutPercent": 0
+    },
     "dialogueTyping": {
       "label": "對話文字打字效果",
       "trigger": "每個對話文字頁開始逐字顯示時從頭播放；文字未完成時循環；刷完、快速補完、切頁或關閉對話時停止並歸零。",
@@ -2360,6 +2377,102 @@ export class AudioEventManager {
     this.workbenchVoices.add(voice);
     return this.startPlayback(voice, ++voice.requestId).catch(error => { release(); throw error; });
   }
+  /**
+   * 隨機音效池。<audio> 從 play() 到出聲會慢 30～90 毫秒且每次不同，腳步聽起來會對不上；
+   * 所以音檔先解碼到記憶體，由 Web Audio 在觸發的當下出聲。還沒解碼好或瀏覽器不支援時才用 <audio> 音軌。
+   */
+  private readonly randomVoices = new Map<AudioEventName, AudioEventRuntime[]>();
+  private readonly randomBuffers = new Map<AudioEventRuntime, AudioBuffer>();
+  private readonly randomNodes = new Map<AudioBufferSourceNode, AudioEventName>();
+  private randomContext: AudioContext | null = null;
+  private readonly lastRandomSource = new Map<AudioEventName, number>();
+
+  /** 先載入隨機音效池的全部音檔（重複呼叫不會重新載入）。 */
+  warmRandomSources(eventName: AudioEventName) {
+    const known = this.randomVoices.get(eventName);
+    if (known || this.disposed) return known ?? [];
+    const definition = this.getRuntime(eventName).definition;
+    const voices = definition.sources.map((source, sourceIndex): AudioEventRuntime => {
+      const audio = new Audio(source);
+      audio.preload = "auto";
+      audio.loop = false;
+      return {
+        audio, definition, delayResolve: null, delayTimerId: null, fadeFrameId: null,
+        endedHandler: () => {}, pendingPlay: null, requestId: 0, sourceIndex,
+      };
+    });
+    this.randomVoices.set(eventName, voices);
+    if (typeof AudioContext !== "undefined") {
+      const context = this.randomContext ??= new AudioContext({ latencyHint: "interactive" });
+      voices.forEach((voice) => {
+        void fetch(voice.audio.src)
+          .then(response => response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status))))
+          .then(data => context.decodeAudioData(data))
+          .then((buffer) => { if (!this.disposed) this.randomBuffers.set(voice, buffer); })
+          .catch(() => {
+            // 載入或解碼失敗：這支音檔改用 <audio> 音軌播放
+          });
+      });
+    }
+    return voices;
+  }
+
+  /** 立即播放已解碼的音檔；音量、延遲、淡入淡出依事件設定。 */
+  private playRandomBuffer(eventName: AudioEventName, context: AudioContext, buffer: AudioBuffer) {
+    const { volume, delaySeconds, fadeInPercent, fadeOutPercent } = this.getRuntime(eventName).definition;
+    const node = context.createBufferSource();
+    const gain = context.createGain();
+    const start = context.currentTime + Math.max(0, delaySeconds);
+    const end = start + buffer.duration;
+    const fadeIn = buffer.duration * clampPercent(fadeInPercent) / 100;
+    const fadeOut = Math.min(buffer.duration - fadeIn, buffer.duration * clampPercent(fadeOutPercent) / 100);
+    const target = clampVolume(volume);
+    gain.gain.setValueAtTime(fadeIn > 0 ? 0 : target, start);
+    if (fadeIn > 0) gain.gain.linearRampToValueAtTime(target, start + fadeIn);
+    if (fadeOut > 0) {
+      gain.gain.setValueAtTime(target, end - fadeOut);
+      gain.gain.linearRampToValueAtTime(0, end);
+    }
+    node.buffer = buffer;
+    node.connect(gain).connect(context.destination);
+    this.randomNodes.set(node, eventName);
+    node.onended = () => {
+      this.randomNodes.delete(node);
+      gain.disconnect();
+    };
+    node.start(start);
+  }
+
+  /** 從事件的多支音檔隨機抽一支播放一次，不連續抽到同一支；音量、延遲、淡入淡出依事件設定。 */
+  playRandomSource(eventName: AudioEventName, random: () => number = Math.random) {
+    const voices = this.warmRandomSources(eventName);
+    if (this.disposed || voices.length === 0) return Promise.resolve();
+    const last = this.lastRandomSource.get(eventName);
+    const choices = voices.length > 1 ? voices.filter(voice => voice.sourceIndex !== last) : voices;
+    const voice = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
+    this.lastRandomSource.set(eventName, voice.sourceIndex);
+    const context = this.randomContext;
+    const buffer = this.randomBuffers.get(voice);
+    if (context && buffer && !this.suspended) {
+      if (context.state === "running") {
+        this.playRandomBuffer(eventName, context, buffer);
+        return Promise.resolve();
+      }
+      void context.resume().catch(() => {}); // 玩家操作過後瀏覽器才准出聲；這一次先用 <audio>
+    }
+    this.stopVoice(voice);
+    if (voice.audio.error) voice.audio.load(); // 先前載入失敗的音檔，輪到它時重新載入
+    voice.audio.volume = clampVolume(voice.definition.volume);
+    return this.startPlayback(voice, ++voice.requestId);
+  }
+
+  private stopVoice(voice: AudioEventRuntime) {
+    this.cancelPendingPlay(voice);
+    this.suspendedRuntimes.delete(voice);
+    voice.audio.pause();
+    voice.audio.currentTime = 0;
+  }
+
   private disposed = false;
   /** 分頁在背景（document.hidden）期間為 true：所有音效暫停，回到前景時從原位置繼續 */
   private suspended = false;
@@ -2510,6 +2623,7 @@ export class AudioEventManager {
     const runtime = this.getRuntime(eventName);
     const nextVolume = clampVolume(volume);
     runtime.audio.volume = nextVolume;
+    this.randomVoices.get(eventName)?.forEach(voice => { voice.audio.volume = nextVolume; });
     this.overlappingVoices.forEach((voiceRuntime, voice) => {
       if (voiceRuntime === runtime) voice.volume = nextVolume;
     });
@@ -2619,6 +2733,8 @@ export class AudioEventManager {
     // cleanup such as ending a story SKIP transition.
     const runtime = this.runtimes.get(eventName);
     if (!runtime || this.disposed) return;
+    this.randomVoices.get(eventName)?.forEach(voice => this.stopVoice(voice));
+    this.randomNodes.forEach((name, node) => { if (name === eventName) node.stop(); });
     this.cancelPendingPlay(runtime);
     this.suspendedRuntimes.delete(runtime);
     runtime.audio.pause();
@@ -2662,6 +2778,9 @@ export class AudioEventManager {
   setSuspended(suspended: boolean) {
     if (this.disposed || suspended === this.suspended) return;
     this.suspended = suspended;
+    if (this.randomContext) {
+      void (suspended ? this.randomContext.suspend() : this.randomContext.resume()).catch(() => {});
+    }
     if (suspended) {
       const suspendRuntime = (runtime: AudioEventRuntime) => {
         if (runtime.audio.paused) return;
@@ -2670,6 +2789,7 @@ export class AudioEventManager {
       };
       this.runtimes.forEach(suspendRuntime);
       this.workbenchVoices.forEach(suspendRuntime);
+      this.randomVoices.forEach(voices => voices.forEach(suspendRuntime));
       this.overlappingVoices.forEach((_runtime, voice) => this.suspendVoice(voice));
       this.lineSeRuntimes.forEach((runtime) => this.suspendVoice(runtime.audio));
       return;
@@ -2722,6 +2842,12 @@ export class AudioEventManager {
     });
     this.workbenchVoices.clear();
     this.activeWorkbenchVoice = null;
+    this.randomVoices.forEach(voices => voices.forEach(voice => this.stopVoice(voice)));
+    this.randomVoices.clear();
+    this.randomBuffers.clear();
+    this.randomNodes.clear();
+    void this.randomContext?.close().catch(() => {});
+    this.randomContext = null;
     this.weldingSparksActive = false;
     this.weldingSparksRequestId += 1;
     this.cancelWeldingSparksFade();

@@ -106,6 +106,18 @@ function createLocomotion(model,animations,meta){
  // Every gait has right-foot contact on frame 4, so a shared phase keeps the three loops in step.
  const gaitTime=(g,p)=>(((clips[g].phase0Frame-1)/FPS+p*period(g))%period(g)+period(g))%period(g)
  const phaseOf=(g,frame)=>((((frame-clips[g].phase0Frame)/clips[g].period)%1)+1)%1
+ // Footfalls: the frame on which the sole of each foot reaches the ground, measured on the mesh of Holt-game.glb.
+ const LAND={Walk2:{right:3.75,left:16},Fast6_v3:{right:3.75,left:14.25},Jog8_v2:{right:4,left:12.5}}
+ const landAt=(g,foot)=>(LAND[g][foot]-clips[g].phase0Frame)/clips[g].period
+ let steps=0,planted='right',settled=true,drop=0   // steps so far; the foot that came down last; a stop already heard; seconds until a foot caught by a wall is down
+ const leftAt=w=>mixOf(w,G.map(g=>landAt(g,'left')))
+ function footfall(w){
+  const l=leftAt(w)
+  if(planted==='right'?phase>=l&&phase<l+.2:phase>=1+mixOf(w,G.map(g=>landAt(g,'right')))||phase<.2){planted=planted==='right'?'left':'right';steps++}
+ }
+ // Stopping in mid stride: the lifted foot still comes down, unless it had only just left the ground.
+ const lifted=w=>(planted==='right'?phase>.9?0:phase:phase-leftAt(w))>=.25
+ function setDown(){planted=planted==='right'?'left':'right';steps++}
  function speedAt(n,t){
   const s=clips[n].speed,f=Math.max(0,Math.min(s.length-1,t*FPS)),i=Math.floor(f),k=Math.min(s.length-1,i+1)
   return s[i]+(s[k]-s[i])*(f-i)
@@ -244,13 +256,16 @@ function createLocomotion(model,animations,meta){
    const step=Math.max(-turn,Math.min(turn,diff));yaw+=step
    pivotStep(dt,diff-step)
   }
-  if(state==='idle'&&v>0){state='move';phase=.2}   // from the passing pose, the nearest to standing
+  if(state==='idle'&&v>0){state='move';phase=.2;planted='right'}   // from the passing pose, the nearest to standing
   if(state==='move'){
    const legs=v*(.5+.5*stride)   // turning on the spot he keeps stepping
    shown=move.poseTime>0?shown+(legs-shown)*(1-Math.exp(-dt*3/move.poseTime)):legs
    const w=mixAt(shown),own=mixOf(w,SPEED),r=legs/own
    tempo=(v>0?move.gaitSync?r<1?Math.sqrt(r):r:1:0)*extra(w)
    phase=(phase+dt*tempo/mixOf(w,G.map(period)))%1
+   footfall(w)
+   if(v>0){settled=false;drop=0}
+   else if(!settled&&shown<.09*own){settled=true;if(lifted(w))setDown()}   // the stride has shrunk to a third: that foot is down
    if(v===0&&shown<.03){state='idle';idleName='Idle_b';idleT=0;idleLoops=0;shown=0}
   }
   idleT=(idleT+dt)%dur(idleName)
@@ -260,6 +275,7 @@ function createLocomotion(model,animations,meta){
 
  function update(dt,d){
   if(fade){fade.t+=dt;if(fade.t>=fade.d)fade=null}
+  if(drop>0&&(drop-=dt)<=0)setDown()
   if(use){
    v=0;useStep(dt);apply()
    return {speed:0,dirX:Math.sin(yaw),dirZ:Math.cos(yaw),state}
@@ -292,7 +308,7 @@ function createLocomotion(model,animations,meta){
    if(vt===0&&clipT<dur(clip)*.4){startFade(.25);state='idle';idleName='Idle_b';idleT=0;v=0}
    else if(clipT>=dur(clip)){
     const p=clips[clip].props,g=p.to_action
-    phase=phaseOf(g,p.to_frame);v=SPEED[G.indexOf(g)]*clipRate
+    phase=phaseOf(g,p.to_frame);planted='right';v=SPEED[G.indexOf(g)]*clipRate
     if(move.gaitMode||move.jogOnHold)startFade(.2)   // the chosen loop may not be the one this start leads to
     state='move'
    }
@@ -319,6 +335,7 @@ function createLocomotion(model,animations,meta){
     tempo=rate
     const before=phase
     phase=(phase+dt*rate/cycle)%1
+    footfall(w)
     if(waitStop==='contact'&&phase<before){
      startFade(Math.min(.1,move.stopFade));clip=runs(v)?'Jog8_v2_to_Idle_b':'Walk2_to_Idle_b';clipT=0;state='stop';waitStop=false
      clipRate=clipRateFor(v,speedAt(clip,0),.6)
@@ -328,7 +345,7 @@ function createLocomotion(model,animations,meta){
    const rate=pace()
    clipT+=dt*rate
    v=Math.min(speedAt(clip,clipT)*rate,Math.max(speedAt(clip,clipT)*clipRate,ceiling()))
-   if(vt>0&&clipT<dur(clip)*.7){startFade(.22);state='move';phase=0;v=Math.max(v,.6)}
+   if(vt>0&&clipT<dur(clip)*.7){startFade(.22);state='move';phase=0;planted='left';v=Math.max(v,.6)}
    else if(clipT>=dur(clip)){state='idle';idleName='Idle_b';idleT=0;idleLoops=0;v=0}
   }
   // Face the stick. Turn faster when slow, slower at a jog so the arc stays readable.
@@ -344,6 +361,8 @@ function createLocomotion(model,animations,meta){
  // Walking into a wall: settle into the idle until the stick is released or turned.
  function blocked(){
   if(state==='idle')return
+  if(state==='move'&&!settled&&lifted(mixAt(move.direct?shown:v)))drop=.15
+  settled=true
   startFade(.25);state='idle';idleName='Idle_b';idleT=0;v=0;held=[Math.sin(yaw),Math.cos(yaw)]
  }
  function stopDistance(){
@@ -357,11 +376,11 @@ function createLocomotion(model,animations,meta){
  // Moved somewhere else at once: stand still there, whatever he was doing. A Use cut short still ends.
  function stand(){
   const done=use?.onDone
-  use=null;fade=null;held=null;waitStop=false;state='idle';idleName='Idle_b';idleT=0;idleLoops=0;v=shown=0
+  use=null;fade=null;held=null;waitStop=false;settled=true;drop=0;state='idle';idleName='Idle_b';idleT=0;idleLoops=0;v=shown=0
   apply();done?.()
  }
  apply()
- return {update,blocked,stopDistance,setYaw,stand,startUse,get busy(){return !!use},get state(){return state},get speed(){return move.direct?v*stride:v},get yaw(){return yaw},mixer,speeds:{VW,VF,VJ},
+ return {update,blocked,stopDistance,setYaw,stand,startUse,get busy(){return !!use},get state(){return state},get speed(){return move.direct?v*stride:v},get yaw(){return yaw},get steps(){return steps},mixer,speeds:{VW,VF,VJ},
   get move(){return move},get using(){return move.direct&&state==='move'?[easeKey(),turnKey()]:[]},   // the numbers that count right now
   setMove(m){move=moveFrom(m,SPEED)},targetSpeed,mixAt,
   // The loop on show: weights of walk, fast walk, jog, its tempo, and how much ground the feet cover for each metre he moves.
