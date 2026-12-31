@@ -15,6 +15,36 @@ export function getDialogueCameraZoom(playback: ZoomPlayback): number {
   return 1 + Math.min(DIALOGUE_CAMERA_ZOOM_RANGE[1], Math.max(DIALOGUE_CAMERA_ZOOM_RANGE[0], percent)) / 100;
 }
 
+/**
+ * 特例：在這個劇情流程裡，指定的對話開始之前，鏡頭就先停在它第一句設定的遠近。
+ * 一般對話不用列，從第一句開始才轉鏡頭；要加特例就加一行。
+ */
+export const DIALOGUE_CAMERA_LEAD_INS: readonly { flowId: string; dialogueId: string }[] = [
+  // 第三章黑畫面亮起時就已經拉近，一路接到 section-1
+  { flowId: "chapter03-start-flow", dialogueId: "chapter03-section-1" },
+];
+
+type LeadInMoment = {
+  /** 進行中的劇情流程 */
+  flowId: string | null;
+  /** 長按略過劇情：對話不會播了 */
+  skipping: boolean;
+  playback: (NonNullable<ZoomPlayback> & { dialogueId: string }) | null;
+  getDialogue: (dialogueId: string) => { lines: readonly ZoomLine[] } | null | undefined;
+};
+
+/** 每格問一次鏡頭倍率：播放中照那一句；特例的對話還沒開始時先用它第一句的 */
+export function createDialogueCameraTarget(leadIns = DIALOGUE_CAMERA_LEAD_INS) {
+  let flow: string | null = null, released = false;
+  return ({ flowId, skipping, playback, getDialogue }: LeadInMoment) => {
+    if (flowId !== flow) { flow = flowId; released = false; }
+    const leadIn = leadIns.find((entry) => entry.flowId === flowId);
+    if (skipping || (leadIn && playback?.dialogueId === leadIn.dialogueId)) released = true;
+    if (playback || !leadIn || released) return getDialogueCameraZoom(playback);
+    return getDialogueCameraZoom({ lineIndex: 0, interactable: { dialogue: getDialogue(leadIn.dialogueId) } });
+  };
+}
+
 /** 每格推進一次；目標沒變就不動，途中換目標就從目前的遠近接著轉。instant：畫面全黑時直接到位 */
 export function createDialogueCameraZoom() {
   let factor = 1, from = 1, to = 1, elapsed = DIALOGUE_CAMERA_ZOOM_SECONDS;

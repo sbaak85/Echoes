@@ -363,7 +363,7 @@ import {
   type SceneItemPoint,
 } from "./item-point-manager";
 import { DialogueManager } from "./dialogue-manager";
-import { createDialogueCameraZoom, getCameraCoordinate, getDialogueCameraZoom, getZoomedCameraCoordinate } from "./dialogue-camera-zoom";
+import { createDialogueCameraTarget, createDialogueCameraZoom, getCameraCoordinate, getZoomedCameraCoordinate } from "./dialogue-camera-zoom";
 import { createDialoguePlayer, type DialoguePlayback as SharedDialoguePlayback, type DialogueChoiceView, type DialogueView, type DialogueTyping } from "./dialogue-player";
 import { DialoguePlayerView } from "./dialogue-player-view";
 import { StoryEventManager } from "./story-event-manager";
@@ -7068,6 +7068,8 @@ export function MovementLab() {
   const activateHotbarItem = (slotIndex: number) => {
     if (
       quickAssignRef.current ||
+      // 劇情鎖住操作時，滑鼠點快捷欄也不能用道具（與數字鍵 1–6 一致）
+      storyInputLockedRef.current ||
       newPlayerTutorialOpenRef.current ||
       optionsOpenRef.current ||
       inventoryOpenRef.current ||
@@ -14382,6 +14384,7 @@ export function MovementLab() {
     let world3dPlayer: (Point & { facing: Direction }) | null = null;
     let world3dStepped = false;
     const advanceDialogueZoom = createDialogueCameraZoom();
+    const getDialogueZoomTarget = createDialogueCameraTarget();
     let world3dReachable = false;
     let pendingWorld3dAction: { interactable: SceneInteractable; source: PendingInteraction["source"] } | null = null;
     const chapter03OpeningPosture = createChapter03OpeningPosture();
@@ -14524,6 +14527,8 @@ export function MovementLab() {
     ) => {
       if (
         blackScreenOpacityRef.current > 0 ||
+        // 劇情鎖住操作時（例如兩段對話之間的空檔），點到物件不能插播它的對話
+        storyInputLockedRef.current ||
         powerPuzzleOpenRef.current ||
         starCardsOpenRef.current
       ) return;
@@ -19320,7 +19325,12 @@ export function MovementLab() {
       const previousDialogueZoom = dialogueZoomFactor;
       dialogueZoomFactor = advanceDialogueZoom(
         optionsOpenRef.current ? 0 : deltaTime,
-        getDialogueCameraZoom(dialoguePlaybackRef.current),
+        getDialogueZoomTarget({
+          flowId: chapterFlowManagerRef.current?.getActiveFlowId() ?? null,
+          skipping: storySkipBlackoutGuardRef.current,
+          playback: dialoguePlaybackRef.current,
+          getDialogue: (dialogueId) => dialogueManagerRef.current?.get(dialogueId),
+        }),
         blackScreenOpacityRef.current >= 255,
       );
       update(deltaTime, survivalDeltaSeconds);
@@ -19601,6 +19611,7 @@ export function MovementLab() {
   ) => {
     event.preventDefault();
     event.stopPropagation();
+    if (storyInputLockedRef.current) return;
     const slotRect = event.currentTarget.getBoundingClientRect();
     const shellRect = gameShellRef.current?.getBoundingClientRect();
     const shellLeft = shellRect?.left ?? 0;
@@ -21197,7 +21208,7 @@ export function MovementLab() {
             disabled={!contextHotbarItem}
             onClick={() => {
               if (contextHotbarItem) {
-                useInventoryItem(contextHotbarItem.id, inventoryContextMenu.slotIndex);
+                if (!storyInputLockedRef.current) useInventoryItem(contextHotbarItem.id, inventoryContextMenu.slotIndex);
               }
               setInventoryContextMenu(null);
             }}
