@@ -12,7 +12,13 @@ import {
   validateQuestDebugConfiguration,
 } from "../app/quest-debug-scenario.ts";
 import { QuestRuntimeManager } from "../app/quest-runtime-manager.ts";
-import { QUEST_OBJECTIVE_COMPLETION_RULES } from "../app/chapter04-quest-flow.ts";
+import { ChapterFlowManager } from "../app/chapter-flow-manager.ts";
+import {
+  CHAPTER04_START_DIALOGUE_ID,
+  CHAPTER04_START_FLOW_ID,
+  QUEST_OBJECTIVE_COMPLETION_RULES,
+  QUEST_STAGE_EVENT_FLOWS,
+} from "../app/chapter04-quest-flow.ts";
 import { PLANT_PUZZLE_ID } from "../app/phototropic-puzzle.ts";
 
 const questDocument = JSON.parse(
@@ -335,6 +341,63 @@ test("Quest Stage Next crosses Chapter 3 into Chapter 4 and settles every Stage 
   await Promise.resolve();
   await Promise.resolve();
   assert.equal(replayedFlows.includes("chapter04-section-1"), false);
+});
+
+test("jumping to a stage with a start event plays it, so its locked objectives can open", async () => {
+  const questId = "QUEST_CH04_MAIN_001";
+  const direct = build({ kind: "goto", questRef: questId });
+  const previous = build({ kind: "goto", questRef: "QUEST_CH03_MAIN_006", stageRef: "3" });
+  // The opening may already have been played earlier in this story: it must not stay "once" completed.
+  const next = build({ kind: "stage-next" }, { ...createState(), ...previous,
+    story: { ...previous.story, completedEventIds: [...previous.story.completedEventIds, CHAPTER04_START_FLOW_ID] } });
+  for (const plan of [direct, next]) {
+    assert.equal(plan.targetStageId, `${questId}_STAGE_01`);
+    const completed = new Set(plan.story.completedEventIds), dialogues = [], runs = [];
+    let manager = null;
+    const flows = new ChapterFlowManager({
+      setInputLocked() {}, setBlack() {}, fadeToBlack() {}, fadeFromBlack() {}, showCenteredText() {},
+      hideCenteredText() {}, cancelDialogue() {},
+      playDialogue: async (id) => { dialogues.push(id); return { completed: true }; },
+      activateObjective: (id) => { manager.activateObjective(id, CHAPTER04_START_FLOW_ID); },
+      markCompleted: (id) => completed.add(id),
+      isCompleted: (id) => completed.has(id),
+    });
+    manager = new QuestRuntimeManager(questDocument, {
+      objectiveCompletionRules: QUEST_OBJECTIVE_COMPLETION_RULES,
+      // Same definition as the game, without its pauses.
+      runEventFlow: (id) => {
+        const flow = QUEST_STAGE_EVENT_FLOWS[id];
+        if (!flow) return true;
+        const run = flows.run({ ...flow, actions: flow.actions.filter(action => action.type !== "wait") });
+        runs.push(run);
+        return run;
+      },
+    });
+    manager.replaceSaveData(plan.questSave, false);
+    // In the game the first jump also runs Item All, which includes the detector.
+    manager.syncCurrentInventory({ ...plan.inventory, T0004: 1 }, false);
+    assert.equal(manager.isObjectiveInProgress(questId, `${questId}_OBJ_03`), false);
+    assert.equal(manager.runPendingStageStart(questId), true);
+    assert.equal(manager.runPendingStageStart(questId), false, "only once per jump");
+    await Promise.all(runs);
+    assert.deepEqual(dialogues, [CHAPTER04_START_DIALOGUE_ID]);
+    assert.equal(manager.getObjectiveProgress(questId, `${questId}_OBJ_02`).completed, true, "Item All already gave the detector");
+    assert.equal(manager.isObjectiveInProgress(questId, `${questId}_OBJ_03`), true);
+  }
+  assert.match(movementLabSource, /manager\.runPendingStageStart\(plan\.targetQuestId\)/);
+});
+
+test("jumping to a stage without a start event still replays nothing", () => {
+  for (const quest of questDocument.quests.filter(quest => quest.type === "main")) {
+    quest.stages.forEach((stage, index) => {
+      if (stage.startEventFlowId) return;
+      const plan = build({ kind: "goto", questRef: quest.id, stageRef: String(index + 1) });
+      assert.equal(plan.questSave.quests[quest.id].stageStartEventExecutedForId, stage.id);
+      const manager = new QuestRuntimeManager(questDocument, { runEventFlow: () => assert.fail(stage.id) });
+      manager.replaceSaveData(plan.questSave, false);
+      assert.equal(manager.runPendingStageStart(quest.id), false);
+    });
+  }
 });
 
 test("Chapter 3 Quest 6 Stage 2 materializes the implicit chain and required welding items", () => {

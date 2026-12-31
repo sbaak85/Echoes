@@ -471,6 +471,20 @@ export class QuestRuntimeManager {
     }
   }
 
+  /**
+   * replaceSaveData 不會重播開場；Debug 跳到有開場事件的階段後呼叫，補跑尚未執行的那一次。
+   * 已執行過或任務不在進行中時不做事，回傳 false。
+   */
+  runPendingStageStart(questId: string): boolean {
+    const definition = this.requireDefinition(questId);
+    const entry = this.requireEntry(questId);
+    if (entry.state !== "active") return false;
+    const stage = definition.stages.find(candidate => candidate.id === entry.currentStageId);
+    if (!stage?.startEventFlowId || entry.stageStartEventExecutedForId === stage.id) return false;
+    this.scheduleStageActivation(definition, entry, stage);
+    return true;
+  }
+
   getQuestState(questId: string): QuestState {
     return this.requireEntry(questId).state;
   }

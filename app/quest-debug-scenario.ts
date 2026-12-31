@@ -377,6 +377,11 @@ export function buildQuestDebugScenarioPlan(
   const targetMetadata = metadataByQuestId.get(target.quest.id);
   applyOutcome(targetMetadata?.startOutcome);
   applyOutcome(targetMetadata?.stageOutcomes?.[target.stage.id]);
+  // 開場事件只播一次；先前播過的紀錄不清掉，跳過來就不會再播，後續目標會一直鎖住
+  const stageStartFlowId = target.stage.startEventFlowId?.trim();
+  if (stageStartFlowId) {
+    story.completedEventIds = story.completedEventIds.filter((id) => id !== stageStartFlowId);
+  }
   settleObjectiveCompletionRules(
     questSave,
     options.objectiveCompletionRules ?? [],
@@ -762,7 +767,10 @@ function createActiveQuestEntry(
   entry.currentStageId = targetStageId;
   entry.tracked = true;
   entry.stageAvailableAtEpochMs = 0;
-  entry.stageStartEventExecutedForId = targetStageId;
+  // 有開場事件的階段靠它播對話、解鎖後續目標：留白，由 runPendingStageStart 照常執行
+  entry.stageStartEventExecutedForId = targetStage?.startEventFlowId?.trim()
+    ? undefined
+    : targetStageId;
   for (let index = 0; index < quest.stages.length; index += 1) {
     for (const objective of quest.stages[index].objectives) {
       entry.objectives[objective.id] = createObjectiveProgress(

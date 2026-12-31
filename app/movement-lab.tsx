@@ -13043,6 +13043,18 @@ export function MovementLab() {
           setCompletedQuestHistory(getCompletedQuestHistory());
           setQuestCollapsed(false);
           setQuestMobileMode("expanded");
+          // 目標階段有開場事件時照常播放。先等別的劇情流程、Item All 帶出的背包升級視窗與新手提示
+          // 都結束並維持 0.4 秒，否則開場會播不出來，或在視窗後面播掉
+          let clearPolls = 0;
+          const runStageStart = () => {
+            if (questRuntimeManagerRef.current !== manager) return;
+            const covered = chapterFlowManagerRef.current?.isActive() ||
+              itemUseConfirmationOpenRef.current || newPlayerTutorialOpenRef.current;
+            clearPolls = covered ? 0 : clearPolls + 1;
+            if (clearPolls <= 4) window.setTimeout(runStageStart, 100);
+            else manager.runPendingStageStart(plan.targetQuestId);
+          };
+          runStageStart();
           if (plan.teleportPointId) {
             const teleportPoint = SCENE_TELEPORT_POINTS.find(
               (point) => point.id === plan.teleportPointId,
