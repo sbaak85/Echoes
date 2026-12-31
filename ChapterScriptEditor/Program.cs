@@ -239,6 +239,15 @@ internal static class Program
         }
         dialogueForm.RunLineIdUiSelfTest();
 
+        using var cameraZoomForm = new DialogueEditorForm(
+            sectionNine.Dialogue,
+            sectionNine.Name,
+            "Camera zoom smoke test",
+            sectionNine.Id);
+        cameraZoomForm.CreateControl();
+        cameraZoomForm.PerformLayout();
+        cameraZoomForm.RunCameraZoomUiSelfTest();
+
         // 共用發話者、旁白選項、自動列高與字數欄。
         var documentSpeakers = mainForm.CollectDocumentSpeakers();
         if (!documentSpeakers.Contains("Sbaak") ||
@@ -366,6 +375,8 @@ internal static class Program
             subtitle.Id == "chapter03-Open");
         chapterOpen.ChapterStartTimeMode = ChapterStartTimeModeItem.Clock;
         chapterOpen.ChapterStartClockMinuteOfDay = 8 * 60 + 30;
+        start.Dialogue.Lines[1].CameraZoomPercent = 30;
+        start.Dialogue.Lines[2].CameraZoomPercent = null;
 
         var source = File.ReadAllText(storyContentPath, Encoding.UTF8);
         var generated = StoryContentCodec.GenerateSource(source, document);
@@ -393,6 +404,12 @@ internal static class Program
         if (reloaded.Chapters[2].DialogueSections[0].Dialogue.Lines.Count != 9)
         {
             throw new InvalidDataException("儲存後重新讀取的對話句數不正確。");
+        }
+        var reloadedZoom = reloaded.Chapters[2].DialogueSections[0].Dialogue.Lines;
+        if (reloadedZoom[1].CameraZoomPercent != 30 || reloadedZoom[2].CameraZoomPercent is not null ||
+            !generated.Contains("\"cameraZoomPercent\": 30", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("台詞的鏡頭拉近設定未通過儲存與重新讀取測試。");
         }
         if (reloaded.Chapters[2].StoryTriggerDialogues.SingleOrDefault(section =>
                 section.Id == "chapter03-lower-left-not-ready") is null)

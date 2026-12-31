@@ -13,6 +13,44 @@ internal static class Program
     private const uint AttachParentProcess = 0xFFFFFFFF;
     private static int _errorDialogVisible;
 
+    /// <summary>互動物的對話腳本編輯器：每一頁都能設定鏡頭遠近；順便輸出畫面供人檢查。</summary>
+    private static void RunCameraZoomSmokeTest(string? projectRoot)
+    {
+        static DialogueScript Script(params DialogueLine[] lines) => new() { Lines = lines.ToList() };
+        static DialogueLine Line(string text, int? zoom = null) => new() { Speaker = "Sbaak", Text = text, CameraZoomPercent = zoom };
+        var success = Script(Line("蓋板有點凹掉了耶……那可能要用力扳這裡……"), Line("啊啊……大力……出……奇蹟～！（鏘！）"), Line("（把面板掰斷了……）"));
+        success.Choice = new DialogueChoice
+        {
+            Options = new List<DialogueChoiceOption>
+            {
+                new() { Id = "a", Label = "用力扳開", ReplyLines = new() { Line("開了。"), Line("第二句。", 25) } },
+                new() { Id = "b", Label = "先不要", ReplyLines = new() { Line("晚點再來。", 35) }, Action = DialogueChoiceOption.CancelAction },
+            },
+        };
+        for (var pass = 0; pass < 2; pass++)
+        {
+            using var editor = new DialogueEditorForm(success.Clone(), Script(Line("目前無法使用。")), Script(Line("太累了。")),
+                Script(Line("完成了。")), false, "interaction-test")
+            {
+                ShowInTaskbar = false,
+                StartPosition = FormStartPosition.Manual,
+                Location = new Point(-20000, -20000),
+            };
+            editor.Show();
+            System.Windows.Forms.Application.DoEvents();
+            if (pass == 0) editor.RunCameraZoomUiSelfTest();
+            else editor.RunInteractionCameraZoomUiSelfTest();
+            if (projectRoot is not null)
+            {
+                using var bitmap = new Bitmap(editor.Width, editor.Height);
+                editor.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+                Directory.CreateDirectory(Path.Combine(projectRoot, "output"));
+                bitmap.Save(Path.Combine(projectRoot, "output", $"dialogue-camera-zoom-{pass}.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            editor.Close();
+        }
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
@@ -347,6 +385,7 @@ internal static class Program
                     System.Windows.Forms.Application.DoEvents();
                     dialogueEditor.RunCellEditingUiSelfTest();
                     dialogueEditor.Close();
+                    RunCameraZoomSmokeTest(projectRoot);
                     audioEditor?.Show();
                     timer.Start();
                 }
@@ -885,6 +924,7 @@ internal static class EditorSelfTest
                     Text = "條件尚未達成。",
                     RandomGroupId = "random-group-1",
                     Weight = 1,
+                    CameraZoomPercent = -20,
                 },
                 new()
                 {
@@ -957,6 +997,7 @@ internal static class EditorSelfTest
                     Text: "條件尚未達成。",
                     RandomGroupId: "random-group-1",
                     Weight: 1,
+                    CameraZoomPercent: -20,
                 } ||
             multiPointRoundTrip.Interactables[0].FailureDialogue.Lines.ElementAtOrDefault(1) is not
                 {
@@ -964,6 +1005,7 @@ internal static class EditorSelfTest
                     Text: "現在還不行。",
                     RandomGroupId: "random-group-1",
                     Weight: 4,
+                    CameraZoomPercent: null,
                 } ||
             multiPointRoundTrip.Interactables[0].CompletionDialogue?.Lines.FirstOrDefault() is not
                 { Speaker: "Sbaak", Text: "互動已完成。" } ||

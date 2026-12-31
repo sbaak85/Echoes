@@ -24,7 +24,11 @@ export type World3dInput = {
   fast: boolean;
   /** 介面或劇情佔用操作：站住不動 */
   blocked: boolean;
+  /** 劇情指定的主角姿勢；null＝不指定 */
+  posture?: World3dPosture | null;
 };
+/** injured：受傷半躺待機；rise：從半躺起身，做完就站立待機；stand：立刻站好 */
+export type World3dPosture = "injured" | "rise" | "stand";
 export type World3dStory = {
   flags: Record<string, boolean | undefined>;
   alert: boolean;
@@ -76,7 +80,7 @@ export type World3dPage = {
   halt: () => void;
   /** 正在走去互動或做互動動作 */
   readonly going: boolean;
-  /** 正在做互動動作（轉身、伸手），做完才能走 */
+  /** 正在做互動動作（轉身、伸手）、半躺或起身，做完才能走 */
   readonly busy: boolean;
   readonly walking: boolean;
   speak: (npcId: string | null) => void;
@@ -168,7 +172,7 @@ type SceneLike = {
 
 /**
  * 同一份劇情資料，只把「擺在哪裡」換成 3D 場景的位置。3D 沒有擺放的互動不會出現。
- * 有 frame 的場景：開新章節與讀檔的起點就是 2D 版的那個位置（3D 檔的 playerSpawn 只給場景試走用）
+ * 開新章節與讀檔的起點是 MapEditor 3D 模式擺的玩家出生點；沒擺的場景才換算 2D 版的位置
  */
 export function placeSceneIn3d<Scene extends object>(source: Scene, world: World3dPage, frame?: World3dFrame): Scene {
   const scene = source as Scene & SceneLike;
@@ -178,7 +182,7 @@ export function placeSceneIn3d<Scene extends object>(source: Scene, world: World
   return {
     ...scene,
     ...(world.size && { world: { ...scene.world, ...world.size } }),
-    playerSpawn: frame ? convertPoint(scene.playerSpawn, frame, "3d") : placed.spawn ? { ...scene.playerSpawn, ...placed.spawn } : scene.playerSpawn,
+    playerSpawn: placed.spawn ? { ...scene.playerSpawn, ...placed.spawn } : frame ? convertPoint(scene.playerSpawn, frame, "3d") : scene.playerSpawn,
     interactables: (scene.interactables ?? []).flatMap((record) => {
       const zone = record.npcId ? world.npcZone(record.npcId) : placed.zones[record.id];
       return zone ? [{

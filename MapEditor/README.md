@@ -175,6 +175,9 @@ Included in version 1:
   weight from 1-999 (default 1), and only one line is chosen from that group
   whenever the dialogue starts. Groups can also be dissolved back into normal
   lines without deleting their text.
+- 對話腳本編輯器的每一句（四個對話頁，以及「對話選項」頁的回應台詞）都可勾選「鏡頭拉近」並設定
+  百分比：預設 20%，50＝更特寫，-20＝拍得更廣，範圍 -50～150；沒勾＝標準鏡頭。換句時以 0.5 秒
+  轉過去，對話結束後回到標準。寫入台詞的 `cameraZoomPercent`，2D、3D 版共用。
 - The `可互動時的對話` tab provides `成功時不播放腳本／直接結算` beside
   the character-delay setting. When enabled, a successful interaction skips the
   opening dialogue and immediately performs its effects, rewards, usage count,

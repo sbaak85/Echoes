@@ -1,7 +1,7 @@
 """Export a game build of Holt for the browser 3D scenes.
 
 blender -b --factory-startup Holt-v84-run-start-stop.blend -P holt_game_export.py -- <out.glb> [TARGET_TRIS]
-blender -b --factory-startup Holt-v84-56k.blend -P holt_game_export.py -- <out.glb> 0   (game build, no decimation)
+blender -b --factory-startup Holt-v101-56k.blend -P holt_game_export.py -- <out.glb> 0   (game build, no decimation)
 
 Never saves the .blend. Writes <out.glb> plus <out>.json with per-clip timing and ground speed:
 - The gaits are authored in place. Loops use their authored speed (4.8 / 6 / 8 km/h). The
@@ -34,10 +34,13 @@ GAIT_KMH = {'Walk2': 4.8, 'Fast6_v3': 6, 'Jog8_v2': 8}
 GAITS = {n: int(round(bpy.data.actions[n].frame_range[1] - bpy.data.actions[n].frame_range[0] + 1)) for n in GAIT_KMH}
 NOMINAL = {n: bpy.data.actions[n].get('speed_kmh', k) / 3.6 for n, k in GAIT_KMH.items()}
 print('GAITS', GAITS, {n: round(v, 4) for n, v in NOMINAL.items()}, flush=True)
+POSTURES = ('Idle_b_to_CrouchIdle', 'CrouchIdle', 'CrouchIdle_to_Idle_b',
+            'InjuredIdle', 'InjuredIdle_to_Idle_b')
 KEEP = ['Idle_b', 'Idle_a', 'Walk2', 'Fast6_v3', 'Jog8_v2', 'Idle_b_to_Walk2', 'Walk2_to_Idle_b',
-        'Idle_b_to_Jog8_v2', 'Jog8_v2_to_Idle_b', 'Idle_to_Use', 'Use', 'Use_to_Idle']
+        'Idle_b_to_Jog8_v2', 'Jog8_v2_to_Idle_b', 'Idle_to_Use', 'Use', 'Use_to_Idle', *POSTURES]
 KEEP = [k for k in KEEP if k in bpy.data.actions]
-STILL = ('Idle_b', 'Idle_a', 'Use', 'Idle_to_Use', 'Use_to_Idle')
+# Sole travel during a kneel or a rise is part of the pose, not world movement.
+STILL = ('Idle_b', 'Idle_a', 'Use', 'Idle_to_Use', 'Use_to_Idle', *POSTURES)
 
 # ---- 1. Ground speed of every clip -----------------------------------------------------
 # Contact is read from the boot soles of the evaluated mesh: the lowest sole vertices are the
@@ -62,6 +65,12 @@ for name in KEEP:
     a = bpy.data.actions[name]
     arm.animation_data.action = a
     f0, f1 = [int(round(x)) for x in a.frame_range]
+    # InjuredIdle includes its duplicate closing sample in the playback range.
+    # Count the authored period only. The GLB gets one closing sample below.
+    if a.use_cyclic and 'duration_frames' in a:
+        period = int(a['duration_frames'])
+        assert period > 0 and f1 - f0 in (period - 1, period), name
+        f1 = f0 + period - 1
     speed = np.zeros(f1 - f0 + 1)
     if name in MOVING:
         h = 0.25
@@ -87,7 +96,7 @@ for name in KEEP:
         speed[:] = NOMINAL[name]            # authored stride per cycle
     speed = np.clip(speed, 0, None)
     c = dict(frames=f1 - f0 + 1, start=f0, end=f1, duration=(f1 - f0) / fps,
-             cyclic=name in GAITS or name in ('Idle_b', 'Idle_a', 'Use'),
+             cyclic=a.use_cyclic,
              speed=[round(float(x), 4) for x in speed],
              props={k: a[k] for k in a.keys() if isinstance(a[k], (int, float, str))})
     if name in GAITS:
@@ -110,8 +119,8 @@ for a in bpy.data.actions:
     # A cyclic action's frame end+1 equals its first frame. Export that closing frame so the clip
     # lasts exactly one period and three.js can wrap it without dropping a frame.
     if a.use_cyclic:
-        a.frame_end = a.frame_end + 1
         c = meta['clips'][a.name]
+        a.frame_end = c['end'] + 1
         c['loopFrames'] = c['frames']
         c['duration'] = c['frames'] / fps
         c['speed'].append(c['speed'][0])

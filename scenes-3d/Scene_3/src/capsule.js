@@ -10,9 +10,10 @@ if(/*CAPSULE*/true){
  // Inside the 2D game (?embed) the game decides everything: scenes-3d/_shared/scene-hosted3d.js.
  const director=embeddedInGame()?sceneDirector():undefined
  const companionWanted=()=>['#follow','#duo'].includes(location.hash)
+ const placement=await savedPlacement('map_test01',/*SCENE3D_DATA*/null)
  const sceneLayout=installSceneLayout({
   characters:echoGLB?{echo:{load:()=>loadEcho(echoGLB,echoMeta)}}:{},withoutNpc:()=>window.echo?.placed?'echo':null,
-  sceneId:'Scene_3',spawn:[2.75,16.1],objects,data:/*SCENE3D_DATA*/null,
+  sceneId:'Scene_3',spawn:[2.75,16.1],objects,data:placement,
   pickObject:e=>hitAt(e).root||null,quiet:()=>!!duo?.running,director
  })
  let duo=null

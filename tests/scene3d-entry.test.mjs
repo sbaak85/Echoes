@@ -75,6 +75,13 @@ test("3D 站位：只換位置，劇情資料與原本的 2D 地圖資料不變�
   ]);
 });
 
+test("玩家出生點：MapEditor 3D 擺的位置優先，沒擺才換算 2D 版的位置", () => {
+  const source = { sceneId: "Scene_3", playerSpawn: { x: 692.5, y: 617.8, facing: "S" } };
+  assert.deepEqual(placeSceneIn3d(source, page, frames.Scene_3).playerSpawn, { x: 10, y: 20, facing: "NE" });
+  const unplaced = { ...page, scene: () => ({ ...page.scene(), spawn: null }) };
+  assert.deepEqual(placeSceneIn3d(source, unplaced, frames.Scene_3).playerSpawn, { x: 1180, y: 830, facing: "S" });
+});
+
 test("3D 出口、入口與道具點：位置換成 3D，通往哪裡不變", () => {
   const source = {
     sceneId: "ship_interior", playerSpawn: { x: 0, y: 0, facing: "S" }, interactables: [], storyTriggers: [], teleportPoints: [], npcs: [],

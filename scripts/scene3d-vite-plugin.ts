@@ -1,5 +1,6 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
@@ -32,6 +33,27 @@ export function resolveScene3dFile(pathname: string) {
   return file.startsWith(path.join(folder, "public") + path.sep) ? { file, build: entry.build } : null;
 }
 
+/** 從磁碟送出一個檔案，支援從中間讀起 */
+export function sendFile(request: IncomingMessage, response: ServerResponse, file: string, size: number) {
+  response.setHeader("Content-Type", TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream");
+  response.setHeader("Cache-Control", "no-cache");
+  response.setHeader("Accept-Ranges", "bytes");
+  // 音檔要能從中間讀起，瀏覽器才能接續與循環播放
+  const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+  const start = range ? Number(range[1]) : 0;
+  const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (range && start > end) {
+    response.statusCode = 416;
+    response.setHeader("Content-Range", `bytes */${size}`);
+    response.end();
+    return;
+  }
+  if (range) { response.statusCode = 206; response.setHeader("Content-Range", `bytes ${start}-${end}/${size}`); }
+  response.setHeader("Content-Length", Math.max(0, end - start + 1));
+  if (request.method === "HEAD" || size === 0) { response.end(); return; }
+  createReadStream(file, { start, end }).on("error", () => response.destroy()).pipe(response);
+}
+
 export function scene3dPagesPlugin(): Plugin {
   return {
     name: "echoes-scene3d-pages",
@@ -49,23 +71,7 @@ export function scene3dPagesPlugin(): Plugin {
           response.end(found ? `找不到 ${path.basename(found.file)}，請在 ${found.build} 執行 node build.cjs。` : "Not found");
           return;
         }
-        response.setHeader("Content-Type", TYPES[path.extname(found.file).toLowerCase()] ?? "application/octet-stream");
-        response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("Accept-Ranges", "bytes");
-        // 音檔要能從中間讀起，瀏覽器才能接續與循環播放
-        const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
-        const start = range ? Number(range[1]) : 0;
-        const end = range?.[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
-        if (range && start > end) {
-          response.statusCode = 416;
-          response.setHeader("Content-Range", `bytes */${info.size}`);
-          response.end();
-          return;
-        }
-        if (range) { response.statusCode = 206; response.setHeader("Content-Range", `bytes ${start}-${end}/${info.size}`); }
-        response.setHeader("Content-Length", Math.max(0, end - start + 1));
-        if (request.method === "HEAD" || info.size === 0) { response.end(); return; }
-        createReadStream(found.file, { start, end }).on("error", () => response.destroy()).pipe(response);
+        sendFile(request, response, found.file, info.size);
       });
     },
   };

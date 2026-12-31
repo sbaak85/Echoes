@@ -421,7 +421,8 @@ void main(){
  // pointer and the pad, and draws its own cursor, hints and prompts; here he only walks. {x,y,mag,keys,fast}.
  let host=null
  // The scene can hold the player still, for example while dialogue is open.
- const stopped=()=>busy||!!staged||!!hooks.locked?.()
+ const down=()=>!!avatar?.locomotion.down   // lying hurt, or still getting up
+ const stopped=()=>busy||down()||!!staged||!!hooks.locked?.()
  const val=v=>typeof v==='function'?v():v
  function inside(poly,x,z){
   let hit=false
@@ -1018,13 +1019,13 @@ void main(){
   return c.toDataURL()
  }
  Object.assign(api,{press,hold,live,reset,march,face,straight,halt:clear,walkTo,playUse,visible,place,rebake,recenter,update,debugImage,nodeAt,pick,route,feet,setAvatar,addInteractable,removeInteractable,interactables,surface,groundAt,nearest,centre,inside,LAYERS,maxStep,
-  interact:id=>{const it=interactables.find(i=>i.id===id);return !!it&&!busy&&approach(it,null)}})
+  interact:id=>{const it=interactables.find(i=>i.id===id);return !!it&&!busy&&!down()&&approach(it,null)}})
  Object.defineProperty(api,'walkZoom',{get:walkZoom})
  Object.defineProperty(api,'host',{get:()=>host,set:v=>{host=v;overlay.remove()}})
  Object.defineProperty(api,'pending',{get:()=>!!pending})
  // Metres walked since the start.
  Object.defineProperty(api,'walked',{get:()=>walk})
- Object.defineProperty(api,'busy',{get:()=>busy})
+ Object.defineProperty(api,'busy',{get:()=>busy||down()})
  // Metres still to go on a route set by walkTo or a click; 0 when steered by hand.
  Object.defineProperty(api,'ahead',{get:()=>{let at=feet,sum=0;for(const p of path){sum+=Math.hypot(p.x-at.x,p.z-at.z);at=p}return sum}})
  Object.defineProperty(api,'moving',{get:()=>path.length>0||!!avatar&&avatar.locomotion.state!=='idle'})

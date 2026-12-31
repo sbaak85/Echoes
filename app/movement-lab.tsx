@@ -363,6 +363,7 @@ import {
   type SceneItemPoint,
 } from "./item-point-manager";
 import { DialogueManager } from "./dialogue-manager";
+import { createDialogueCameraZoom, getCameraCoordinate, getDialogueCameraZoom, getZoomedCameraCoordinate } from "./dialogue-camera-zoom";
 import { createDialoguePlayer, type DialoguePlayback as SharedDialoguePlayback, type DialogueChoiceView, type DialogueView, type DialogueTyping } from "./dialogue-player";
 import { DialoguePlayerView } from "./dialogue-player-view";
 import { StoryEventManager } from "./story-event-manager";
@@ -446,6 +447,7 @@ import {
   validateQuestDebugConfiguration,
 } from "./quest-debug-scenario";
 import { createQuestSkipKeyController } from "./quest-debug-hotkey";
+import { createChapter03OpeningPosture } from "./chapter03-opening";
 import { convertPlacedItems, createWorld3dFire, followNpcsIn3d, getWorld3d, loadWorld3d, placeSceneIn3d, registerWorld3d, requestStartIn3d, WORLD3D_CHARACTER_HEIGHT, WORLD3D_STRIDE_SCALE, type World3d, type World3dFrame, type World3dInput, type World3dStory } from "./world3d";
 import { LoadingHint } from "./loading-hint";
 import WORLD3D_FRAMES from "./world3d-frames.json";
@@ -3823,7 +3825,8 @@ type CutsceneWorldApi = {
   playerFace: (facing: Direction) => void;
 };
 
-function getSceneZoom(viewportWidth: number, viewportHeight: number) {
+/** dialogueZoom 傳 1＝不計對話的鏡頭遠近 */
+function getSceneZoom(viewportWidth: number, viewportHeight: number, dialogueZoom = dialogueZoomFactor) {
   // 窄螢幕手機：地圖也依螢幕短邊等比縮小，與 412 寬手機看到的範圍比例一致（見 getPhoneDensityFactor）
   const baseZoom = clamp(
     Math.min(viewportWidth / 920, viewportHeight / 650),
@@ -3832,30 +3835,28 @@ function getSceneZoom(viewportWidth: number, viewportHeight: number) {
   ) * getPhoneDensityFactor();
   // 全螢幕等非 16:9 畫面可能比地圖還寬／高：放大到可視範圍不超過地圖，
   // 避免露出地圖外的空白或相鄰場景（一般 16:9 舞台不受影響）
-  return Math.max(baseZoom, viewportWidth / WORLD.width, viewportHeight / WORLD.height) * cutsceneZoomFactor;
+  const coverZoom = Math.max(viewportWidth / WORLD.width, viewportHeight / WORLD.height);
+  // 對話把鏡頭拉遠時，最遠也只到剛好蓋滿畫面
+  return Math.max(Math.max(baseZoom, coverZoom) * cutsceneZoomFactor * dialogueZoom, coverZoom);
 }
 
 /** 劇情演出的鏡頭縮放倍率（1＝一般）；由演出的「鏡頭移動」步驟在遊戲迴圈中漸變，所有座標換算一起套用 */
 let cutsceneZoomFactor = 1;
+/** 對話中每句台詞設定的鏡頭遠近（1＝一般），與演出的倍率相乘；在遊戲迴圈中漸變 */
+let dialogueZoomFactor = 1;
 
 /** 攝影機焦點：腳底往上多少比例的角色高度（0 = 腳底、0.5 = 身體中間）。手機畫面較矮，角色需更置中 */
 const CAMERA_FOCUS_HEIGHT_RATIO_DESKTOP = 0.25;
 const CAMERA_FOCUS_HEIGHT_RATIO_MOBILE = 0.45;
 
-function getCameraCoordinate(
-  playerCoordinate: number,
-  viewportSize: number,
-  worldSize: number,
-  zoom: number,
-) {
-  const visibleWorldSize = viewportSize / zoom;
-  if (visibleWorldSize >= worldSize) return worldSize / 2;
-
-  return clamp(
-    playerCoordinate,
-    visibleWorldSize / 2,
-    worldSize - visibleWorldSize / 2,
-  );
+/** 鏡頭要拍的位置：以沒有對話縮放時的位置為準，對話拉近拉遠只在原地縮放，不會再往靠邊的角色移過去 */
+function getCameraTarget(focus: Point, viewportWidth: number, viewportHeight: number): Point {
+  const standardZoom = getSceneZoom(viewportWidth, viewportHeight, 1);
+  const zoom = getSceneZoom(viewportWidth, viewportHeight);
+  return {
+    x: getZoomedCameraCoordinate(focus.x, viewportWidth, WORLD.width, standardZoom, zoom),
+    y: getZoomedCameraCoordinate(focus.y, viewportHeight, WORLD.height, standardZoom, zoom),
+  };
 }
 
 function tracePolygon(
@@ -11238,13 +11239,9 @@ export function MovementLab() {
       const progress = state.duration > 0 ? Math.min(1, state.elapsed / state.duration) : 1;
       const eased = easeCutsceneCamera(progress);
       cutsceneZoomFactor = state.zoomFrom + (state.zoomTo - state.zoomFrom) * eased;
-      const zoom = getSceneZoom(viewportWidth, viewportHeight);
       const focus = state.focus() ?? state.last ?? { x: camera.x, y: camera.y };
       state.last = focus;
-      const target = {
-        x: getCameraCoordinate(focus.x, viewportWidth, WORLD.width, zoom),
-        y: getCameraCoordinate(focus.y, viewportHeight, WORLD.height, zoom),
-      };
+      const target = getCameraTarget(focus, viewportWidth, viewportHeight);
       const position = progress < 1
         ? { x: state.from.x + (target.x - state.from.x) * eased, y: state.from.y + (target.y - state.from.y) * eased }
         : target;
@@ -11909,19 +11906,9 @@ export function MovementLab() {
       eligibleStoryTriggerZoneIds.clear();
       player.x = point.x;
       player.y = point.y;
-      const zoom = getSceneZoom(viewportWidth, viewportHeight);
-      camera.x = getCameraCoordinate(
-        point.x,
-        viewportWidth,
-        WORLD.width,
-        zoom,
-      );
-      camera.y = getCameraCoordinate(
-        getCameraFocusY(point.y),
-        viewportHeight,
-        WORLD.height,
-        zoom,
-      );
+      const cameraTarget = getCameraTarget({ x: point.x, y: getCameraFocusY(point.y) }, viewportWidth, viewportHeight);
+      camera.x = cameraTarget.x;
+      camera.y = cameraTarget.y;
       currentFacing = point.facing;
       playerPositionRef.current = { x: point.x, y: point.y };
       playerFacingRef.current = point.facing;
@@ -14382,8 +14369,10 @@ export function MovementLab() {
     // ---- 3D 版：走路、碰撞、尋路由 3D 場景處理；這裡交給它輸入，拿回角色在地圖座標上的位置 ----
     let world3dPlayer: (Point & { facing: Direction }) | null = null;
     let world3dStepped = false;
+    const advanceDialogueZoom = createDialogueCameraZoom();
     let world3dReachable = false;
     let pendingWorld3dAction: { interactable: SceneInteractable; source: PendingInteraction["source"] } | null = null;
+    const chapter03OpeningPosture = createChapter03OpeningPosture();
     /** 角色站在劇情觸發區或出口裡；3D 版由場景判斷，上下層才不會混在一起 */
     const isPlayerStandingIn = (recordId: string, polygon: Point[]) => {
       const world = getWorld3d(SCENE_DATA.sceneId);
@@ -14404,7 +14393,15 @@ export function MovementLab() {
         triggerInteraction(pending.interactable, pending.source);
       };
       audioEvents.warmRandomSources("footstepSingle");
-      const moved = world.step(deltaTime, input);
+      const moved = world.step(deltaTime, {
+        ...input,
+        // 第三章開場：受傷半躺，指定台詞開始時起身
+        posture: chapter03OpeningPosture({
+          active: chapterFlowManagerRef.current?.getActiveFlowId() === CHAPTER_3_START_FLOW.id,
+          skipping: storySkipBlackoutGuardRef.current,
+          playback: dialoguePlaybackRef.current,
+        }),
+      });
       if (moved.steps > 0) void audioEvents.playRandomSource("footstepSingle").catch(() => {});
       world3dStepped = true;
       player.x = moved.x;
@@ -19096,19 +19093,7 @@ export function MovementLab() {
         minimapPlayerMarker.style.top = `${clamp(player.y / WORLD.height, 0, 1) * 100}%`;
       }
 
-      const zoom = getSceneZoom(viewportWidth, viewportHeight);
-      const desiredCameraX = getCameraCoordinate(
-        player.x,
-        viewportWidth,
-        WORLD.width,
-        zoom,
-      );
-      const desiredCameraY = getCameraCoordinate(
-        getCameraFocusY(player.y),
-        viewportHeight,
-        WORLD.height,
-        zoom,
-      );
+      const desiredCamera = getCameraTarget({ x: player.x, y: getCameraFocusY(player.y) }, viewportWidth, viewportHeight);
       // 劇情演出的鏡頭（對準 NPC／標記點、回到主角）優先；沒有時一般跟隨主角
       const cutsceneCameraPosition = advanceCutsceneCamera(deltaTime);
       if (cutsceneCameraPosition) {
@@ -19116,8 +19101,8 @@ export function MovementLab() {
         camera.y = cutsceneCameraPosition.y;
       } else {
         const cameraFollow = 1 - Math.exp(-8 * deltaTime);
-        camera.x += (desiredCameraX - camera.x) * cameraFollow;
-        camera.y += (desiredCameraY - camera.y) * cameraFollow;
+        camera.x += (desiredCamera.x - camera.x) * cameraFollow;
+        camera.y += (desiredCamera.y - camera.y) * cameraFollow;
       }
     };
 
@@ -19319,7 +19304,20 @@ export function MovementLab() {
       updateSceneNpcWalks(deltaTime);
       updateCutsceneWorld(deltaTime);
       world3dStepped = false;
+      // 每句台詞各自的鏡頭遠近；選單開著時停住，畫面全黑時直接到位
+      const previousDialogueZoom = dialogueZoomFactor;
+      dialogueZoomFactor = advanceDialogueZoom(
+        optionsOpenRef.current ? 0 : deltaTime,
+        getDialogueCameraZoom(dialoguePlaybackRef.current),
+        blackScreenOpacityRef.current >= 255,
+      );
       update(deltaTime, survivalDeltaSeconds);
+      // 拉遠時看得到的範圍變大：鏡頭跟上之前也不能露出地圖外
+      if (dialogueZoomFactor !== previousDialogueZoom && !sceneStreamTransition) {
+        const zoom = getSceneZoom(viewportWidth, viewportHeight);
+        camera.x = getCameraCoordinate(camera.x, viewportWidth, WORLD.width, zoom);
+        camera.y = getCameraCoordinate(camera.y, viewportHeight, WORLD.height, zoom);
+      }
       // 小遊戲等介面讓 update 提早結束時，3D 場景仍要繼續（角色與 NPC 站著呼吸）
       const world3d = getWorld3d(SCENE_DATA.sceneId);
       if (world3d && !world3dStepped) {
@@ -19396,6 +19394,7 @@ export function MovementLab() {
       completeStoryTriggerRef.current = () => false;
       cutsceneWorldRef.current = null;
       cutsceneZoomFactor = 1;
+      dialogueZoomFactor = 1;
       // 遊戲迴圈重建時，進行中的演出步驟不能永遠等下去
       for (const timer of cutsceneTimers.splice(0)) timer.resolve();
       for (const npcId of [...npcActionWaiters.keys()]) resolveWaiters(npcActionWaiters, npcId);

@@ -15,6 +15,10 @@ public sealed class DialogueEditorForm : Form
     private const int GroupColumnIndex = 3;
     private const int WeightColumnIndex = 4;
     private const int CharCountColumnIndex = 5;
+    // 「鏡頭拉近」只在章節段落模式顯示；其他模式隱藏，但既有的值會原樣保留。
+    // 台詞表格與「對話選項」表格都有這兩欄，位置不同，用名稱取用
+    private const string CameraZoomColumn = "cameraZoom";
+    private const string CameraZoomPercentColumn = "cameraZoomPercent";
     // 本次執行期間記住使用者調整過的視窗寬度。
     private static int? s_rememberedWidth;
     private readonly List<string> _knownSpeakers;
@@ -89,10 +93,10 @@ public sealed class DialogueEditorForm : Form
     {
         Text = "對話腳本編輯器";
         StartPosition = FormStartPosition.CenterParent;
-        MinimumSize = new Size(820, 460);
-        ClientSize = new Size(1040, 590);
-        if (s_rememberedWidth is int rememberedWidth) Width = rememberedWidth;
         var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        MinimumSize = new Size(Math.Min(980, workingArea.Width), 460);
+        ClientSize = new Size(1188, 612);
+        if (s_rememberedWidth is int rememberedWidth) Width = rememberedWidth;
         Width = Math.Min(Width, workingArea.Width);
         Height = Math.Min(Height, workingArea.Height);
         KeyPreview = true;
@@ -399,6 +403,7 @@ public sealed class DialogueEditorForm : Form
             SortMode = DataGridViewColumnSortMode.NotSortable,
             ToolTipText = $"遊戲對話框每頁約 {DialoguePageCharacters} 字，超過會自動分頁。",
         });
+        AddCameraZoomColumns(grid);
 
         foreach (var line in editableLines)
         {
@@ -408,6 +413,7 @@ public sealed class DialogueEditorForm : Form
                 line.Text,
                 GetGroupDisplayName(line.RandomGroupId),
                 line.RandomGroupId is null ? null : Math.Clamp(line.Weight ?? 1, 1, 999));
+            SetCameraZoom(grid.Rows[rowIndex], line.CameraZoomPercent);
             grid.Rows[rowIndex].Tag = string.IsNullOrWhiteSpace(line.RandomGroupId)
                 ? null
                 : line.RandomGroupId.Trim();
@@ -415,7 +421,7 @@ public sealed class DialogueEditorForm : Form
         _selectedRows[grid] = new HashSet<int>();
         grid.CurrentCellDirtyStateChanged += (_, _) =>
         {
-            if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewComboBoxCell)
+            if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewComboBoxCell or DataGridViewCheckBoxCell)
             {
                 grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             }
@@ -502,6 +508,8 @@ public sealed class DialogueEditorForm : Form
         actionColumn.Items.Add(ChoiceActionContinueText);
         actionColumn.Items.Add(ChoiceActionCancelText);
         grid.Columns.Add(actionColumn);
+        AddCameraZoomColumns(grid);
+        grid.Columns[CameraZoomColumn].ToolTipText = "勾選後，播放這個選項的回應台詞時鏡頭轉為右邊的遠近；沒有回應台詞時不作用。";
         foreach (var option in choice?.Options ?? new List<DialogueChoiceOption>())
         {
             var reply = option.ReplyLines.FirstOrDefault();
@@ -514,10 +522,11 @@ public sealed class DialogueEditorForm : Form
                 option.Action == DialogueChoiceOption.CancelAction ? ChoiceActionCancelText : ChoiceActionContinueText);
             // 保留原本的選項 ID、回應 Line ID 與第二句之後的回應台詞（此頁只編輯第一句）
             grid.Rows[rowIndex].Tag = option.Clone();
+            SetCameraZoom(grid.Rows[rowIndex], reply?.CameraZoomPercent);
         }
         grid.CurrentCellDirtyStateChanged += (_, _) =>
         {
-            if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewComboBoxCell)
+            if (grid.IsCurrentCellDirty && grid.CurrentCell is DataGridViewComboBoxCell or DataGridViewCheckBoxCell)
             {
                 grid.CommitEdit(DataGridViewDataErrorContexts.Commit);
             }
@@ -582,6 +591,7 @@ public sealed class DialogueEditorForm : Form
             return;
         }
         var rowIndex = _choiceGrid.Rows.Add("", DefaultNewLineSpeaker, "", ChoiceActionContinueText);
+        SetCameraZoom(_choiceGrid.Rows[rowIndex], null);
         _choiceGrid.CurrentCell = _choiceGrid.Rows[rowIndex].Cells["label"];
         _choiceGrid.BeginEdit(true);
     }
@@ -639,6 +649,7 @@ public sealed class DialogueEditorForm : Form
                         : $"{id}-line-001",
                     Speaker = speaker,
                     Text = reply,
+                    CameraZoomPercent = ReadCameraZoom(row),
                 });
                 replyLines.AddRange(source?.ReplyLines.Skip(1).Select(line => line.Clone()) ?? Enumerable.Empty<DialogueLine>());
             }
@@ -673,7 +684,7 @@ public sealed class DialogueEditorForm : Form
         var settings = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 98,
+            Height = 121,
             Padding = new Padding(12, 9, 12, 7),
             BackColor = Color.FromArgb(31, 35, 42),
         };
@@ -716,6 +727,14 @@ public sealed class DialogueEditorForm : Form
             settings.Controls.Add(extraSetting);
         }
         settings.Controls.Add(groupHint);
+        var zoomHint = new Label
+        {
+            Text = "鏡頭拉近：20＝放大 20%，-20＝拍得更廣，沒勾＝標準鏡頭；換句時以 0.5 秒轉過去。",
+            AutoSize = false,
+            ForeColor = Color.FromArgb(145, 205, 196),
+        };
+        zoomHint.SetBounds(12, 92, 820, 22);
+        settings.Controls.Add(zoomHint);
         page.Controls.Add(grid);
         page.Controls.Add(settings);
         return page;
@@ -812,6 +831,7 @@ public sealed class DialogueEditorForm : Form
             "...",
             null,
             null);
+        SetCameraZoom(grid.Rows[index], null);
         grid.Rows[index].Tag = null;
         UpdateCharCount(grid.Rows[index]);
         ApplyGridSelection(grid, new[] { index });
@@ -906,6 +926,7 @@ public sealed class DialogueEditorForm : Form
                 ReferenceEquals(grid, _failureGrid)
                     ? "目前無法使用。"
                     : "...";
+            SetCameraZoom(grid.Rows[0], null);
             grid.Rows[0].Tag = null;
         }
         else
@@ -942,6 +963,8 @@ public sealed class DialogueEditorForm : Form
         var text = grid.Rows[source].Cells[TextColumnIndex].Value;
         var groupId = grid.Rows[source].Tag as string;
         var weight = grid.Rows[source].Cells[WeightColumnIndex].Value;
+        var cameraZoom = grid.Rows[source].Cells[CameraZoomColumn].Value;
+        var cameraZoomPercent = grid.Rows[source].Cells[CameraZoomPercentColumn].Value;
         grid.Rows.RemoveAt(source);
         grid.Rows.Insert(
             target,
@@ -949,7 +972,11 @@ public sealed class DialogueEditorForm : Form
             speaker,
             text,
             GetGroupDisplayName(groupId),
-            weight);
+            weight,
+            null,
+            cameraZoom,
+            cameraZoomPercent);
+        StyleCameraZoom(grid.Rows[target]);
         grid.Rows[target].Tag = groupId;
         RefreshGroupPresentation(grid);
         ApplyGridSelection(grid, new[] { target });
@@ -1045,7 +1072,97 @@ public sealed class DialogueEditorForm : Form
             row.Cells[SpeakerColumnIndex].Value,
             Convert.ToString(row.Cells[TextColumnIndex].Value) ?? "...",
             groupId,
-            groupId is null ? null : ReadWeight(row));
+            groupId is null ? null : ReadWeight(row),
+            ReadCameraZoom(row));
+    }
+
+    /// <summary>這一句的鏡頭遠近；沒勾選為 null（標準鏡頭，不寫入檔案）。</summary>
+    /// <summary>加上「鏡頭拉近」勾選與百分比兩欄，連同輸入時的檢查。</summary>
+    private static void AddCameraZoomColumns(DataGridView grid)
+    {
+        grid.Columns.Add(new DataGridViewCheckBoxColumn
+        {
+            Name = CameraZoomColumn,
+            HeaderText = "鏡頭拉近",
+            Width = 78,
+            SortMode = DataGridViewColumnSortMode.NotSortable,
+            ToolTipText = "勾選後，播到這句時鏡頭以 0.5 秒轉為右邊的遠近；沒勾＝標準鏡頭。",
+        });
+        grid.Columns.Add(new DataGridViewTextBoxColumn
+        {
+            Name = CameraZoomPercentColumn,
+            HeaderText = "拉近 %",
+            Width = 70,
+            SortMode = DataGridViewColumnSortMode.NotSortable,
+            ToolTipText = $"20＝放大 20%，50＝更特寫，-20＝拍得更廣（{DialogueLine.MinCameraZoomPercent}～{DialogueLine.MaxCameraZoomPercent}）。改了數字會自動勾選。",
+        });
+        bool IsPercent(int rowIndex, int columnIndex) =>
+            rowIndex >= 0 && columnIndex >= 0 && grid.Columns[columnIndex].Name == CameraZoomPercentColumn;
+        grid.CellBeginEdit += (_, eventArgs) =>
+        {
+            if (!IsPercent(eventArgs.RowIndex, eventArgs.ColumnIndex)) return;
+            // 記住改之前的值，編輯結束時才知道有沒有真的改
+            var cell = grid.Rows[eventArgs.RowIndex].Cells[CameraZoomPercentColumn];
+            cell.Tag = cell.Value;
+        };
+        grid.CellValueChanged += (_, eventArgs) =>
+        {
+            if (eventArgs.RowIndex < 0) return;
+            var row = grid.Rows[eventArgs.RowIndex];
+            if (IsPercent(eventArgs.RowIndex, eventArgs.ColumnIndex))
+            {
+                // 使用者改了數字就視為要用這個遠近。在數值提交時判斷：打完直接 Ctrl+S 不會觸發結束編輯
+                var cell = row.Cells[CameraZoomPercentColumn];
+                if (!grid.IsCurrentCellInEditMode || !ReferenceEquals(grid.CurrentCell, cell) ||
+                    ParseCameraZoom(cell.Value) is not int typed || typed == ParseCameraZoom(cell.Tag)) return;
+                cell.Tag = cell.Value;
+                row.Cells[CameraZoomColumn].Value = true;
+            }
+            else if (grid.Columns[eventArgs.ColumnIndex].Name == CameraZoomColumn)
+            {
+                StyleCameraZoom(row);
+            }
+        };
+        grid.CellEndEdit += (_, eventArgs) =>
+        {
+            if (!IsPercent(eventArgs.RowIndex, eventArgs.ColumnIndex)) return;
+            // 不是數字時還原，超出範圍收回上下限
+            var cell = grid.Rows[eventArgs.RowIndex].Cells[CameraZoomPercentColumn];
+            cell.Value = $"{ReadCameraZoomPercent(cell)}%";
+        };
+    }
+
+    private static int? ReadCameraZoom(DataGridViewRow row) =>
+        row.Cells[CameraZoomColumn].Value is true
+            ? ReadCameraZoomPercent(row.Cells[CameraZoomPercentColumn])
+            : null;
+
+    /// <summary>格子裡的百分比；打的不是數字時用改之前的值（GridOnCellBeginEdit 記在 Tag）。</summary>
+    private static int ReadCameraZoomPercent(DataGridViewCell cell) =>
+        ParseCameraZoom(cell.Value) ?? ParseCameraZoom(cell.Tag) ?? DialogueLine.DefaultCameraZoomPercent;
+
+    private static int? ParseCameraZoom(object? value) =>
+        int.TryParse(
+            (Convert.ToString(value) ?? "").Replace("％", "%", StringComparison.Ordinal).Trim().TrimEnd('%').Trim(),
+            out var percent)
+                ? Math.Clamp(percent, DialogueLine.MinCameraZoomPercent, DialogueLine.MaxCameraZoomPercent)
+                : null;
+
+    private static void SetCameraZoom(DataGridViewRow row, int? percent)
+    {
+        row.Cells[CameraZoomColumn].Value = percent is not null;
+        row.Cells[CameraZoomPercentColumn].Value =
+            $"{ParseCameraZoom(percent) ?? DialogueLine.DefaultCameraZoomPercent}%";
+        StyleCameraZoom(row);
+    }
+
+    /// <summary>沒勾選的百分比以灰色顯示，表示目前沒有作用。</summary>
+    private static void StyleCameraZoom(DataGridViewRow row)
+    {
+        var enabled = row.Cells[CameraZoomColumn].Value is true;
+        var style = row.Cells[CameraZoomPercentColumn].Style;
+        style.ForeColor = enabled ? Color.FromArgb(145, 235, 221) : Color.FromArgb(104, 113, 122);
+        style.SelectionForeColor = enabled ? Color.White : Color.FromArgb(150, 170, 172);
     }
 
     private static int ReadWeight(DataGridViewRow row)
@@ -1070,6 +1187,7 @@ public sealed class DialogueEditorForm : Form
                 row.Text,
                 GetGroupDisplayName(row.RandomGroupId),
                 row.RandomGroupId is null ? null : row.Weight ?? 1);
+            SetCameraZoom(grid.Rows[index], row.CameraZoomPercent);
             grid.Rows[index].Tag = row.RandomGroupId;
         }
         RefreshGroupPresentation(grid);
@@ -1173,7 +1291,95 @@ public sealed class DialogueEditorForm : Form
         object? Speaker,
         string Text,
         string? RandomGroupId,
-        int? Weight);
+        int? Weight,
+        int? CameraZoomPercent);
+
+    /// <summary>驗證鏡頭拉近欄：預設不勾、改數字自動勾選、超出範圍收回、移動與綁定群組後不會掉、取消勾選不寫入。</summary>
+    internal void RunCameraZoomUiSelfTest()
+    {
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException("Camera zoom: " + message);
+        }
+        List<DialogueLine> Saved() => ReadLines(_successGrid)!;
+        void Type(int rowIndex, string text)
+        {
+            var target = _successGrid;
+            target.CurrentCell = target.Rows[rowIndex].Cells[CameraZoomPercentColumn];
+            Check(target.BeginEdit(true) && target.EditingControl is TextBox, "the percentage cannot be edited.");
+            target.EditingControl!.Text = text;
+            target.NotifyCurrentCellDirty(true);
+            Check(target.EndEdit(), "the percentage was not accepted.");
+        }
+
+        var grid = _successGrid;
+        Check(grid.Rows.Count >= 3, "the test requires three lines.");
+        Check(grid.Columns[CameraZoomColumn].Visible && grid.Columns[CameraZoomPercentColumn].Visible,
+            "the columns must show.");
+        Check(Saved().All(line => line.CameraZoomPercent is null), "lines must start without a zoom.");
+        Check(Convert.ToString(grid.Rows[0].Cells[CameraZoomPercentColumn].Value) == "20%", "20% must be the default.");
+
+        grid.Rows[0].Cells[CameraZoomColumn].Value = true;
+        Type(2, "-20");
+        var lines = Saved();
+        Check(lines[0].CameraZoomPercent == 20 && lines[1].CameraZoomPercent is null && lines[2].CameraZoomPercent == -20,
+            "ticked and typed values were not saved.");
+        Type(2, "900%");
+        Check(Saved()[2].CameraZoomPercent == DialogueLine.MaxCameraZoomPercent, "the value was not kept in range.");
+        Type(2, "abc");
+        Check(Saved()[2].CameraZoomPercent == DialogueLine.MaxCameraZoomPercent, "text that is no number must keep the old value.");
+
+        grid.CurrentCell = grid.Rows[2].Cells[TextColumnIndex];
+        MoveLine(-1);
+        Check(Saved()[1].CameraZoomPercent == DialogueLine.MaxCameraZoomPercent && Saved()[2].CameraZoomPercent is null,
+            "the value was lost after moving a line.");
+        Check(Convert.ToString(grid.Rows[1].Cells[CameraZoomPercentColumn].Value) == "150%", "the value must show with a percent sign.");
+        ApplyGridSelection(grid, new[] { 0, 1 });
+        // 沒有滑鼠放開事件時，設定目前格會把複選收成一列
+        SyncGridSelection(grid);
+        Check(GetSelectedRowIndexes(grid).Count == 2, "two lines must be selected before binding.");
+        BindRandomGroup();
+        Check(Saved()[0].CameraZoomPercent == 20 && Saved()[1].CameraZoomPercent == DialogueLine.MaxCameraZoomPercent,
+            "the value was lost after binding a group.");
+        grid.Rows[0].Cells[CameraZoomColumn].Value = false;
+        Check(Saved()[0].CameraZoomPercent is null, "an unticked line must not store a zoom.");
+        Check(Saved()[1].Clone().CameraZoomPercent == DialogueLine.MaxCameraZoomPercent, "copies must keep the value.");
+    }
+
+    /// <summary>驗證互動物的每一頁都能設定鏡頭，按「儲存腳本」後各自寫入；沒設定的台詞與第二句之後的回應台詞不受影響。</summary>
+    internal void RunInteractionCameraZoomUiSelfTest()
+    {
+        static void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException("Interaction camera zoom: " + message);
+        }
+        void Set(TabPage page, DataGridView grid, int rowIndex, string text)
+        {
+            _tabs.SelectedTab = page;
+            Application.DoEvents();
+            Check(grid.Columns[CameraZoomColumn].Displayed && grid.Columns[CameraZoomPercentColumn].Displayed, $"{page.Text}: columns are not visible.");
+            grid.CurrentCell = grid.Rows[rowIndex].Cells[CameraZoomPercentColumn];
+            Check(grid.BeginEdit(true) && grid.EditingControl is TextBox, $"{page.Text}: the percentage cannot be edited.");
+            grid.EditingControl!.Text = text;
+            grid.NotifyCurrentCellDirty(true);
+            // 最後一格不結束編輯就儲存，等同打完直接 Ctrl+S
+        }
+
+        var pages = _tabs.TabPages;
+        Set(pages[0], _successGrid, 1, "50");
+        Set(pages[1], _failureGrid, 0, "-20");
+        Set(pages[2], _survivalFailureGrid, 0, "30");
+        Set(pages[3], _completionGrid, 0, "40");
+        Set(pages[4], _choiceGrid, 0, "60");
+        SaveDialogues();
+        var options = SuccessDialogue.Choice!.Options;
+        Check(SuccessDialogue.Lines[0].CameraZoomPercent is null && SuccessDialogue.Lines[1].CameraZoomPercent == 50, "success lines.");
+        Check(FailureDialogue.Lines[0].CameraZoomPercent == -20, "failure lines.");
+        Check(SurvivalFailureDialogue!.Lines[0].CameraZoomPercent == 30, "survival lines.");
+        Check(CompletionDialogue!.Lines[0].CameraZoomPercent == 40, "completion lines.");
+        Check(options[0].ReplyLines[0].CameraZoomPercent == 60 && options[0].ReplyLines[1].CameraZoomPercent == 25, "reply lines.");
+        Check(options[1].ReplyLines[0].CameraZoomPercent == 35, "an untouched reply lost its value.");
+    }
 
     internal void RunCellEditingUiSelfTest()
     {
@@ -1502,6 +1708,7 @@ public sealed class DialogueEditorForm : Form
                 Text = text,
                 RandomGroupId = groupId,
                 Weight = groupId is null ? null : ReadWeight(row),
+                CameraZoomPercent = ReadCameraZoom(row),
             });
         }
         if (result.Count == 0)

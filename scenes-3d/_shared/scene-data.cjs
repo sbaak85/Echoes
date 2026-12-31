@@ -56,7 +56,7 @@ function walkModules(id,imports,{ownPointerImport=false,holt=false,crew=[]}={}){
  if(ownPointerImport)walk=walk.replace(/^import \{[^}]*\} from 'game-pointer'\r?\n/m,'')
  const player=holt?holtPlayer(imports,shared):{},cast=player.code?crewCast(crew,shared):{}
  return [walk,shared('scene-story3d.js'),shared('scene-npc3d.js'),shared('scene-cutscene3d.js'),shared('scene-world3d.js'),shared('scene-layout3d.js'),shared('scene-hosted3d.js'),
-  'const SCENE3D={id:'+JSON.stringify(id)+',frame:'+JSON.stringify(worldFrame(id))+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+(cast.data||'')+'}',...player.code||[],...cast.code||[],shared('scene-walk3d.js')].join('\n;\n')
+  'const SCENE3D={id:'+JSON.stringify(id)+',frame:'+JSON.stringify(worldFrame(id))+',data:'+JSON.stringify(sceneData(map)).replace(/</g,'\\u003c')+(player.data||'')+(cast.data||'')+'}','SCENE3D.data=await savedPlacement('+JSON.stringify(map)+',SCENE3D.data)',...player.code||[],...cast.code||[],shared('scene-walk3d.js')].join('\n;\n')
 }
 // Holt's model and the loader it needs; a missing GLB leaves the capsule.
 // Holt's clip data, with the movement tuned in Holt_Field; without that file he moves by the defaults in holt-avatar.js.

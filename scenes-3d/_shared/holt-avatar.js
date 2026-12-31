@@ -12,6 +12,9 @@
 // The clips meet exactly (Idle_b frame 1 = Idle_to_Use start, Use loop seam = both ends), so only
 // the entry from the idle fades. Movement is locked until Use_to_Idle has finished.
 //
+// Hurt (setPosture, told by the story): InjuredIdle loops half lying down, InjuredIdle_to_Idle_b gets him up and
+// ends on Idle_b frame 1. He cannot walk until he stands.
+//
 // How he moves is tunable: moveDefaults() holds the curves and numbers, scenes-3d/_shared/holt/Holt-move.json
 // overrides them when it exists (built into every page with Holt) and scenes-3d/Holt_Field edits them live.
 import {GLTFLoader} from 'gltf-loader'
@@ -167,7 +170,7 @@ function createLocomotion(model,animations,meta){
  let shown=0   // direct: the speed the pose shows, a moment behind the real one
  const entries=()=>{
   if(state==='idle')return [[idleName,idleT,1]]
-  if(state==='start'||state==='stop')return [[clip,clipT,1]]
+  if(state==='start'||state==='stop'||isDown())return [[clip,clipT,1]]
   if(state==='use')return [[clip,clip==='Use'?clipT%dur('Use'):clipT,1]]
   if(move.direct){
    // Below a walk the stride shrinks into the standing pose and the steps slow down together, so the feet keep up.
@@ -240,6 +243,24 @@ function createLocomotion(model,animations,meta){
   }
  }
 
+ // ---- Hurt ----
+ const isDown=()=>state==='injured'||state==='rise'
+ // 'injured' lies him down at once (the picture is black then), 'rise' gets him up, 'stand' has him up at once.
+ // Nothing: the story has let go of him; a rise goes on to its end.
+ function setPosture(p){
+  if(p==='injured'){
+   if(state==='injured'||!clips.InjuredIdle||!clips.InjuredIdle_to_Idle_b)return
+   stand();state='injured';clip='InjuredIdle';clipT=0;apply()
+  }else if(p==='rise'){
+   if(state==='injured'){startFade(.3);state='rise';clip='InjuredIdle_to_Idle_b';clipT=0}   // from any point of the breath
+  }else if(state==='injured'||p==='stand'&&state==='rise')stand()
+ }
+ function downStep(dt){
+  clipT+=dt
+  if(state==='injured')clipT%=dur(clip)
+  else if(clipT>=dur(clip)){idleT=Math.min(clipT-dur(clip),.1);state='idle';idleName='Idle_b';idleLoops=0}
+ }
+
  let stride=1   // how much of the speed is left while he turns
  function pivotStep(dt,off){
   const k=Math.min(1,jogging?move.jogPivot:move.pivot),open=smooth((Math.cos(off)-.26)/.56),to=1-k*(1-open)   // 75 degrees off or more: nothing; under 35: all of it
@@ -278,6 +299,10 @@ function createLocomotion(model,animations,meta){
   if(drop>0&&(drop-=dt)<=0)setDown()
   if(use){
    v=0;useStep(dt);apply()
+   return {speed:0,dirX:Math.sin(yaw),dirZ:Math.cos(yaw),state}
+  }
+  if(isDown()){
+   v=0;downStep(dt);apply()
    return {speed:0,dirX:Math.sin(yaw),dirZ:Math.cos(yaw),state}
   }
   followButton(dt,d)
@@ -360,7 +385,7 @@ function createLocomotion(model,animations,meta){
  }
  // Walking into a wall: settle into the idle until the stick is released or turned.
  function blocked(){
-  if(state==='idle')return
+  if(state==='idle'||isDown())return
   if(state==='move'&&!settled&&lifted(mixAt(move.direct?shown:v)))drop=.15
   settled=true
   startFade(.25);state='idle';idleName='Idle_b';idleT=0;v=0;held=[Math.sin(yaw),Math.cos(yaw)]
@@ -380,7 +405,7 @@ function createLocomotion(model,animations,meta){
   apply();done?.()
  }
  apply()
- return {update,blocked,stopDistance,setYaw,stand,startUse,get busy(){return !!use},get state(){return state},get speed(){return move.direct?v*stride:v},get yaw(){return yaw},get steps(){return steps},mixer,speeds:{VW,VF,VJ},
+ return {update,blocked,stopDistance,setYaw,stand,setPosture,get down(){return isDown()},startUse,get busy(){return !!use},get state(){return state},get speed(){return move.direct?v*stride:v},get yaw(){return yaw},get steps(){return steps},mixer,speeds:{VW,VF,VJ},
   get move(){return move},get using(){return move.direct&&state==='move'?[easeKey(),turnKey()]:[]},   // the numbers that count right now
   setMove(m){move=moveFrom(m,SPEED)},targetSpeed,mixAt,
   // The loop on show: weights of walk, fast walk, jog, its tempo, and how much ground the feet cover for each metre he moves.

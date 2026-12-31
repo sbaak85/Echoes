@@ -18,6 +18,21 @@
 //  ready()   the scene and the player are there;  pause() stops the page's own drawing
 const embeddedInGame=()=>new URLSearchParams(location.search).has('embed')&&parent!==window
 
+// Inside the game: the placement as MapEditor last saved it, not as it was when this page was built.
+// data is what the build put in (sceneData in scene-data.cjs); it stays when the files cannot be read.
+async function savedPlacement(map,data){
+ if(!data||!embeddedInGame())return data
+ try{
+  const [scene,layout]=await Promise.all(['scene','scene3d'].map(async kind=>{
+   const r=await fetch('../../maps/'+map+'.'+kind+'.json',{cache:'no-cache'})
+   if(!r.ok)throw Error(map+'.'+kind+'.json '+r.status)
+   return r.json()
+  }))
+  const {stories,...placed}=layout
+  return {...data,layout:placed,records:Object.fromEntries(Object.keys(data.records).map(k=>[k,[...scene[k]||[],...stories?.[k]||[]]]))}
+ }catch(e){console.warn('Saved placement not read, the one from the build stays:',e.message);return data}
+}
+
 // For scenes without a chapter of their own: the game decides everything.
 function sceneDirector(){
  const d={active:true,quiet:true,busy:false,hosted:true,drops:[],story:{},arrived:()=>{},
@@ -130,7 +145,7 @@ function hostScene(o){
   resetNpc:id=>npcs.restart(id),
   onArrive:null,
   step(dt,input){
-   director.busy=input.blocked;walker.host=input;const before=walker.walked,steps=walker.avatar?.locomotion.steps??0;o.tick(dt)
+   director.busy=input.blocked;walker.host=input;const before=walker.walked,steps=walker.avatar?.locomotion.steps??0;walker.avatar?.locomotion.setPosture?.(input.posture);o.tick(dt)
    return {...toMap(walker.feet),facing:facingOf(walker.avatar?.locomotion.yaw??0),metres:walker.walked-before,steps:(walker.avatar?.locomotion.steps??0)-steps}
   },
   /** cam: the map point in the middle of the picture; w, h: how much of the map it shows. */

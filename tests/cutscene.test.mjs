@@ -155,5 +155,5 @@ test("movement-lab runs zone cutscenes, routes skip, and keeps NPCs moving while
   assert.match(source, /cutsceneRunnerRef\.current\?\.skip\(\);\s*chapterFlowManager\.requestSkip\(\);/);
   assert.match(source, /const cutsceneDriving = cutsceneActiveRef\.current && !optionsOpenRef\.current;/);
   assert.match(source, /if \(npc\.walkPath\?\.startByCutscene\) return npcWalkCutsceneRequests\.has\(npc\.id\);/);
-  assert.match(source, /\* cutsceneZoomFactor;/);
+  assert.match(source, /\* cutsceneZoomFactor \* dialogueZoom, coverZoom\);/);
 });

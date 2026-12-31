@@ -73,6 +73,8 @@ export type InteractionDialogueLine = {
   text: string;
   randomGroupId?: string;
   weight?: number;
+  /** 播這一句時的鏡頭遠近：20＝放大 20%，-20＝拍得更廣；沒有＝標準（dialogue-camera-zoom.ts） */
+  cameraZoomPercent?: number;
 };
 
 export type InteractionFeedbackPoint = { x: number; y: number };

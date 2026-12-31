@@ -3718,19 +3718,20 @@
         ],
         "lines": [
           {
-            "lineId": "",
+            "lineId": "interaction-020-line-001",
             "speaker": "Sbaak",
             "text": "\u84CB\u677F\u6709\u9EDE\u51F9\u6389\u4E86\u8036\u2026\u2026\u90A3\u53EF\u80FD\u8981\u7528\u529B\u6273\u9019\u88E1\u2026\u2026"
           },
           {
-            "lineId": "",
+            "lineId": "interaction-020-line-002",
             "speaker": "Sbaak",
             "text": "\u554A\u554A\u2026\u2026\u5927\u529B\u2026\u2026\u51FA\u2026\u2026\u5947\u8E5F\uFF5E\uFF01\uFF08\u93D8\uFF01\uFF09"
           },
           {
-            "lineId": "",
+            "lineId": "interaction-020-line-003",
             "speaker": "",
-            "text": "\uFF08\u628A\u9762\u677F\u63B0\u65B7\u4E86\u2026\u2026\uFF09"
+            "text": "\uFF08\u628A\u9762\u677F\u63B0\u65B7\u4E86\u2026\u2026\uFF09",
+            "cameraZoomPercent": 30
           }
         ]
       },
@@ -3742,7 +3743,7 @@
         ],
         "lines": [
           {
-            "lineId": "",
+            "lineId": "interaction-020-failure-line-001",
             "speaker": "Sbaak",
             "text": "\u76EE\u524D\u7121\u6CD5\u4F7F\u7528\u3002"
           }
@@ -3781,7 +3782,8 @@
           {
             "lineId": "",
             "speaker": "Sbaak",
-            "text": "\u5443\u554A\u2026\u2026\u7E3D\u7B97\u6253\u958B\u4E86\uFF0C\u4F46\u662F\u597D\u50CF\u6389\u4E86\u4EC0\u9EBC\uFF1F"
+            "text": "\u5443\u554A\u2026\u2026\u7E3D\u7B97\u6253\u958B\u4E86\uFF0C\u4F46\u662F\u597D\u50CF\u6389\u4E86\u4EC0\u9EBC\uFF1F",
+            "cameraZoomPercent": 30
           }
         ]
       }

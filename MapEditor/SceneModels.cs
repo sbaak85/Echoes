@@ -1135,6 +1135,13 @@ public sealed class DialogueLine
     public string Text { get; set; } = "...";
     public string? RandomGroupId { get; set; }
     public int? Weight { get; set; }
+    /// <summary>播這一句時的鏡頭遠近（百分比）：20＝放大 20%，-20＝拍得更廣；null＝標準。</summary>
+    public int? CameraZoomPercent { get; set; }
+
+    // 與遊戲 app/dialogue-camera-zoom.ts 的 DIALOGUE_CAMERA_ZOOM_RANGE 相同。
+    public const int DefaultCameraZoomPercent = 20;
+    public const int MinCameraZoomPercent = -50;
+    public const int MaxCameraZoomPercent = 150;
 
     public DialogueLine Clone() => new()
     {
@@ -1143,6 +1150,7 @@ public sealed class DialogueLine
         Text = Text,
         RandomGroupId = RandomGroupId,
         Weight = Weight,
+        CameraZoomPercent = CameraZoomPercent,
     };
 }
 
@@ -2458,6 +2466,7 @@ public static class SceneJson
                     ? null
                     : line.RandomGroupId.Trim(),
                 Weight = line.Weight,
+                CameraZoomPercent = line.CameraZoomPercent,
             })
             .ToList();
         NormalizeDialogueRandomGroups(dialogue.Lines);

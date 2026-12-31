@@ -7,6 +7,7 @@ import { npcWalkConfigWriterPlugin } from "./scripts/npc-walk-config-vite-plugin
 import { saveDataFileApiPlugin } from "./scripts/save-data-vite-plugin";
 import { effectEditorPlugin } from "./scripts/effect-editor-vite-plugin";
 import { scene3dPagesPlugin } from "./scripts/scene3d-vite-plugin";
+import { newAudioPlugin } from "./scripts/new-audio-vite-plugin";
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
@@ -84,6 +85,7 @@ export default defineConfig(async () => {
       npcWalkConfigWriterPlugin(),
       effectEditorPlugin(),
       scene3dPagesPlugin(),
+      newAudioPlugin(),
       vinext(),
       sites(),
       cloudflare({
